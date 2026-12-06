@@ -1,0 +1,10 @@
+blank_issues_enabled: false
+
+contact_links:
+  - name: "📚 Documentação do projeto"
+    url: https://github.com/Blue-Raccoon-Interactive/Pixel-Bros-Racing/wiki
+    about: Consulte a documentação antes de abrir uma Issue.
+  # Adicione o link abaixo quando as Discussões do repositório estiverem habilitadas:
+  # - name: "💬 Discussões"
+  #   url: https://github.com/Blue-Raccoon-Interactive/Pixel-Bros-Racing/discussions
+  #   about: Utilize as discussões para dúvidas e ideias gerais.
