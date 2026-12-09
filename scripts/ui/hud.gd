@@ -354,6 +354,8 @@ func _on_exit_yes() -> void:
 func _render_finished_list(finished_karts: Array[Kart]) -> void:
 	if standings_list == null:
 		return
+		
+	_update_result_title(finished_karts)
 
 	for child in standings_list.get_children():
 		child.queue_free()
@@ -434,3 +436,21 @@ func _get_kart_display_name(racer: Kart) -> String:
 		return "%s (VOCE)" % custom_name if racer == race_manager.kart else custom_name
 
 	return "VOCE" if racer == race_manager.kart else racer.name
+	
+	
+func _update_result_title(finished_karts: Array[Kart]) -> void:
+	if title_label == null or race_manager == null:
+		return
+
+	var player_index := finished_karts.find(race_manager.kart)
+	if player_index == -1:
+		title_label.text = "CLASSIFICACAO"
+		return
+
+	var player_rank := player_index + 1
+	if player_rank <= 3:
+		title_label.text = "VITORIA!"
+		title_label.add_theme_color_override("font_color", COLOR_GOLD)
+	else:
+		title_label.text = "TENTE DE NOVO"
+		title_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)

@@ -1,11 +1,12 @@
 [gd_scene format=3 uid="uid://758i5vi4dbj2"]
 
 [ext_resource type="Script" uid="uid://dmk7t5tpg0fpf" path="res://scripts/ui/hud.gd" id="1_0mwgc"]
-[ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/background/upheavtt.ttf" id="2_hqnrr"]
+[ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="2_hqnrr"]
 [ext_resource type="PackedScene" uid="uid://dg6dmdmfequqc" path="res://scenes/ui/options_menu.tscn" id="3_8qguk"]
 [ext_resource type="AudioStream" uid="uid://c4mk7ejuw1n7m" path="res://sound/sfx/menu/menu_startGame.wav" id="3_136eg"]
 [ext_resource type="AudioStream" uid="uid://bbdnglrmugaw0" path="res://sound/sfx/menu/menu_select.wav" id="3_bo48s"]
 [ext_resource type="AudioStream" uid="uid://r57qitilmyb4" path="res://sound/sfx/menu/menu_back.wav" id="4_oj5la"]
+[ext_resource type="FontFile" uid="uid://csimfucdg3nta" path="res://assets/fonts/DejaVuSans.ttf" id="6_h022r"]
 [ext_resource type="Script" uid="uid://2si3tisxfba1" path="res://scripts/ui/track_radar_minimap.gd" id="7_gss2c"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_2dj1m"]
@@ -150,32 +151,33 @@ text = "1 th"
 label_settings = SubResource("LabelSettings_gb2qf")
 
 [node name="OptionsButton" type="Button" parent="." unique_id=1775152971]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(50, 50)
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -95.0
-offset_right = -47.0
-offset_bottom = 48.0
+offset_left = -107.0
+offset_right = -53.0
+offset_bottom = 54.0
 grow_horizontal = 0
-theme_override_fonts/font = ExtResource("2_hqnrr")
-theme_override_font_sizes/font_size = 24
+theme_override_fonts/font = ExtResource("6_h022r")
+theme_override_font_sizes/font_size = 42
 theme_override_styles/normal = SubResource("StyleBoxFlat_croyj")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_croyj")
 theme_override_styles/hover = SubResource("StyleBoxFlat_croyj")
-text = "☰"
+text = "≡"
+icon_alignment = 1
 
 [node name="ExitButton" type="Button" parent="." unique_id=590559087]
-custom_minimum_size = Vector2(48, 48)
+custom_minimum_size = Vector2(50, 50)
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -47.0
+offset_left = -53.0
 offset_right = 1.0
-offset_bottom = 48.0
+offset_bottom = 54.0
 grow_horizontal = 0
 theme_override_fonts/font = ExtResource("2_hqnrr")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 50
 theme_override_styles/normal = SubResource("StyleBoxFlat_croyj")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_croyj")
 theme_override_styles/hover = SubResource("StyleBoxFlat_croyj")
