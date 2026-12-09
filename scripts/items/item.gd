@@ -18,6 +18,9 @@ var _respawn_timer: float = 0.0
 
 
 func _ready() -> void:
+	# Garante que a detecção de colisão esteja ativa.
+	monitoring = true
+	monitorable = true
 	body_entered.connect(_on_body_entered)
 
 
@@ -26,6 +29,11 @@ func _process(delta: float) -> void:
 		_respawn_timer += delta
 		if _respawn_timer >= respawn_time:
 			_respawn()
+		return
+
+	# Animação simples: o item flutua para chamar atenção.
+	var offset: float = sin(Time.get_ticks_msec() / 200.0) * 4.0
+	position = position.lerp(Vector2(position.x, position.y + offset), 0.1)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -41,9 +49,10 @@ func _on_body_entered(body: Node2D) -> void:
 	# Tenta equipar o item no kart (um por vez, por kart).
 	if kart.equip_item(item_type, effect_duration):
 		_is_available = false
-		# Desliga detecção enquanto não estiver disponível.
+		# Desliga detecção e visibilidade enquanto não estiver disponível.
 		set_deferred("monitoring", false)
 		set_deferred("monitorable", false)
+		set_deferred("visible", false)
 		item_collected.emit(self, kart)
 
 
@@ -51,6 +60,7 @@ func _respawn() -> void:
 	_is_available = true
 	set_deferred("monitoring", true)
 	set_deferred("monitorable", true)
+	set_deferred("visible", true)
 	_respawn_timer = 0.0
 
 
@@ -59,4 +69,5 @@ func reset() -> void:
 	_is_available = true
 	set_deferred("monitoring", true)
 	set_deferred("monitorable", true)
+	set_deferred("visible", true)
 	_respawn_timer = 0.0
