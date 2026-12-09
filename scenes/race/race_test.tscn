@@ -23,6 +23,27 @@ position = Vector2(600, 700)
 [node name="Item3" parent="." unique_id=4210837598 instance=ExtResource("6_item_sc")]
 position = Vector2(1400, -500)
 
+[node name="Item4" parent="." unique_id=4210837599 instance=ExtResource("6_item_sc")]
+position = Vector2(1461, 900)
+
+[node name="Item5" parent="." unique_id=4210837600 instance=ExtResource("6_item_sc")]
+position = Vector2(1677, 450)
+
+[node name="Item6" parent="." unique_id=4210837601 instance=ExtResource("6_item_sc")]
+position = Vector2(1098, 500)
+
+[node name="Item7" parent="." unique_id=4210837602 instance=ExtResource("6_item_sc")]
+position = Vector2(519, 472)
+
+[node name="Item8" parent="." unique_id=4210837603 instance=ExtResource("6_item_sc")]
+position = Vector2(1724, -516)
+
+[node name="Item9" parent="." unique_id=4210837604 instance=ExtResource("6_item_sc")]
+position = Vector2(653, -614)
+
+[node name="Item10" parent="." unique_id=4210837605 instance=ExtResource("6_item_sc")]
+position = Vector2(-968, 295)
+
 [node name="Hud" parent="." unique_id=1128216421 node_paths=PackedStringArray("race_manager") instance=ExtResource("4_coa1d")]
 race_manager = NodePath("../RaceManager")
 

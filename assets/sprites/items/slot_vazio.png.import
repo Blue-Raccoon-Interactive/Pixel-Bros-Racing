@@ -1,35 +1,40 @@
-[removal]
+[remap]
 
-[importer]
-type="ImageLoader"
-operation="generate_cubemap"
-snap_modes=PackedStringArray("0", "0", "0", "0", "0", "0")
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dt6uste6hsx5x"
+path="res://.godot/imported/slot_vazio.png-c9df4ee7af9b41d98fabdb1db0b203e2.ctex"
+metadata={
+"vram_texture": false
+}
 
-[metadata]
+[deps]
 
-[parameters]
-compress/ltc_hdr=0
+source_file="res://assets/sprites/items/slot_vazio.png"
+dest_files=["res://.godot/imported/slot_vazio.png-c9df4ee7af9b41d98fabdb1db0b203e2.ctex"]
+
+[params]
+
 compress/mode=0
-compress/quality=7
-convert/format=0
-convert/hdr=0
-detect_3d=0
-edge_filter/default=false
-flags/clip=0
-flags/convert_to_grayscale=false
-flags/float=0
-flags/filter=0
-flags/mipmaps=false
-flags/repeat=0
-flags/srgb=false
-process/alpha_border=false
-process/alpha_clip=0
-process/alpha_margin=1.0
-process/fixed_size=Vector2i(0, 0)
-process/fix_alpha_border=false
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=false
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
 process/premult_alpha=false
-process/normalize_as_linear=false
-scale/linear_srgb=false
-scale/method=0
-scale/mipmaps=0
-scale/size=Vector2i(0, 0)
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1
