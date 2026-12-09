@@ -9,7 +9,7 @@
 [ext_resource type="Texture2D" uid="uid://bc3vxwylda6s6" path="res://assets/sprites/ui/tracks_panel.png" id="6_qqkct"]
 [ext_resource type="Texture2D" uid="uid://b7pexh5wp065" path="res://assets/sprites/ui/right.png" id="9_p5i3b"]
 [ext_resource type="Texture2D" uid="uid://cirm5agghk37p" path="res://assets/sprites/ui/left.png" id="10_5wqem"]
-[ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/background/upheavtt.ttf" id="10_p5i3b"]
+[ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="10_p5i3b"]
 [ext_resource type="Texture2D" uid="uid://tmdwrvwhth4m" path="res://assets/sprites/ui/Título.png" id="11_rv2dv"]
 [ext_resource type="Texture2D" uid="uid://7pr4rpsd7u0p" path="res://assets/sprites/ui/Botão iniciar corrida.png" id="12_tkd11"]
 [ext_resource type="Texture2D" uid="uid://cspvao7bscaca" path="res://assets/sprites/ui/menu/CardSelecionado.png" id="13_kg04y"]

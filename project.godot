@@ -18,12 +18,13 @@ config/icon="res://icon.svg"
 [audio]
 
 buses/default_bus_layout="uid://44mghm2ebn1w"
+general/default_playback_type.web=0
 
 [autoload]
 
-_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 GameState="*uid://dqxotfh26hgpv"
 MenuMusic="*uid://bgjlcmibks1cx"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 

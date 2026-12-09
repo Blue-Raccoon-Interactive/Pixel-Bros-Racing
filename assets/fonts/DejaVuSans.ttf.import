@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c81w0mhdyyg8m"
-path="res://.godot/imported/upheavtt.ttf-6dbcd0dd5e3ff99ee53bbdfb1d43fb8b.fontdata"
+uid="uid://csimfucdg3nta"
+path="res://.godot/imported/DejaVuSans.ttf-0dcd47e426510e02f045e926ff1bfdf0.fontdata"
 
 [deps]
 
-source_file="res://assets/background/upheavtt.ttf"
-dest_files=["res://.godot/imported/upheavtt.ttf-6dbcd0dd5e3ff99ee53bbdfb1d43fb8b.fontdata"]
+source_file="res://assets/fonts/DejaVuSans.ttf"
+dest_files=["res://.godot/imported/DejaVuSans.ttf-0dcd47e426510e02f045e926ff1bfdf0.fontdata"]
 
 [params]
 
