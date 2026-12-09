@@ -13,6 +13,13 @@ extends CanvasLayer
 ## Fonte pixelada do projeto (arraste o mesmo arquivo .ttf/.otf da tela de seleção).
 @export var pixel_font: Font
 
+## Texturas dos itens (arraste os sprites fornecidos na pasta assets/sprites/items/).
+@export_group("Itens")
+@export var item_box_texture: Texture2D
+@export var item_powerup_texture: Texture2D
+@export var item_case_texture: Texture2D
+@export var item_crate_texture: Texture2D
+
 @export_group("Audio")
 ## Som tocado ao clicar em "Jogar de Novo".
 @export var retry_sound: AudioStream
@@ -43,6 +50,8 @@ const COLOR_TEXT_MUTED := Color("#b8c0e0")
 @onready var retry_button: Button = $ResultsPanel/MarginContainer/MainVBox/ButtonsRow/RetrayButton
 @onready var menu_button: Button = $ResultsPanel/MarginContainer/MainVBox/ButtonsRow/MenuButtom
 @onready var ui_click_audio: AudioStreamPlayer = $UiClickAudio
+
+@onready var item_icon: TextureRect = $ItemIcon
 
 @onready var options_button: Button = $OptionsButton
 @onready var options_menu: OptionsMenu = $OptionsMenu
@@ -85,6 +94,7 @@ func _ready() -> void:
 	race_manager.race_finished.connect(_on_race_finished)
 	race_manager.finish_results_opened.connect(_on_finish_results_opened)
 	race_manager.finish_results_updated.connect(_on_finish_results_updated)
+	race_manager.item_state_changed.connect(_on_item_state_changed)
 
 
 func set_track_waypoints(waypoints: TrackWaypoints) -> void:
@@ -254,6 +264,32 @@ func _on_placement_changed(rank: int, total_racers: int) -> void:
 	position_label.text = "%d th" % [rank]
 
 
+func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
+	# Exibe o ícone apenas para o kart do jogador.
+	if race_manager == null or kart != race_manager.kart:
+		return
+
+	if item_icon == null:
+		return
+
+	if item_type == "":
+		item_icon.visible = false
+		item_icon.texture = null
+		return
+
+	# Atribui a textura conforme o tipo do item.
+	var texture: Texture2D = null
+	match item_type:
+		"melzition_and_chupeticion":
+			texture = item_box_texture if item_box_texture != null else item_powerup_texture
+		_:
+			texture = item_box_texture
+
+	item_icon.texture = texture
+	item_icon.visible = true
+	item_icon.modulate = Color(1, 1, 1, 1)
+
+
 func _on_race_finished() -> void:
 	if lap_label != null:
 		lap_label.visible = false
@@ -264,6 +300,8 @@ func _on_race_finished() -> void:
 	if countdown_label != null:
 		countdown_label.text = ""
 		countdown_label.visible = false
+	if item_icon != null:
+		item_icon.visible = false
 	_hide_options_ui()
 
 

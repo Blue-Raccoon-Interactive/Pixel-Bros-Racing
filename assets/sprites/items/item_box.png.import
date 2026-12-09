@@ -1,0 +1,35 @@
+[removal]
+
+[importer]
+type="ImageLoader"
+operation="generate_cubemap"
+snap_modes=PackedStringArray("0", "0", "0", "0", "0", "0")
+
+[metadata]
+
+[parameters]
+compress/ltc_hdr=0
+compress/mode=0
+compress/quality=7
+convert/format=0
+convert/hdr=0
+detect_3d=0
+edge_filter/default=false
+flags/clip=0
+flags/convert_to_grayscale=false
+flags/float=0
+flags/filter=0
+flags/mipmaps=false
+flags/repeat=0
+flags/srgb=false
+process/alpha_border=false
+process/alpha_clip=0
+process/alpha_margin=1.0
+process/fixed_size=Vector2i(0, 0)
+process/fix_alpha_border=false
+process/premult_alpha=false
+process/normalize_as_linear=false
+scale/linear_srgb=false
+scale/method=0
+scale/mipmaps=0
+scale/size=Vector2i(0, 0)

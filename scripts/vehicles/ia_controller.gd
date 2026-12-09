@@ -8,6 +8,11 @@ extends Node
 ## Waypoints na ordem do percurso (a cena da corrida preenche).
 var waypoints: Array[Marker2D] = []
 
+## Intervalo mínimo (s) entre usos de item pela IA.
+@export var item_use_interval: float = 7.0
+
+var _item_use_timer: float = 0.0
+
 @export_group("Ajustes")
 ## Distância (px) para considerar o waypoint alcançado.
 @export var reach_radius: float = 160.0
@@ -101,6 +106,13 @@ func _physics_process(delta: float) -> void:
 			_reverse_time = reverse_duration
 	else:
 		_stuck_time = 0.0
+
+	# IA usa o item equipado quando o timer estiver pronto.
+	if kart.has_item():
+		_item_use_timer += delta
+		if _item_use_timer >= item_use_interval:
+			_item_use_timer = 0.0
+			kart.use_item()
 
 	# Curva fechada em alta velocidade: solta o acelerador.
 	var throttle: float = 1.0

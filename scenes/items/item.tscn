@@ -1,0 +1,24 @@
+[gd_scene format=3 uid="uid://item_melzition_chupeticion"]
+
+[ext_resource type="Script" uid="uid://item_script" path="res://scripts/items/item.gd" id="1_item_sc"]
+[ext_resource type="Texture2D" uid="uid://item_box_texture" path="res://assets/sprites/items/item_box.png" id="2_item_tex"]
+
+[node name="Item" type="Item" unique_id=4210837591]
+script = ExtResource("1_item_sc")
+item_type = "melzition_and_chupeticion"
+respawn_time = 8.0
+effect_duration = 5.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=4210837592]
+position = Vector2(0, 0)
+shape = ExtResource("item_shape")
+
+[node name="Sprite" type="Sprite2D" parent="." unique_id=4210837593]
+position = Vector2(0, 0)
+texture = ExtResource("2_item_tex")
+
+[resource name="item_shape" type="CircleShape2D" id="3_item_shape"]
+radius = 16.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=4210837595]
+autoplay = "float"
