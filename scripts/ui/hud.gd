@@ -53,6 +53,9 @@ const COLOR_TEXT_MUTED := Color("#b8c0e0")
 
 @onready var item_icon: TextureRect = $ItemIcon
 
+## Label opcional com o nome do item equipado (usa pixel_font se disponível).
+@onready var item_name_label: Label = get_node_or_null("ItemNameLabel")
+
 @onready var options_button: Button = $OptionsButton
 @onready var options_menu: OptionsMenu = $OptionsMenu
 @onready var exit_button: Button = $ExitButton
@@ -102,6 +105,12 @@ func set_track_waypoints(waypoints: TrackWaypoints) -> void:
 	if track_radar != null:
 		track_radar.set_track_from_waypoints(waypoints)
 		track_radar.visible = waypoints != null
+
+
+## Define publicamente o item equipado do jogador na HUD.
+## Chamado externamente ou pelo sinal item_state_changed do RaceManager.
+func set_equipped_item(item_type: String) -> void:
+	_on_item_state_changed(race_manager.kart if race_manager != null else null, item_type)
 
 
 func _setup_options() -> void:
@@ -275,19 +284,32 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 	if item_type == "":
 		item_icon.visible = false
 		item_icon.texture = null
+		if item_name_label != null:
+			item_name_label.visible = false
+			item_name_label.text = ""
 		return
 
 	# Atribui a textura conforme o tipo do item.
 	var texture: Texture2D = null
+	var item_display_name: String = ""
 	match item_type:
 		"melzition_and_chupeticion":
 			texture = item_box_texture if item_box_texture != null else item_powerup_texture
+			item_display_name = "MELZITION"
 		_:
 			texture = item_box_texture
+			item_display_name = item_type.to_upper()
 
 	item_icon.texture = texture
 	item_icon.visible = true
 	item_icon.modulate = Color(1, 1, 1, 1)
+
+	# Atualiza o label de nome do item, se existir.
+	if item_name_label != null:
+		item_name_label.text = item_display_name
+		item_name_label.visible = true
+		if pixel_font != null:
+			item_name_label.add_theme_font_override("font", pixel_font)
 
 
 func _on_race_finished() -> void:
