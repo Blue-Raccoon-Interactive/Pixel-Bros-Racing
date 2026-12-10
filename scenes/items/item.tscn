@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item.gd" id="1_item_sc"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/caixa_de_itens.png" id="2_item_tex"]
+
+[node name="Item" type="Item" instance=ExtResource("1_item_sc")]
+item_type = "melzition_and_chupeticion"
+respawn_time = 8.0
+effect_duration = 5.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = ExtResource("item_shape")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_item_tex")
+
+[resource name="item_shape" type="CircleShape2D"]
+radius = 16.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+autoplay = "float"

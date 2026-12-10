@@ -68,6 +68,83 @@ var _drift_detector: DriftDetector
 var _rear_wheels: Array[Marker2D] = []
 var _drift_last_positions: Dictionary = {}
 
+## --- Sistema de Itens ---
+
+## Sinal emitido quando o kart equipa um item.
+signal item_equipped(item_type: String)
+## Sinal emitido quando o kart usa o item equipado.
+signal item_used(item_type: String)
+
+## Tipo do item atualmente equipado (vazio = sem item).
+var equipped_item_type: String = ""
+## Tempo restante do efeito do item, em segundos.
+var _item_effect_timer: float = 0.0
+## Duração do efeito do item atualmente ativo.
+var _item_effect_duration: float = 0.0
+## Multiplicador de velocidade aplicado pelo efeito ativo.
+var _item_speed_multiplier: float = 1.0
+## Cor aplicada ao sprite do kart enquanto o efeito do item está ativo.
+@export var item_effect_color: Color = Color(1, 0.8, 0.2, 1)
+var _sprite_original_modulate: Color = Color(1, 1, 1, 1)
+
+## Equipa um item no kart (um por vez). Retorna true se conseguiu equipar.
+func equip_item(item_type: String, effect_duration: float) -> bool:
+	if equipped_item_type != "":
+		return false
+	equipped_item_type = item_type
+	_item_effect_duration = effect_duration
+	item_equipped.emit(item_type)
+	return true
+
+## Retorna true se o kart está com um item equipado.
+func has_item() -> bool:
+	return equipped_item_type != ""
+
+## Retorna o tipo do item equipado (vazio se nenhum).
+func get_equipped_item() -> String:
+	return equipped_item_type
+
+## Usa o item equipado, aplicando seu efeito. Retorna true se usou algo.
+func use_item() -> bool:
+	if equipped_item_type == "":
+		return false
+
+	match equipped_item_type:
+		"melzition_and_chupeticion":
+			_apply_melzition_effect()
+		_:
+			push_warning("Kart: efeito de item não implementado para '%s'." % equipped_item_type)
+
+	var used_type: String = equipped_item_type
+	equipped_item_type = ""
+	_item_effect_timer = 0.0
+	_item_effect_duration = 0.0
+	_item_speed_multiplier = 1.0
+	item_used.emit(used_type)
+	return true
+
+
+func _apply_melzition_effect() -> void:
+	# Efeito "melzition and the chupeticion": impulso temporário de velocidade.
+	# Aplica um multiplicador de velocidade por _item_effect_duration segundos.
+	_item_effect_timer = _item_effect_duration
+	_item_speed_multiplier = 1.6
+
+	# Efeito visual: kart brilha com a cor do item.
+	if animated_sprite != null:
+		_sprite_original_modulate = animated_sprite.modulate
+		animated_sprite.modulate = item_effect_color
+
+
+## Remove o efeito do item (ex.: ao terminar a corrida ou reiniciar).
+func clear_item_effect() -> void:
+	equipped_item_type = ""
+	_item_effect_timer = 0.0
+	_item_effect_duration = 0.0
+	_item_speed_multiplier = 1.0
+	if animated_sprite != null:
+		animated_sprite.modulate = _sprite_original_modulate
+
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
@@ -136,6 +213,15 @@ func _step_physics(delta: float) -> void:
 	if _bump_grip_timer > 0.0:
 		_bump_grip_timer = maxf(_bump_grip_timer - delta, 0.0)
 
+	# Reduz o temporizador do efeito de item ativo.
+	if _item_effect_timer > 0.0:
+		_item_effect_timer = maxf(_item_effect_timer - delta, 0.0)
+		if _item_effect_timer <= 0.0:
+			_item_speed_multiplier = 1.0
+			# Restaura a cor original do sprite ao terminar o efeito.
+			if animated_sprite != null:
+				animated_sprite.modulate = _sprite_original_modulate
+
 	_external_velocity = _external_velocity.move_toward(Vector2.ZERO, bump_damping * delta)
 
 	var forward: Vector2 = Vector2.UP.rotated(rotation)
@@ -150,7 +236,9 @@ func _step_physics(delta: float) -> void:
 	var effective_grip: float = grip * (post_collision_grip_scale if _bump_grip_timer > 0.0 else 1.0)
 	var lateral_speed: float = move_toward(velocity.dot(right), 0.0, effective_grip * delta)
 
-	velocity = forward * forward_speed + right * lateral_speed + _external_velocity
+	# Aplica o multiplicador de velocidade do item (se houver efeito ativo).
+	var item_boost: float = _item_speed_multiplier if _item_effect_timer > 0.0 else 1.0
+	velocity = forward * forward_speed * item_boost + right * lateral_speed + _external_velocity
 	move_and_slide()
 	_handle_collisions(delta)
 

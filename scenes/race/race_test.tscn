@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://xajx7fi7oihb" path="res://scenes/karts/kart_base.tscn" id="3_5fysc"]
 [ext_resource type="PackedScene" uid="uid://758i5vi4dbj2" path="res://scenes/ui/hud.tscn" id="4_coa1d"]
 [ext_resource type="Script" uid="uid://dbilpd2dltikj" path="res://scripts/race/race_manager.gd" id="5_asmxe"]
+[ext_resource type="PackedScene" uid="uid://item_melzition_chupeticion" path="res://scenes/items/item.tscn" id="6_item_sc"]
 
 [node name="Race" type="Node2D" unique_id=459071553]
 script = ExtResource("1_klov7")
@@ -12,6 +13,36 @@ track_scene = ExtResource("2_klov7")
 ai_count = 5
 
 [node name="Kart" parent="." unique_id=645485632 instance=ExtResource("3_5fysc")]
+
+[node name="Item1" parent="." unique_id=4210837596 instance=ExtResource("6_item_sc")]
+position = Vector2(1200, 1000)
+
+[node name="Item2" parent="." unique_id=4210837597 instance=ExtResource("6_item_sc")]
+position = Vector2(600, 700)
+
+[node name="Item3" parent="." unique_id=4210837598 instance=ExtResource("6_item_sc")]
+position = Vector2(1400, -500)
+
+[node name="Item4" parent="." unique_id=4210837599 instance=ExtResource("6_item_sc")]
+position = Vector2(1461, 900)
+
+[node name="Item5" parent="." unique_id=4210837600 instance=ExtResource("6_item_sc")]
+position = Vector2(1677, 450)
+
+[node name="Item6" parent="." unique_id=4210837601 instance=ExtResource("6_item_sc")]
+position = Vector2(1098, 500)
+
+[node name="Item7" parent="." unique_id=4210837602 instance=ExtResource("6_item_sc")]
+position = Vector2(519, 472)
+
+[node name="Item8" parent="." unique_id=4210837603 instance=ExtResource("6_item_sc")]
+position = Vector2(1724, -516)
+
+[node name="Item9" parent="." unique_id=4210837604 instance=ExtResource("6_item_sc")]
+position = Vector2(653, -614)
+
+[node name="Item10" parent="." unique_id=4210837605 instance=ExtResource("6_item_sc")]
+position = Vector2(-968, 295)
 
 [node name="Hud" parent="." unique_id=1128216421 node_paths=PackedStringArray("race_manager") instance=ExtResource("4_coa1d")]
 race_manager = NodePath("../RaceManager")
