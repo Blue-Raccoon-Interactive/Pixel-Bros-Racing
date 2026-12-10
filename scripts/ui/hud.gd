@@ -19,6 +19,10 @@ extends CanvasLayer
 @export var item_powerup_texture: Texture2D
 @export var item_case_texture: Texture2D
 @export var item_crate_texture: Texture2D
+## Sprite do slot vazio, exibido permanentemente no canto superior direito.
+@export var item_slot_empty_texture: Texture2D
+## Quadros por segundo das animações de item (as sprites são tiras verticais).
+@export_range(1.0, 30.0, 1.0) var item_animation_fps: float = 8.0
 
 @export_group("Audio")
 ## Som tocado ao clicar em "Jogar de Novo".
@@ -51,7 +55,15 @@ const COLOR_TEXT_MUTED := Color("#b8c0e0")
 @onready var menu_button: Button = $ResultsPanel/MarginContainer/MainVBox/ButtonsRow/MenuButtom
 @onready var ui_click_audio: AudioStreamPlayer = $UiClickAudio
 
+@onready var item_slot: TextureRect = get_node_or_null("ItemSlot")
 @onready var item_icon: TextureRect = $ItemIcon
+
+## Índice do quadro atual das animações de item.
+var _item_frame: int = 0
+## Acumulador de tempo para trocar de quadro.
+var _item_frame_time: float = 0.0
+## Textura do item equipado (tira completa); o quadro atual é aplicado em _process.
+var _equipped_item_texture: Texture2D = null
 
 ## Label opcional com o nome do item equipado (usa pixel_font se disponível).
 @onready var item_name_label: Label = get_node_or_null("ItemNameLabel")
@@ -69,6 +81,7 @@ var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 func _ready() -> void:
 	_apply_pixel_design()
 	_setup_options() # antes do return de baixo, senão não roda sem race_manager
+	_setup_item_slot()
 
 	if ui_click_audio != null:
 		ui_click_audio.bus = "SFX"
@@ -90,6 +103,31 @@ func _ready() -> void:
 	if race_manager == null:
 		push_error("Hud: race_manager não foi configurado!")
 		return
+
+
+## Exibe o slot vazio (animado) permanentemente no canto superior direito.
+## O ícone do item equipado fica por cima dele quando há item.
+func _setup_item_slot() -> void:
+	if item_slot != null:
+		item_slot.visible = true
+		item_slot.texture = _frame_texture(item_slot_empty_texture, 0)
+	if item_icon != null:
+		item_icon.visible = false
+		item_icon.texture = null
+
+
+func _process(delta: float) -> void:
+	_item_frame_time += delta
+	var interval: float = 1.0 / maxf(item_animation_fps, 1.0)
+	if _item_frame_time < interval:
+		return
+	_item_frame_time = fmod(_item_frame_time, interval)
+	_item_frame += 1
+
+	if item_slot != null and item_slot_empty_texture != null:
+		item_slot.texture = _frame_texture(item_slot_empty_texture, _item_frame)
+	if item_icon != null and _equipped_item_texture != null:
+		item_icon.texture = _frame_texture(_equipped_item_texture, _item_frame)
 
 	race_manager.countdown_changed.connect(_on_countdown_changed)
 	race_manager.lap_changed.connect(_on_lap_changed)
@@ -282,6 +320,8 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 		return
 
 	if item_type == "":
+		# O slot vazio continua sempre visível; só o item dentro dele some.
+		_equipped_item_texture = null
 		item_icon.visible = false
 		item_icon.texture = null
 		if item_name_label != null:
@@ -303,7 +343,10 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 			texture = item_box_texture
 			item_display_name = item_type.to_upper()
 
-	item_icon.texture = _first_frame_texture(texture)
+	_equipped_item_texture = texture
+	_item_frame = 0
+	_item_frame_time = 0.0
+	item_icon.texture = _frame_texture(texture, 0)
 	item_icon.visible = true
 	item_icon.modulate = Color(1, 1, 1, 1)
 
@@ -315,17 +358,21 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 			item_name_label.add_theme_font_override("font", pixel_font)
 
 
-## As sprites de itens são tiras verticais (ex.: 32x256 = 8 quadros de 32x32).
-## Retorna só o primeiro quadro, para o ícone não aparecer esticado no HUD.
-func _first_frame_texture(texture: Texture2D) -> Texture2D:
+## As sprites de itens são animações em tiras verticais (ex.: 32x256 = 8 quadros de 32x32).
+## Retorna o quadro indicado da tira (com repetição), para o ícone não aparecer esticado no HUD.
+func _frame_texture(texture: Texture2D, frame: int) -> Texture2D:
 	if texture == null:
 		return null
 	var size: Vector2 = texture.get_size()
 	if size.y <= size.x or size.x <= 0.0:
 		return texture
+	var frames: int = int(size.y / size.x)
+	if frames <= 1:
+		return texture
+	var f: int = posmod(frame, frames)
 	var atlas := AtlasTexture.new()
 	atlas.atlas = texture
-	atlas.region = Rect2(0.0, 0.0, size.x, size.x)
+	atlas.region = Rect2(0.0, float(f) * size.x, size.x, size.x)
 	atlas.filter_clip = true
 	return atlas
 
@@ -342,6 +389,8 @@ func _on_race_finished() -> void:
 		countdown_label.visible = false
 	if item_icon != null:
 		item_icon.visible = false
+	_equipped_item_texture = null
+	# O slot vazio continua visível mesmo ao terminar a corrida.
 	_hide_options_ui()
 
 
