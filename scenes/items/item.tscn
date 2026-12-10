@@ -9,12 +9,12 @@ respawn_time = 8.0
 effect_duration = 5.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-shape = ExtResource("item_shape")
+shape = SubResource("item_shape")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2_item_tex")
 
-[resource name="item_shape" type="CircleShape2D"]
+[sub_resource name="item_shape" type="CircleShape2D" id="1"]
 radius = 16.0
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
