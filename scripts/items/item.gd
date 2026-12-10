@@ -13,6 +13,11 @@ signal item_collected(item: Item, kart: Node2D)
 ## Duração do efeito no kart, em segundos.
 @export_range(0.0, 30.0, 0.5) var effect_duration: float = 5.0
 
+## Quadros por segundo da animação da sprite (tira vertical da caixa).
+@export_range(1.0, 30.0, 1.0) var animation_fps: float = 8.0
+
+@onready var sprite: Sprite2D = $Sprite2D
+
 var _is_available: bool = true
 var _respawn_timer: float = 0.0
 
@@ -20,6 +25,8 @@ var _respawn_timer: float = 0.0
 var _base_position: Vector2 = Vector2.ZERO
 ## Tempo acumulado da animação de flutuação.
 var _float_time: float = 0.0
+## Tempo acumulado da animação de quadros da sprite.
+var _anim_time: float = 0.0
 
 
 func _ready() -> void:
@@ -41,6 +48,14 @@ func _process(delta: float) -> void:
 	_float_time += delta
 	var offset: float = sin(_float_time * 3.0) * 6.0
 	position = Vector2(_base_position.x, _base_position.y + offset)
+
+	# Sprite animada: a arte é uma tira vertical, trocamos o quadro com o tempo.
+	if sprite != null and sprite.vframes > 1:
+		_anim_time += delta
+		var interval: float = 1.0 / maxf(animation_fps, 1.0)
+		if _anim_time >= interval:
+			_anim_time = fmod(_anim_time, interval)
+			sprite.frame = (sprite.frame + 1) % sprite.vframes
 
 
 func _on_body_entered(body: Node2D) -> void:
