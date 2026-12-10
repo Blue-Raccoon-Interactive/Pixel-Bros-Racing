@@ -294,13 +294,16 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 	var item_display_name: String = ""
 	match item_type:
 		"melzition_and_chupeticion":
-			texture = item_box_texture if item_box_texture != null else item_powerup_texture
+			# O ícone do HUD usa o slot com o item dentro.
+			texture = item_case_texture if item_case_texture != null else item_powerup_texture
+			if texture == null:
+				texture = item_box_texture
 			item_display_name = "MELZITION"
 		_:
 			texture = item_box_texture
 			item_display_name = item_type.to_upper()
 
-	item_icon.texture = texture
+	item_icon.texture = _first_frame_texture(texture)
 	item_icon.visible = true
 	item_icon.modulate = Color(1, 1, 1, 1)
 
@@ -310,6 +313,21 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 		item_name_label.visible = true
 		if pixel_font != null:
 			item_name_label.add_theme_font_override("font", pixel_font)
+
+
+## As sprites de itens são tiras verticais (ex.: 32x256 = 8 quadros de 32x32).
+## Retorna só o primeiro quadro, para o ícone não aparecer esticado no HUD.
+func _first_frame_texture(texture: Texture2D) -> Texture2D:
+	if texture == null:
+		return null
+	var size: Vector2 = texture.get_size()
+	if size.y <= size.x or size.x <= 0.0:
+		return texture
+	var atlas := AtlasTexture.new()
+	atlas.atlas = texture
+	atlas.region = Rect2(0.0, 0.0, size.x, size.x)
+	atlas.filter_clip = true
+	return atlas
 
 
 func _on_race_finished() -> void:

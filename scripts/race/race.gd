@@ -43,8 +43,51 @@ func _ready() -> void:
 	# Primeira posição na árvore = desenhada atrás do kart.
 	move_child(track, 0)
 
+	_place_items_on_track()
+
 	_race_manager.track = track
 	_spawn_ai_karts()
+
+
+## Encaixa os itens já presentes na cena no traçado da pista carregada.
+## As posições salvas no .tscn servem só de referência: assim os itens
+## aparecem na pista certa, mesmo que ela seja trocada depois.
+func _place_items_on_track() -> void:
+	var waypoints: Array[Marker2D] = track.get_waypoints()
+	if waypoints.size() < 2:
+		return
+
+	var points: Array[Vector2] = []
+	for waypoint in waypoints:
+		points.append(waypoint.global_position)
+
+	var items: Array[Item] = []
+	for child in get_children():
+		if child is Item:
+			items.append(child as Item)
+	if items.is_empty():
+		return
+
+	for i in items.size():
+		# Distribui os itens ao longo da volta, começando depois da largada.
+		var path_t: float = (float(i) + 0.5) / float(items.size())
+		var target: Vector2 = _point_on_track_path(points, path_t)
+		items[i].set_base_position(to_local(target))
+		items[i].reset()
+
+
+## Ponto no traçado (polilinha fechada dos waypoints) para um t em [0, 1).
+func _point_on_track_path(points: Array[Vector2], t: float) -> Vector2:
+	var count: int = points.size()
+	if count == 1:
+		return points[0]
+
+	var scaled: float = fposmod(t, 1.0) * float(count)
+	var index: int = int(floor(scaled))
+	var fraction: float = scaled - float(index)
+	var a: Vector2 = points[index % count]
+	var b: Vector2 = points[(index + 1) % count]
+	return a.lerp(b, fraction)
 
 
 func _spawn_ai_karts() -> void:

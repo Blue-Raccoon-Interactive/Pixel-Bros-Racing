@@ -16,11 +16,17 @@ signal item_collected(item: Item, kart: Node2D)
 var _is_available: bool = true
 var _respawn_timer: float = 0.0
 
+## Posição original do item, usada como base da animação de flutuação.
+var _base_position: Vector2 = Vector2.ZERO
+## Tempo acumulado da animação de flutuação.
+var _float_time: float = 0.0
+
 
 func _ready() -> void:
 	# Garante que a detecção de colisão esteja ativa.
 	monitoring = true
 	monitorable = true
+	_base_position = position
 	body_entered.connect(_on_body_entered)
 
 
@@ -31,9 +37,10 @@ func _process(delta: float) -> void:
 			_respawn()
 		return
 
-	# Animação simples: o item flutua para chamar atenção.
-	var offset: float = sin(Time.get_ticks_msec() / 200.0) * 4.0
-	position = position.lerp(Vector2(position.x, position.y + offset), 0.1)
+	# Animação simples: o item flutua para chamar atenção, sem sair do lugar.
+	_float_time += delta
+	var offset: float = sin(_float_time * 3.0) * 6.0
+	position = Vector2(_base_position.x, _base_position.y + offset)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -61,6 +68,7 @@ func _respawn() -> void:
 	set_deferred("monitoring", true)
 	set_deferred("monitorable", true)
 	set_deferred("visible", true)
+	position = _base_position
 	_respawn_timer = 0.0
 
 
@@ -71,3 +79,10 @@ func reset() -> void:
 	set_deferred("monitorable", true)
 	set_deferred("visible", true)
 	_respawn_timer = 0.0
+
+
+## Reposiciona o item e atualiza a posição base da animação.
+## Usado pela corrida para encaixar o item no traçado da pista carregada.
+func set_base_position(new_position: Vector2) -> void:
+	_base_position = new_position
+	position = new_position

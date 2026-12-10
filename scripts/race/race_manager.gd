@@ -65,6 +65,8 @@ func register_kart(extra: Kart) -> void:
 
 
 ## Conecta os sinais de item de um kart ao RaceManager (para repassar ao HUD).
+## Atenção: Callable.bind() acrescenta o kart como ÚLTIMO argumento, por isso
+## os handlers recebem (item_type, kart) e não (kart, item_type).
 func _connect_item_signals(kart: Kart) -> void:
 	if kart == null:
 		return
@@ -81,11 +83,11 @@ func get_kart_item(kart: Kart) -> String:
 	return kart.get_equipped_item()
 
 
-func _on_kart_item_equipped(kart: Kart, item_type: String) -> void:
+func _on_kart_item_equipped(item_type: String, kart: Kart) -> void:
 	item_state_changed.emit(kart, item_type)
 
 
-func _on_kart_item_used(kart: Kart, item_type: String) -> void:
+func _on_kart_item_used(item_type: String, kart: Kart) -> void:
 	item_state_changed.emit(kart, "")
 
 
