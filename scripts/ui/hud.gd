@@ -321,12 +321,7 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 
 	if item_type == "":
 		# O slot vazio continua sempre visível; só o item dentro dele some.
-		_equipped_item_texture = null
-		item_icon.visible = false
-		item_icon.texture = null
-		if item_name_label != null:
-			item_name_label.visible = false
-			item_name_label.text = ""
+		_hide_equipped_item_display()
 		return
 
 	# Atribui a textura conforme o tipo do item.
@@ -387,11 +382,20 @@ func _on_race_finished() -> void:
 	if countdown_label != null:
 		countdown_label.text = ""
 		countdown_label.visible = false
-	if item_icon != null:
-		item_icon.visible = false
-	_equipped_item_texture = null
+	_hide_equipped_item_display()
 	# O slot vazio continua visível mesmo ao terminar a corrida.
 	_hide_options_ui()
+
+
+## Oculta ícone e nome do item equipado, mantendo apenas o slot vazio visível.
+func _hide_equipped_item_display() -> void:
+	_equipped_item_texture = null
+	if item_icon != null:
+		item_icon.visible = false
+		item_icon.texture = null
+	if item_name_label != null:
+		item_name_label.visible = false
+		item_name_label.text = ""
 
 
 func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
@@ -401,6 +405,7 @@ func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
 		position_label.visible = false
 	if track_radar != null:
 		track_radar.visible = false
+	_hide_equipped_item_display()
 	_hide_options_ui()
 
 	_set_buttons_disabled(false)
