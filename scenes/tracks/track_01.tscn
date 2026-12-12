@@ -144,10 +144,6 @@ sources/1 = SubResource("TileSetAtlasSource_uxg0h")
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_0y0n1"]
 texture = ExtResource("9_flswa")
-41:94/0 = 0
-72:82/0 = 0
-42:56/0 = 0
-5:65/0 = 0
 0:0/0 = 0
 1:0/0 = 0
 1:1/0 = 0
@@ -211,17 +207,11 @@ texture = ExtResource("10_p1x1j")
 texture = ExtResource("11_r0gwh")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_n4101"]
 texture = ExtResource("16_72ed7")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xnbki"]
 texture = ExtResource("12_0y0n1")
@@ -248,41 +238,26 @@ texture = ExtResource("10_p1x1j")
 texture = ExtResource("19_pl57p")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_kdbng"]
 texture = ExtResource("11_r0gwh")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_kahc8"]
 texture = ExtResource("20_ae6ss")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_b85ie"]
 texture = ExtResource("12_0y0n1")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_qan2h"]
 texture = ExtResource("21_2qjab")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSet" id="TileSet_1twuq"]
 sources/0 = SubResource("TileSetAtlasSource_xr3eg")
@@ -301,41 +276,26 @@ sources/10 = SubResource("TileSetAtlasSource_n4101")
 texture = ExtResource("13_0y0n1")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_8e4ku"]
 texture = ExtResource("14_xr3eg")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_co7mf"]
 texture = ExtResource("24_jhubf")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_utu8k"]
 texture = ExtResource("25_nbg3o")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_j104b"]
 texture = ExtResource("26_w47ms")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
 
 [sub_resource type="TileSet" id="TileSet_85qcw"]
 sources/0 = SubResource("TileSetAtlasSource_l1bpw")
