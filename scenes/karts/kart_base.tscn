@@ -9,7 +9,6 @@ script = ExtResource("1_wuv3x")
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1540636759]
 texture_filter = 1
 position = Vector2(-0.4999962, 2.9999971)
-animation = &""
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=318088492]
 position = Vector2(0, 3)

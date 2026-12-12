@@ -104,6 +104,14 @@ func _ready() -> void:
 		push_error("Hud: race_manager não foi configurado!")
 		return
 
+	race_manager.countdown_changed.connect(_on_countdown_changed)
+	race_manager.lap_changed.connect(_on_lap_changed)
+	race_manager.placement_changed.connect(_on_placement_changed)
+	race_manager.race_finished.connect(_on_race_finished)
+	race_manager.finish_results_opened.connect(_on_finish_results_opened)
+	race_manager.finish_results_updated.connect(_on_finish_results_updated)
+	race_manager.item_state_changed.connect(_on_item_state_changed)
+
 
 ## Exibe o slot vazio (animado) permanentemente no canto superior direito.
 ## O ícone do item equipado fica por cima dele quando há item.
@@ -128,14 +136,6 @@ func _process(delta: float) -> void:
 		item_slot.texture = _frame_texture(item_slot_empty_texture, _item_frame)
 	if item_icon != null and _equipped_item_texture != null:
 		item_icon.texture = _frame_texture(_equipped_item_texture, _item_frame)
-
-	race_manager.countdown_changed.connect(_on_countdown_changed)
-	race_manager.lap_changed.connect(_on_lap_changed)
-	race_manager.placement_changed.connect(_on_placement_changed)
-	race_manager.race_finished.connect(_on_race_finished)
-	race_manager.finish_results_opened.connect(_on_finish_results_opened)
-	race_manager.finish_results_updated.connect(_on_finish_results_updated)
-	race_manager.item_state_changed.connect(_on_item_state_changed)
 
 
 func set_track_waypoints(waypoints: TrackWaypoints) -> void:
