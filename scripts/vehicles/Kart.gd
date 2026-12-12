@@ -117,9 +117,9 @@ func use_item() -> bool:
 
 	var used_type: String = equipped_item_type
 	equipped_item_type = ""
-	_item_effect_timer = 0.0
 	_item_effect_duration = 0.0
-	_item_speed_multiplier = 1.0
+	# Não zerar _item_effect_timer/_item_speed_multiplier aqui: elas foram
+	# definidas por _apply_*_effect() e expiram em _step_physics().
 	item_used.emit(used_type)
 	return true
 
