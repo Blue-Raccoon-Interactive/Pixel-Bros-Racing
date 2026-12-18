@@ -1,7 +1,11 @@
 [gd_scene format=3 uid="uid://xajx7fi7oihb"]
 
-[ext_resource type="Script" uid="uid://c64kyyw8emdpd" path="res://scripts/vehicles/Kart.gd" id="1_wuv3x"]
-[ext_resource type="Script" uid="uid://bt6nmm8qi5g5e" path="res://scripts/vehicles/PlayerController.gd" id="2_1lauk"]
+[ext_resource type="Script" uid="uid://c64kyyw8emdpd" path="res://scripts/vehicles/kart/kart.gd" id="1_wuv3x"]
+[ext_resource type="Script" uid="uid://bt6nmm8qi5g5e" path="res://scripts/vehicles/player_controller.gd" id="2_1lauk"]
+[ext_resource type="Script" uid="uid://0f51wceq3qkm" path="res://scripts/vehicles/kart/kart_effects.gd" id="3_dhscf"]
+[ext_resource type="Script" uid="uid://bvkfk7vakgcm8" path="res://scripts/vehicles/kart/kart_inventory.gd" id="4_tygid"]
+[ext_resource type="Script" uid="uid://wvjrkwxrmxmq" path="res://scripts/vehicles/kart/kart_drift_marks.gd" id="5_tiis4"]
+[ext_resource type="Script" uid="uid://dkf33ftnxkifq" path="res://scripts/vehicles/kart/kart_presentation.gd" id="6_tygid"]
 
 [node name="Kart" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
 script = ExtResource("1_wuv3x")
@@ -28,3 +32,15 @@ bus = &"SFX"
 
 [node name="BrakeAudio" type="AudioStreamPlayer2D" parent="." unique_id=1660261047]
 bus = &"SFX"
+
+[node name="Effects" type="Node2D" parent="." unique_id=1621429815]
+script = ExtResource("3_dhscf")
+
+[node name="Inventory" type="Node2D" parent="." unique_id=1649186394]
+script = ExtResource("4_tygid")
+
+[node name="DriftMarks" type="Node2D" parent="." unique_id=679212854]
+script = ExtResource("5_tiis4")
+
+[node name="Presentation" type="Node2D" parent="." unique_id=1033563417]
+script = ExtResource("6_tygid")
