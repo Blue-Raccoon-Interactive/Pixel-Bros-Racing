@@ -61,10 +61,10 @@ func _place_items_on_track() -> void:
 	for waypoint in waypoints:
 		points.append(waypoint.global_position)
 
-	var items: Array[Item] = []
+	var items: Array[ItemBox] = []
 	for child in get_children():
-		if child is Item:
-			items.append(child as Item)
+		if child is ItemBox:
+			items.append(child as ItemBox)
 	if items.is_empty():
 		return
 

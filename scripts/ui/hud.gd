@@ -65,9 +65,6 @@ var _item_frame_time: float = 0.0
 ## Textura do item equipado (tira completa); o quadro atual é aplicado em _process.
 var _equipped_item_texture: Texture2D = null
 
-## Label opcional com o nome do item equipado (usa pixel_font se disponível).
-@onready var item_name_label: Label = get_node_or_null("ItemNameLabel")
-
 @onready var options_button: Button = $OptionsButton
 @onready var options_menu: OptionsMenu = $OptionsMenu
 @onready var exit_button: Button = $ExitButton
@@ -146,9 +143,9 @@ func set_track_waypoints(waypoints: TrackWaypoints) -> void:
 
 
 ## Define publicamente o item equipado do jogador na HUD.
-## Chamado externamente ou pelo sinal item_state_changed do RaceManager.
-func set_equipped_item(item_type: String) -> void:
-	_on_item_state_changed(race_manager.kart if race_manager != null else null, item_type)
+## Aceita ItemData (novo fluxo) ou String (compatibilidade legada).
+func set_equipped_item(item: Variant) -> void:
+	_on_item_state_changed(race_manager.kart if race_manager != null else null, item)
 
 
 func _setup_options() -> void:
@@ -311,7 +308,7 @@ func _on_placement_changed(rank: int, total_racers: int) -> void:
 	position_label.text = "%d th" % [rank]
 
 
-func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
+func _on_item_state_changed(kart: Node2D, item_data: Variant) -> void:
 	# Exibe o ícone apenas para o kart do jogador.
 	if race_manager == null or kart != race_manager.kart:
 		return
@@ -319,24 +316,32 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 	if item_icon == null:
 		return
 
-	if item_type == "":
-		# O slot vazio continua sempre visível; só o item dentro dele some.
+	if item_data == null:
 		_hide_equipped_item_display()
 		return
 
-	# Atribui a textura conforme o tipo do item.
+	var item_id: String = ""
 	var texture: Texture2D = null
-	var item_display_name: String = ""
-	match item_type:
-		"melzition_and_chupeticion":
-			# O ícone do HUD usa o slot com o item dentro.
-			texture = item_case_texture if item_case_texture != null else item_powerup_texture
-			if texture == null:
+
+	if item_data is ItemData:
+		var res := item_data as ItemData
+		item_id = String(res.id)
+		texture = res.icon
+	else:
+		item_id = str(item_data)
+		if item_id == "":
+			_hide_equipped_item_display()
+			return
+
+	# Fallback de textura caso o recurso ainda não tenha ícone atribuído.
+	if texture == null:
+		match item_id:
+			"melzition_and_chupeticion", "nitro":
+				texture = item_case_texture if item_case_texture != null else item_powerup_texture
+				if texture == null:
+					texture = item_box_texture
+			_:
 				texture = item_box_texture
-			item_display_name = "MELZITION"
-		_:
-			texture = item_box_texture
-			item_display_name = item_type.to_upper()
 
 	_equipped_item_texture = texture
 	_item_frame = 0
@@ -344,13 +349,6 @@ func _on_item_state_changed(kart: Node2D, item_type: String) -> void:
 	item_icon.texture = _frame_texture(texture, 0)
 	item_icon.visible = true
 	item_icon.modulate = Color(1, 1, 1, 1)
-
-	# Atualiza o label de nome do item, se existir.
-	if item_name_label != null:
-		item_name_label.text = item_display_name
-		item_name_label.visible = true
-		if pixel_font != null:
-			item_name_label.add_theme_font_override("font", pixel_font)
 
 
 ## As sprites de itens são animações em tiras verticais (ex.: 32x256 = 8 quadros de 32x32).
@@ -387,15 +385,12 @@ func _on_race_finished() -> void:
 	_hide_options_ui()
 
 
-## Oculta ícone e nome do item equipado, mantendo apenas o slot vazio visível.
+## Oculta o ícone do item equipado, mantendo apenas o slot vazio visível.
 func _hide_equipped_item_display() -> void:
 	_equipped_item_texture = null
 	if item_icon != null:
 		item_icon.visible = false
 		item_icon.texture = null
-	if item_name_label != null:
-		item_name_label.visible = false
-		item_name_label.text = ""
 
 
 func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
@@ -486,7 +481,7 @@ func _on_exit_yes() -> void:
 func _render_finished_list(finished_karts: Array[Kart]) -> void:
 	if standings_list == null:
 		return
-		
+
 	_update_result_title(finished_karts)
 
 	for child in standings_list.get_children():
@@ -568,8 +563,8 @@ func _get_kart_display_name(racer: Kart) -> String:
 		return "%s (VOCE)" % custom_name if racer == race_manager.kart else custom_name
 
 	return "VOCE" if racer == race_manager.kart else racer.name
-	
-	
+
+
 func _update_result_title(finished_karts: Array[Kart]) -> void:
 	if title_label == null or race_manager == null:
 		return

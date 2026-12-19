@@ -4,13 +4,13 @@ extends Node
 @export var bump_damping: float = 1050.0
 @export var post_collision_grip_scale: float = 0.42
 @export var post_collision_grip_duration: float = 0.10
-@export var item_effect_color: Color = Color(1.0, 0.8, 0.2, 1.0)
+@export var default_effect_color: Color = Color(1.0, 0.8, 0.2, 1.0)
 
 var external_velocity: Vector2 = Vector2.ZERO
 var bump_grip_timer: float = 0.0
-var speed_multiplier: float = 1.0
 
-var _effect_timer: float = 0.0
+var _speed_multiplier: float = 1.0
+var _speed_timer: float = 0.0
 var _sprite: AnimatedSprite2D
 var _original_modulate: Color = Color.WHITE
 var _has_tinted_sprite: bool = false
@@ -28,20 +28,24 @@ func apply_external_impulse(impulse: Vector2, grip_reduction_time: float = -1.0)
 	bump_grip_timer = maxf(bump_grip_timer, duration)
 
 
-func apply_speed_effect(multiplier: float, duration: float, tint: Color = Color.TRANSPARENT) -> void:
-	_effect_timer = maxf(_effect_timer, duration)
-	speed_multiplier = multiplier
+func apply_speed_multiplier(multiplier: float, duration: float, tint: Color = Color.TRANSPARENT) -> void:
+	_speed_multiplier = maxf(_speed_multiplier, multiplier)
+	_speed_timer = maxf(_speed_timer, duration)
 
 	if _sprite != null:
 		if not _has_tinted_sprite:
 			_original_modulate = _sprite.modulate
 			_has_tinted_sprite = true
-		_sprite.modulate = tint if tint != Color.TRANSPARENT else item_effect_color
+		_sprite.modulate = tint if tint != Color.TRANSPARENT else default_effect_color
+
+
+func get_speed_multiplier() -> float:
+	return _speed_multiplier if _speed_timer > 0.0 else 1.0
 
 
 func clear_effects() -> void:
-	_effect_timer = 0.0
-	speed_multiplier = 1.0
+	_speed_timer = 0.0
+	_speed_multiplier = 1.0
 	bump_grip_timer = 0.0
 	external_velocity = Vector2.ZERO
 	_restore_sprite_tint()
@@ -53,10 +57,10 @@ func step(delta: float) -> float:
 
 	external_velocity = external_velocity.move_toward(Vector2.ZERO, bump_damping * delta)
 
-	if _effect_timer > 0.0:
-		_effect_timer = maxf(_effect_timer - delta, 0.0)
-		if _effect_timer <= 0.0:
-			speed_multiplier = 1.0
+	if _speed_timer > 0.0:
+		_speed_timer = maxf(_speed_timer - delta, 0.0)
+		if _speed_timer <= 0.0:
+			_speed_multiplier = 1.0
 			_restore_sprite_tint()
 
 	return post_collision_grip_scale if bump_grip_timer > 0.0 else 1.0

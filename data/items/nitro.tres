@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NitroItemData" format=3 uid="uid://cuviwacc7ghfa"]
+
+[ext_resource type="Script" uid="uid://nrfp607au3ay" path="res://scripts/items/nitro_item_data.gd" id="1_4pshe"]
+[ext_resource type="Texture2D" uid="uid://buv5ldtfgd2p0" path="res://assets/sprites/items/nitro.webp" id="1_hgnef"]
+
+[resource]
+script = ExtResource("1_4pshe")
+speed_multiplier = 1.5
+id = &"nitro"
+display_name = "Nitro"
+icon = ExtResource("1_hgnef")
+effect_color = Color(0.7168279, 0.89026904, 0.99852437, 1)
+metadata/_custom_type_script = "uid://nrfp607au3ay"

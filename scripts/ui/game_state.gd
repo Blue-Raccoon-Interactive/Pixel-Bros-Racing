@@ -9,8 +9,6 @@ const KART_SCENES: Array[PackedScene] = [
 	preload("res://scenes/karts/kart_06.tscn"),
 	preload("res://scenes/karts/kart_07.tscn"),
 	preload("res://scenes/karts/kart_08.tscn"),
-	
-	# ... até kart_08
 ]
 
 const TRACKS := [
