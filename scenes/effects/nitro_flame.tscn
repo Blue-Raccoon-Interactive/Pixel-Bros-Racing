@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://wdj0ai8i7s0f"]
+
+[ext_resource type="Script" uid="uid://yinsgr73qs5m" path="res://scripts/vehicles/effects/nitro_flame.gd" id="1_num04"]
+[ext_resource type="Texture2D" uid="uid://v5oy11ad7476" path="res://assets/spr_soul_strip8.png" id="2_i6b0g"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3ktsx"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5is4s"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i8cpw"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3dgdm"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jj710"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eha8s"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qv7rc"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(384, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_k71e8"]
+atlas = ExtResource("2_i6b0g")
+region = Rect2(448, 0, 64, 64)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_num04"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3ktsx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5is4s")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i8cpw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3dgdm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jj710")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eha8s")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qv7rc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_k71e8")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 20.0
+}]
+
+[node name="NitroFlame" type="Node2D" unique_id=1626563067]
+z_index = 1
+rotation = 3.15381
+scale = Vector2(0.2, 0.2)
+script = ExtResource("1_num04")
+
+[node name="FlameSprite" type="AnimatedSprite2D" parent="." unique_id=660721074]
+sprite_frames = SubResource("SpriteFrames_num04")
+autoplay = "default"
+frame_progress = 0.5905996
+offset = Vector2(0, -30.165)
+
+[node name="Sparks" type="GPUParticles2D" parent="." unique_id=970644839]
+emitting = false

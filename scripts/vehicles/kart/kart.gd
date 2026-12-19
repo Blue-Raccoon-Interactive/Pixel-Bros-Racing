@@ -1,8 +1,8 @@
 class_name Kart
 extends CharacterBody2D
 
-signal item_equipped(item_type: String)
-signal item_used(item_type: String)
+signal item_equipped(item: ItemData)
+signal item_used(item: ItemData)
 
 @export_group("Identidade")
 @export var kart_name: String = "Kart"
@@ -50,6 +50,8 @@ func _ready() -> void:
 	effects.bind_sprite(animated_sprite)
 	drift_marks.setup(self)
 	presentation.setup(animated_sprite, engine_audio, brake_audio)
+	if presentation.has_method("bind_effects"):
+		presentation.bind_effects(effects)
 
 	if not inventory.item_equipped.is_connected(item_equipped.emit):
 		inventory.item_equipped.connect(item_equipped.emit)
@@ -102,6 +104,8 @@ func use_item() -> bool:
 func clear_item_effect() -> void:
 	inventory.clear_slot()
 	effects.clear_effects()
+	item_used.emit(null)
+
 
 # --- Controles e Superfícies ---
 
