@@ -351,21 +351,37 @@ func _on_item_state_changed(kart: Node2D, item_data: Variant) -> void:
 	item_icon.modulate = Color(1, 1, 1, 1)
 
 
-## As sprites de itens são animações em tiras verticais (ex.: 32x256 = 8 quadros de 32x32).
-## Retorna o quadro indicado da tira (com repetição), para o ícone não aparecer esticado no HUD.
+## Suporta tiras verticais (ex.: 32x256) e horizontais (ex.: 256x32).
 func _frame_texture(texture: Texture2D, frame: int) -> Texture2D:
 	if texture == null:
 		return null
 	var size: Vector2 = texture.get_size()
-	if size.y <= size.x or size.x <= 0.0:
+	if size.x <= 0.0 or size.y <= 0.0:
 		return texture
-	var frames: int = int(size.y / size.x)
-	if frames <= 1:
+
+	var frames: int = 1
+	var region := Rect2()
+
+	if size.y > size.x:
+		# Tira vertical: quadros empilhados no eixo Y
+		frames = int(size.y / size.x)
+		if frames <= 1:
+			return texture
+		var f: int = posmod(frame, frames)
+		region = Rect2(0.0, float(f) * size.x, size.x, size.x)
+	elif size.x > size.y:
+		# Tira horizontal: quadros lado a lado no eixo X
+		frames = int(size.x / size.y)
+		if frames <= 1:
+			return texture
+		var f: int = posmod(frame, frames)
+		region = Rect2(float(f) * size.y, 0.0, size.y, size.y)
+	else:
 		return texture
-	var f: int = posmod(frame, frames)
+
 	var atlas := AtlasTexture.new()
 	atlas.atlas = texture
-	atlas.region = Rect2(0.0, float(f) * size.x, size.x, size.x)
+	atlas.region = region
 	atlas.filter_clip = true
 	return atlas
 

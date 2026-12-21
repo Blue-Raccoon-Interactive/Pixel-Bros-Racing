@@ -14,4 +14,4 @@ func _init() -> void:
 func activate(kart: Kart) -> void:
 	if kart == null or not is_instance_valid(kart) or kart.effects == null:
 		return
-	kart.effects.apply_speed_multiplier(speed_multiplier, duration, effect_color)
+	kart.effects.apply_speed_multiplier(speed_multiplier, duration)

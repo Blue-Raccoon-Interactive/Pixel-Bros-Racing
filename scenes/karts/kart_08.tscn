@@ -204,5 +204,5 @@ nitro_flame_scene = ExtResource("11_wove3")
 exhaust_anchors = [NodePath("../ExhaustAnchor")]
 
 [node name="ExhaustAnchor" type="Marker2D" parent="." index="10" unique_id=1085989959]
-position = Vector2(-0.48, 15.255)
+position = Vector2(-0.435, 15)
 gizmo_extents = 0.0

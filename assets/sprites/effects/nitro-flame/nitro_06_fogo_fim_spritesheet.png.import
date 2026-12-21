@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buv5ldtfgd2p0"
-path="res://.godot/imported/nitro.webp-6199fa515e9d375f39e0984cebc75345.ctex"
+uid="uid://dunfn02mmgwqo"
+path="res://.godot/imported/nitro_06_fogo_fim_spritesheet.png-d751313726570d3e9ea529cd157bce96.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/items/nitro.webp"
-dest_files=["res://.godot/imported/nitro.webp-6199fa515e9d375f39e0984cebc75345.ctex"]
+source_file="res://assets/sprites/effects/nitro-flame/nitro_06_fogo_fim_spritesheet.png"
+dest_files=["res://.godot/imported/nitro_06_fogo_fim_spritesheet.png-d751313726570d3e9ea529cd157bce96.ctex"]
 
 [params]
 
