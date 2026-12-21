@@ -11,8 +11,6 @@ script = ExtResource("1_pduj1")
 
 [node name="Grass" type="TileMapLayer" parent="Environment" unique_id=1267353110]
 
-[node name="Road" type="TileMapLayer" parent="Environment" unique_id=587595590]
-
 [node name="Decoration" type="Node2D" parent="Environment" unique_id=1029123441]
 
 [node name="Collisions" type="Node2D" parent="." unique_id=619184355]

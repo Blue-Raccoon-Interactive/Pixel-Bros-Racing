@@ -188,7 +188,7 @@ animations = [{
 }],
 "loop": 0,
 "name": &"start",
-"speed": 25.0
+"speed": 20.0
 }]
 
 [sub_resource type="Gradient" id="Gradient_5is4s"]
@@ -232,11 +232,12 @@ script = ExtResource("1_num04")
 rotation = 3.1415927
 scale = Vector2(2.065, 2.065)
 sprite_frames = SubResource("SpriteFrames_num04")
-animation = &"loop"
+animation = &"end"
 offset = Vector2(0, 15.57)
 
 [node name="Sparks" type="GPUParticles2D" parent="." unique_id=970644839]
 position = Vector2(-0.12217069, -9.999254)
+emitting = false
 amount = 40
 lifetime = 0.3
 randomness = 0.7

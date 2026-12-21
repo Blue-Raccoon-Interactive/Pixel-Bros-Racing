@@ -110,6 +110,18 @@ func _ready() -> void:
 	race_manager.item_state_changed.connect(_on_item_state_changed)
 
 
+func _is_font_valid(font: Font) -> bool:
+	if font == null:
+		return false
+	if font is FontFile:
+		var ff := font as FontFile
+		return ff.get_cache_count() > 0
+	if font is FontVariation:
+		var fv := font as FontVariation
+		return fv.base_font != null and _is_font_valid(fv.base_font)
+	return not font.get_rids().is_empty()
+
+
 ## Exibe o slot vazio (animado) permanentemente no canto superior direito.
 ## O ícone do item equipado fica por cima dele quando há item.
 func _setup_item_slot() -> void:
@@ -236,7 +248,7 @@ func _apply_pixel_design() -> void:
 		title_label.text = "CLASSIFICACAO"
 		title_label.add_theme_color_override("font_color", COLOR_GOLD)
 		title_label.add_theme_font_size_override("font_size", 24)
-		if pixel_font != null:
+		if _is_font_valid(pixel_font):
 			title_label.add_theme_font_override("font", pixel_font)
 
 	if retry_button != null:
@@ -252,7 +264,7 @@ func _style_action_button(btn: Button, is_primary: bool) -> void:
 	btn.custom_minimum_size.y = 44
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.add_theme_font_size_override("font_size", 16)
-	if pixel_font != null:
+	if _is_font_valid(pixel_font):
 		btn.add_theme_font_override("font", pixel_font)
 
 	var normal := StyleBoxFlat.new()
@@ -540,7 +552,7 @@ func _create_standing_row(rank: int, kart_display_name: String, is_player: bool)
 	rank_label.custom_minimum_size.x = 64
 	rank_label.add_theme_font_size_override("font_size", 16)
 	rank_label.add_theme_color_override("font_color", _get_podium_rank_color(rank))
-	if pixel_font != null:
+	if _is_font_valid(pixel_font):
 		rank_label.add_theme_font_override("font", pixel_font)
 	hbox.add_child(rank_label)
 
@@ -549,7 +561,7 @@ func _create_standing_row(rank: int, kart_display_name: String, is_player: bool)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_font_size_override("font_size", 16)
 	name_label.add_theme_color_override("font_color", COLOR_TEXT_LIGHT)
-	if pixel_font != null:
+	if _is_font_valid(pixel_font):
 		name_label.add_theme_font_override("font", pixel_font)
 	hbox.add_child(name_label)
 

@@ -13,97 +13,149 @@ extends Control
 @onready var btn_left: TextureButton = $Left
 @onready var btn_right: TextureButton = $Right
 
-
-const SOUND_SELECT = preload("res://sound/sfx/menu/menu_select.wav")
-const SOUND_BACK = preload("res://sound/sfx/menu/menu_back.wav")
-const SOUND_RACE = preload("res://sound/sfx/menu/menu_startGame.wav")
+const SOUND_SELECT := preload("res://sound/sfx/menu/menu_select.wav")
+const SOUND_BACK := preload("res://sound/sfx/menu/menu_back.wav")
+const SOUND_RACE := preload("res://sound/sfx/menu/menu_startGame.wav")
+const MAIN_MENU_SCENE := "res://scenes/main/main_menu.tscn"
+const RACE_SCENE := "res://scenes/race/race_test.tscn"
 
 var _karts: Array[Dictionary] = []
 var _kart_index: int = 0
-var _max: Dictionary = {}
+var _max: Dictionary = {"speed": 1.0, "accel": 1.0, "handling": 1.0}
+var _is_transitioning: bool = false
 
 
 func _ready() -> void:
-	MenuMusic.play_menu_music() #<- Play da musica
+	if MenuMusic != null and MenuMusic.has_method("play_menu_music"):
+		MenuMusic.play_menu_music()
+
 	_read_kart_data()
-	_kart_index = GameState.selected_kart
+	if _karts.is_empty():
+		push_warning("Seleção de kart: GameState.KART_SCENES está vazio.")
+		return
+
+	_kart_index = wrapi(GameState.selected_kart, 0, _karts.size())
 	_refresh()
+
 	btn_left.pressed.connect(_move_kart.bind(-1))
 	btn_right.pressed.connect(_move_kart.bind(1))
 
+
 func play_ui_sound(sound: AudioStream) -> void:
+	if ui_sfx == null or sound == null:
+		return
 	ui_sfx.stream = sound
 	ui_sfx.play()
-	
+
+
 func _read_kart_data() -> void:
+	_karts.clear()
 	for scene in GameState.KART_SCENES:
-		print("Lendo: ", scene.resource_path)
-		var k: Kart = scene.instantiate()
+		if scene == null:
+			continue
+		var k: Kart = scene.instantiate() as Kart
+		if k == null:
+			continue
 		_karts.append({
 			"name": k.kart_name,
 			"texture": k.kart_sprite_texture,
-			"speed": k.max_speed,
-			"accel": k.acceleration,
-			"handling": k.rotation_speed,
+			"speed": float(k.max_speed),
+			"accel": float(k.acceleration),
+			"handling": float(k.rotation_speed),
 		})
-		k.free()
+		k.queue_free()
 
 	for key in ["speed", "accel", "handling"]:
-		_max[key] = _karts.map(func(d): return d[key]).max()
+		var max_val: float = 0.0
+		for d in _karts:
+			max_val = maxf(max_val, float(d[key]))
+		_max[key] = maxf(max_val, 0.0001) # evita divisão por zero
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_transitioning or _karts.is_empty():
+		return
+
 	if event.is_action_pressed("steer_left"):
 		_move_kart(-1)
+		accept_event()
 	elif event.is_action_pressed("steer_right"):
 		_move_kart(1)
+		accept_event()
 	elif event.is_action_pressed("accelerate"):
 		_move_track(-1)
+		accept_event()
 	elif event.is_action_pressed("brake"):
 		_move_track(1)
+		accept_event()
 	elif event.is_action_pressed("ui_accept"):
 		_confirm()
+		accept_event()
 	elif event.is_action_pressed("ui_cancel"):
-		play_ui_sound(SOUND_BACK)
-		await get_tree().create_timer(0.38).timeout  #<- Atraso para produzir o áudio antes da mudança de cena
-		get_tree().change_scene_to_file("res://scenes/main/main_menu.tscn")
-		
+		_cancel_to_menu()
+		accept_event()
 
 
 func _move_kart(dir: int) -> void:
+	if _is_transitioning or _karts.is_empty():
+		return
 	play_ui_sound(SOUND_SELECT)
 	_kart_index = wrapi(_kart_index + dir, 0, _karts.size())
 	_refresh()
-	
 
 
 func _move_track(dir: int) -> void:
+	if GameState.TRACKS.is_empty():
+		return
 	GameState.selected_track = wrapi(
 		GameState.selected_track + dir, 0, GameState.TRACKS.size()
 	)
-	# TODO: destacar o card da pista quando eles virarem nós separados.
+
+
+func _set_controls_enabled(enabled: bool) -> void:
+	btn_left.disabled = not enabled
+	btn_right.disabled = not enabled
+	start_button.disabled = not enabled
+
+
+func _cancel_to_menu() -> void:
+	_is_transitioning = true
+	_set_controls_enabled(false)
+	play_ui_sound(SOUND_BACK)
+	await get_tree().create_timer(0.38).timeout
+	get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
 
 func _confirm() -> void:
-	play_ui_sound(SOUND_RACE)
-	await get_tree().create_timer(0.38).timeout  #<- Atraso para produzir o áudio antes da mudança de cena
+	if _is_transitioning or _karts.is_empty():
+		return
+
+	_is_transitioning = true
+	_set_controls_enabled(false)
 	start_button.modulate = Color(0.7, 0.7, 0.7)
+
 	GameState.selected_kart = _kart_index
 	GameState.has_selection = true
-	get_tree().change_scene_to_file("res://scenes/race/race_test.tscn")
+
+	play_ui_sound(SOUND_RACE)
+	await get_tree().create_timer(0.38).timeout
+	get_tree().change_scene_to_file(RACE_SCENE)
 
 
 func _refresh() -> void:
 	var n: int = _karts.size()
+	if n == 0:
+		return
+
 	kart_left.texture = _karts[wrapi(_kart_index - 1, 0, n)].texture
 	kart_center.texture = _karts[_kart_index].texture
 	kart_right.texture = _karts[wrapi(_kart_index + 1, 0, n)].texture
 
 	var d: Dictionary = _karts[_kart_index]
 	name_label.text = String(d.name).to_upper()
-	bar_speed.value = d.speed / _max.speed * 100.0
-	bar_accel.value = d.accel / _max.accel * 100.0
-	bar_handling.value = d.handling / _max.handling * 100.0
+	bar_speed.value = (float(d.speed) / float(_max.speed)) * 100.0
+	bar_accel.value = (float(d.accel) / float(_max.accel)) * 100.0
+	bar_handling.value = (float(d.handling) / float(_max.handling)) * 100.0
 
 
 func _on_start_button_pressed() -> void:
