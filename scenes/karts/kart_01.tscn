@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" uid="uid://c4vphg0ta6lya" path="res://assets/sprites/carros/kart_car_2camadas_PARADO.png" id="7_q4apb"]
 [ext_resource type="AudioStream" uid="uid://df37hv2gjtf53" path="res://sound/sfx/karts/kart_01/engine.wav" id="9_pfq4l"]
 [ext_resource type="AudioStream" uid="uid://bfqermt38iolf" path="res://sound/sfx/karts/kart_01/engine_brake.wav" id="10_73m3e"]
+[ext_resource type="PackedScene" uid="uid://wdj0ai8i7s0f" path="res://scenes/effects/nitro_flame.tscn" id="11_73m3e"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_x827v"]
 atlas = ExtResource("2_q4apb")
@@ -193,8 +194,15 @@ shape = SubResource("RectangleShape2D_8nh0p")
 [node name="EngineAudio" parent="." index="4" unique_id=204332756]
 stream = ExtResource("9_pfq4l")
 volume_db = -10.0
-bus = &"SFX"
 
 [node name="BrakeAudio" parent="." index="5" unique_id=1660261047]
 stream = ExtResource("10_73m3e")
-bus = &"SFX"
+
+[node name="Presentation" parent="." index="9" unique_id=1033563417 node_paths=PackedStringArray("exhaust_anchors")]
+nitro_flame_scene = ExtResource("11_73m3e")
+exhaust_anchors = [NodePath("../ExhaustAnchor")]
+
+[node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
+position = Vector2(-0.48, 14.785)
+scale = Vector2(1.3, 1.3)
+gizmo_extents = 0.0

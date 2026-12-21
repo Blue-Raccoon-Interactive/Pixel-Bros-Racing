@@ -201,8 +201,8 @@ stream = ExtResource("10_wove3")
 
 [node name="Presentation" parent="." index="9" unique_id=1033563417 node_paths=PackedStringArray("exhaust_anchors")]
 nitro_flame_scene = ExtResource("11_wove3")
-exhaust_anchors = [NodePath("../ExhaustAnchor")]
+exhaust_anchors = [null]
 
-[node name="ExhaustAnchor" type="Marker2D" parent="." index="10" unique_id=1085989959]
-position = Vector2(-0.435, 15)
+[node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
+position = Vector2(-0.325, 14.86)
 gizmo_extents = 0.0

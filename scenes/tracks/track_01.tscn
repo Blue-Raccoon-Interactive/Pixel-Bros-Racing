@@ -302,7 +302,7 @@ sources/2 = SubResource("TileSetAtlasSource_co7mf")
 sources/3 = SubResource("TileSetAtlasSource_utu8k")
 sources/4 = SubResource("TileSetAtlasSource_j104b")
 
-[node name="Track03" unique_id=769989602 instance=ExtResource("1_3srpn")]
+[node name="Track01" unique_id=769989602 instance=ExtResource("1_3srpn")]
 track_name = "Track03"
 
 [node name="Grass" parent="Environment" parent_id_path=PackedInt32Array(8505473) index="0" unique_id=1267353110]

@@ -44,3 +44,6 @@ script = ExtResource("5_tiis4")
 
 [node name="Presentation" type="Node2D" parent="." unique_id=1033563417]
 script = ExtResource("6_tygid")
+
+[node name="ExhaustAnchor" type="Marker2D" parent="." unique_id=998519847]
+position = Vector2(0, 14)
