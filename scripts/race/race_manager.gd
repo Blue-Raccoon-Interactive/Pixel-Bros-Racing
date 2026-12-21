@@ -24,8 +24,8 @@ signal finish_results_opened(finished_karts: Array[Kart])
 signal finish_results_updated(finished_karts: Array[Kart])
 ## Waypoints da pista localizados na inicialização da corrida.
 signal track_waypoints_ready(waypoints: TrackWaypoints)
-## Estado do item de um kart mudou (equipou ou usou). Para a HUD exibir o ícone.
-signal item_state_changed(kart: Node2D, item_type: String)
+## Estado do item de um kart mudou (equipou = ItemData, usou/limpou = null).
+signal item_state_changed(kart: Node2D, item: ItemData)
 
 ## Voltas da corrida. Se houver uma pista, o valor vem dela.
 @export var total_laps: int = 3
@@ -70,25 +70,27 @@ func register_kart(extra: Kart) -> void:
 func _connect_item_signals(kart: Kart) -> void:
 	if kart == null:
 		return
-	if not kart.is_connected("item_equipped", Callable(_on_kart_item_equipped).bind(kart)):
-		kart.connect("item_equipped", Callable(_on_kart_item_equipped).bind(kart))
-	if not kart.is_connected("item_used", Callable(_on_kart_item_used).bind(kart)):
-		kart.connect("item_used", Callable(_on_kart_item_used).bind(kart))
+	var equipped_cb := Callable(self, "_on_kart_item_equipped").bind(kart)
+	var used_cb := Callable(self, "_on_kart_item_used").bind(kart)
+	if not kart.is_connected("item_equipped", equipped_cb):
+		kart.connect("item_equipped", equipped_cb)
+	if not kart.is_connected("item_used", used_cb):
+		kart.connect("item_used", used_cb)
 
 
 ## Retorna o tipo de item equipado por um kart (vazio se nenhum).
-func get_kart_item(kart: Kart) -> String:
+func get_kart_item(kart: Kart) -> ItemData:
 	if kart == null:
-		return ""
+		return null
 	return kart.get_equipped_item()
 
 
-func _on_kart_item_equipped(item_type: String, kart: Kart) -> void:
-	item_state_changed.emit(kart, item_type)
+func _on_kart_item_equipped(item: ItemData, kart: Kart) -> void:
+	item_state_changed.emit(kart, item)
 
 
-func _on_kart_item_used(item_type: String, kart: Kart) -> void:
-	item_state_changed.emit(kart, "")
+func _on_kart_item_used(_item: ItemData, kart: Kart) -> void:
+	item_state_changed.emit(kart, null)
 
 
 # Kart do jogador primeiro, depois os extras.

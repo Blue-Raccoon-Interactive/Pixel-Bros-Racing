@@ -13,9 +13,16 @@ const SFX_COLISAO_BARREIRA: AudioStream = preload(
 @export var engine_brake_pitch: float = 0.75
 @export var brake_threshold: float = 120.0
 
+@export_group("Nitro")
+@export var nitro_flame_scene: PackedScene
+@export var exhaust_anchors: Array[Marker2D] = []
+@export var fallback_exhaust_offset: Vector2 = Vector2(-28.0, 0.0)
+
 var _sprite: AnimatedSprite2D
 var _engine_audio: AudioStreamPlayer2D
 var _brake_audio: AudioStreamPlayer2D
+var _bound_effects: KartEffects
+var _flame_instances: Array[Node2D] = []
 
 
 func setup(
@@ -29,6 +36,95 @@ func setup(
 
 	if _engine_audio != null and _engine_audio.stream != null:
 		_engine_audio.play()
+
+
+func bind_effects(effects: KartEffects) -> void:
+	if _bound_effects == effects:
+		return
+
+	if _bound_effects != null and _bound_effects.boost_state_changed.is_connected(_on_boost_state_changed):
+		_bound_effects.boost_state_changed.disconnect(_on_boost_state_changed)
+
+	_bound_effects = effects
+	if _bound_effects != null and not _bound_effects.boost_state_changed.is_connected(_on_boost_state_changed):
+		_bound_effects.boost_state_changed.connect(_on_boost_state_changed)
+
+
+func set_nitro_active(active: bool) -> void:
+	if active:
+		_ensure_flames()
+	for flame in _flame_instances:
+		if flame == null or not is_instance_valid(flame):
+			continue
+		_set_flame_active(flame, active)
+
+
+func _on_boost_state_changed(active: bool, _multiplier: float) -> void:
+	set_nitro_active(active)
+
+
+func _ensure_flames() -> void:
+	_prune_invalid_flames()
+	if not _flame_instances.is_empty() or nitro_flame_scene == null:
+		return
+
+	var targets: Array[Node] = []
+	for anchor in exhaust_anchors:
+		if anchor != null and is_instance_valid(anchor):
+			targets.append(anchor)
+
+	if targets.is_empty():
+		var kart_node := get_parent()
+		var auto_anchor := kart_node.get_node_or_null("ExhaustAnchor") if kart_node != null else null
+		if auto_anchor != null:
+			targets.append(auto_anchor)
+
+	if targets.is_empty():
+		var parent: Node = get_parent() if get_parent() != null else self
+		var flame := nitro_flame_scene.instantiate() as Node2D
+		if flame != null:
+			flame.position = fallback_exhaust_offset
+			parent.add_child(flame)
+			_flame_instances.append(flame)
+		return
+
+	for target in targets:
+		var flame := nitro_flame_scene.instantiate() as Node2D
+		if flame != null:
+			target.add_child(flame)
+			_flame_instances.append(flame)
+
+
+func _set_flame_active(flame: Node2D, active: bool) -> void:
+	if flame.has_method("set_active"):
+		flame.call("set_active", active)
+		return
+
+	flame.visible = active
+	if flame is AnimatedSprite2D:
+		var sprite := flame as AnimatedSprite2D
+		if active:
+			sprite.frame = 0
+			sprite.play()
+		else:
+			sprite.stop()
+	elif flame is GPUParticles2D:
+		(flame as GPUParticles2D).emitting = active
+
+
+func _prune_invalid_flames() -> void:
+	var kept: Array[Node2D] = []
+	for flame in _flame_instances:
+		if flame != null and is_instance_valid(flame):
+			kept.append(flame)
+	_flame_instances = kept
+
+
+func _exit_tree() -> void:
+	for flame in _flame_instances:
+		if flame != null and is_instance_valid(flame):
+			flame.queue_free()
+	_flame_instances.clear()
 
 
 func update_all(kart: Kart, delta: float, forward: Vector2, right: Vector2) -> void:

@@ -2,7 +2,6 @@
 
 [ext_resource type="PackedScene" uid="uid://igjhxnorje63" path="res://scenes/tracks/track_base.tscn" id="1_3srpn"]
 [ext_resource type="Texture2D" uid="uid://chpx7gv4t3mcg" path="res://assets/sprites/grass/0.png" id="2_atjuj"]
-[ext_resource type="Texture2D" uid="uid://b3abmv3ux26c4" path="res://assets/graybox.png" id="2_wiyeq"]
 [ext_resource type="Texture2D" uid="uid://b00bvwqov13uu" path="res://assets/sprites/grass/1.png" id="3_6bph2"]
 [ext_resource type="Texture2D" uid="uid://dsa8u1tybxsnl" path="res://assets/sprites/tracks/track01.png" id="3_u8etl"]
 [ext_resource type="Texture2D" uid="uid://dj0yu6l2fwr3h" path="res://assets/sprites/grass/2.png" id="4_q65jw"]
@@ -132,7 +131,6 @@ sources/3 = SubResource("TileSetAtlasSource_m15ds")
 sources/4 = SubResource("TileSetAtlasSource_vsjwv")
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_uxg0h"]
-texture = ExtResource("2_wiyeq")
 texture_region_size = Vector2i(32, 32)
 0:0/0 = 0
 0:1/0 = 0

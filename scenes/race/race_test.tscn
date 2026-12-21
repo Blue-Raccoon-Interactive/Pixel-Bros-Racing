@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://by4ag0cn20fu5" path="res://scenes/karts/kart_04.tscn" id="3_5fysc"]
 [ext_resource type="PackedScene" uid="uid://758i5vi4dbj2" path="res://scenes/ui/hud.tscn" id="4_coa1d"]
 [ext_resource type="Script" uid="uid://dbilpd2dltikj" path="res://scripts/race/race_manager.gd" id="5_asmxe"]
-[ext_resource type="PackedScene" path="res://scenes/items/item.tscn" id="6_item_sc"]
+[ext_resource type="PackedScene" uid="uid://fgiich262jpd" path="res://scenes/items/item_box.tscn" id="6_item_sc"]
 
 [node name="Race" type="Node2D" unique_id=459071553]
 script = ExtResource("1_klov7")

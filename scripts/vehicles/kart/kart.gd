@@ -1,8 +1,8 @@
 class_name Kart
 extends CharacterBody2D
 
-signal item_equipped(item_type: String)
-signal item_used(item_type: String)
+signal item_equipped(item: ItemData)
+signal item_used(item: ItemData)
 
 @export_group("Identidade")
 @export var kart_name: String = "Kart"
@@ -50,6 +50,8 @@ func _ready() -> void:
 	effects.bind_sprite(animated_sprite)
 	drift_marks.setup(self)
 	presentation.setup(animated_sprite, engine_audio, brake_audio)
+	if presentation.has_method("bind_effects"):
+		presentation.bind_effects(effects)
 
 	if not inventory.item_equipped.is_connected(item_equipped.emit):
 		inventory.item_equipped.connect(item_equipped.emit)
@@ -87,25 +89,22 @@ func _physics_process(delta: float) -> void:
 
 # --- Itens e Efeitos (fachada pública) ---
 
-func equip_item(item_type: String, effect_duration: float) -> bool:
-	return inventory.equip_item(item_type, effect_duration)
-
+func equip_item_data(item: ItemData) -> bool:
+	return inventory.equip_item_data(item)
 
 func has_item() -> bool:
 	return inventory.has_item()
 
-
-func get_equipped_item() -> String:
+func get_equipped_item() -> ItemData:
 	return inventory.get_equipped_item()
 
-
 func use_item() -> bool:
-	return inventory.use_item(self, effects)
-
+	return inventory.use_item(self)
 
 func clear_item_effect() -> void:
 	inventory.clear_slot()
 	effects.clear_effects()
+	item_used.emit(null)
 
 
 # --- Controles e Superfícies ---
@@ -165,7 +164,7 @@ func _step_physics(delta: float) -> void:
 	var effective_grip: float = grip * grip_scale
 	var lateral_speed: float = move_toward(velocity.dot(right), 0.0, effective_grip * delta)
 
-	velocity = forward * forward_speed * effects.speed_multiplier + right * lateral_speed + effects.external_velocity
+	velocity = forward * forward_speed * effects.get_speed_multiplier() + right * lateral_speed + effects.external_velocity
 	move_and_slide()
 	_handle_collisions(delta)
 

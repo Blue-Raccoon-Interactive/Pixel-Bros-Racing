@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://fgiich262jpd"]
+
+[ext_resource type="Script" uid="uid://bjyuwskmlfnvj" path="res://scripts/items/item_box.gd" id="1_8sdir"]
+[ext_resource type="Script" uid="uid://cr30t8ws55tq3" path="res://scripts/items/item_data.gd" id="2_fuy1v"]
+[ext_resource type="Resource" uid="uid://cuviwacc7ghfa" path="res://data/items/nitro.tres" id="3_3qx17"]
+[ext_resource type="Texture2D" uid="uid://mvfa760cqvbu" path="res://assets/sprites/items/caixa_de_itens.png" id="4_sfxuy"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_item"]
+radius = 44.0
+
+[node name="ItemBox" type="Area2D" unique_id=91130158]
+collision_layer = 0
+script = ExtResource("1_8sdir")
+item_pool = Array[ExtResource("2_fuy1v")]([ExtResource("3_3qx17")])
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=531949646]
+shape = SubResource("CircleShape2D_item")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1526386247]
+texture = ExtResource("4_sfxuy")
+vframes = 8
