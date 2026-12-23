@@ -19,6 +19,7 @@ signal item_used(item: ItemData)
 @export var grip: float = 800.0
 @export var steer_full_speed: float = 120.0
 @export var wall_speed_factor: float = 0.8
+@export_range(0.5, 1.2, 0.05) var boost_steer_scale: float = 0.85
 
 @export_group("Colisao entre Karts")
 @export var kart_bump_impulse: float = 65.0
@@ -156,22 +157,25 @@ func apply_external_impulse(impulse: Vector2, grip_reduction_time: float = -1.0)
 
 func _step_physics(delta: float) -> void:
 	var grip_scale: float = effects.step(delta)
+	var speed_mult: float = effects.get_speed_multiplier()
+	var oil_spinning: bool = effects != null and effects.is_oil_slick_active()
+	var boost_active: bool = effects != null and effects.is_boost_active()
 
 	var forward: Vector2 = Vector2.UP.rotated(rotation)
-	var current_forward_speed: float = velocity.dot(forward)
-	var steer_factor: float = clampf(current_forward_speed / steer_full_speed, -1.0, 1.0)
-
-	var oil_spinning: bool = effects != null and effects.is_oil_slick_active()
+	var raw_forward_speed: float = velocity.dot(forward) / maxf(speed_mult, 1.0)
+	var base_forward_speed: float = clampf(raw_forward_speed, -reverse_max_speed, max_speed * surface_multiplier)
+	var steer_factor: float = clampf(base_forward_speed / steer_full_speed, -1.0, 1.0)
 
 	if oil_spinning:
 		rotation += effects.get_oil_spin_speed() * delta
 	else:
-		rotation += steer_input * rotation_speed * steer_factor * delta
+		var steer_scale: float = boost_steer_scale if boost_active else 1.0
+		rotation += steer_input * rotation_speed * steer_factor * steer_scale * delta
 
 	forward = Vector2.UP.rotated(rotation)
 	var right: Vector2 = Vector2.RIGHT.rotated(rotation)
 
-	var forward_speed: float = _compute_forward_speed(velocity.dot(forward), delta)
+	var forward_speed: float = _compute_forward_speed(base_forward_speed, delta)
 	var effective_grip: float = grip * grip_scale
 	var lateral_speed: float = move_toward(velocity.dot(right), 0.0, effective_grip * delta)
 
@@ -185,7 +189,11 @@ func _step_physics(delta: float) -> void:
 		var dir: Vector2 = velocity.normalized() if velocity.length_squared() > 1.0 else slide_vel.normalized()
 		velocity = dir * blended_speed + effects.external_velocity * 0.25
 	else:
-		velocity = forward * forward_speed * effects.get_speed_multiplier() + right * lateral_speed + effects.external_velocity
+		var base_vel: Vector2 = forward * (forward_speed * speed_mult) + right * lateral_speed
+		var speed_cap: float = max_speed * surface_multiplier * (speed_mult if boost_active else 1.0)
+		if base_vel.length() > speed_cap:
+			base_vel = base_vel.normalized() * speed_cap
+		velocity = base_vel + effects.external_velocity
 
 	move_and_slide()
 	_handle_collisions(delta)
@@ -226,6 +234,10 @@ func _handle_collisions(delta: float) -> void:
 
 	if is_new_collision and hit_wall:
 		velocity *= wall_speed_factor
+		effects.external_velocity *= 0.35
+	elif colliding and hit_wall:
+		var speed_cap: float = max_speed * surface_multiplier * effects.get_speed_multiplier()
+		velocity = velocity.limit_length(speed_cap)
 
 	_was_colliding = colliding
 

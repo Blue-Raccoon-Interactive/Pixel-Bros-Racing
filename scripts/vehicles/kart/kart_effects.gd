@@ -7,6 +7,7 @@ signal oil_slick_state_changed(active: bool, spin_speed: float)
 @export var bump_damping: float = 1050.0
 @export var post_collision_grip_scale: float = 0.42
 @export var post_collision_grip_duration: float = 0.10
+@export var boost_grip_multiplier: float = 1.45
 
 var external_velocity: Vector2 = Vector2.ZERO
 var bump_grip_timer: float = 0.0
@@ -72,6 +73,10 @@ func is_oil_slick_active() -> bool:
 	return _oil_active
 
 
+func is_boost_active() -> bool:
+	return _boost_active
+
+
 func get_oil_spin_speed() -> float:
 	return _oil_spin_speed if _oil_active else 0.0
 
@@ -117,6 +122,8 @@ func step(delta: float) -> float:
 		grip_scale = minf(grip_scale, post_collision_grip_scale)
 	if _oil_active:
 		grip_scale = minf(grip_scale, _oil_grip_scale)
+	elif _boost_active:
+		grip_scale *= boost_grip_multiplier
 
 	return grip_scale
 
