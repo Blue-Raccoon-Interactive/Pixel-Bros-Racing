@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RaccoonBagItemData" format=3 uid="uid://dwxxr7yhubsqp"]
+
+[ext_resource type="PackedScene" uid="uid://c0rrg1l6fytx5" path="res://scenes/items/raccoon_bag.tscn" id="1_5idk0"]
+[ext_resource type="Texture2D" uid="uid://bs32v4cmu5wei" path="res://assets/sprites/items/raccoon-bag/guanxim_03_slot_spritesheet.png" id="1_l7e76"]
+[ext_resource type="Script" uid="uid://btwjl22uoagvt" path="res://scripts/items/data/raccoon_bag_item_data.gd" id="1_vym0m"]
+
+[resource]
+script = ExtResource("1_vym0m")
+cling_duration = 5.0
+slide_out_duration = 1.0
+active_scale = Vector2(10, 10)
+hazard_scene = ExtResource("1_5idk0")
+id = &"raccoon_bag"
+display_name = "Raccoon Bag"
+icon = ExtResource("1_l7e76")
+metadata/_custom_type_script = "uid://btwjl22uoagvt"

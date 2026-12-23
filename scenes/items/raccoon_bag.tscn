@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://c0rrg1l6fytx5"]
+
+[ext_resource type="Script" uid="uid://g3u7i2gb1ppf" path="res://scripts/items/raccoon_bag.gd" id="1_a7pm1"]
+[ext_resource type="Texture2D" uid="uid://cm0l81eed6g5k" path="res://assets/sprites/items/raccoon-bag/guanxim_01_amarrado_spritesheet.png" id="2_p4s2m"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kd43r"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cu1a8"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hpe6a"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a3eno"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_itdbf"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l3whm"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(160, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wdsvk"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(192, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8e4c2"]
+atlas = ExtResource("2_p4s2m")
+region = Rect2(224, 0, 32, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_cv07v"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kd43r")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cu1a8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hpe6a")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a3eno")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_itdbf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l3whm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wdsvk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8e4c2")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 10.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_gonto"]
+radius = 10.049875
+
+[node name="Area2D" type="Area2D" unique_id=1565416176]
+script = ExtResource("1_a7pm1")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=771741398]
+sprite_frames = SubResource("SpriteFrames_cv07v")
+animation = &"idle"
+frame_progress = 0.8598724
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=307839369]
+position = Vector2(0, 5)
+shape = SubResource("CircleShape2D_gonto")

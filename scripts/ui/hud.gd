@@ -57,6 +57,7 @@ const COLOR_TEXT_MUTED := Color("#b8c0e0")
 
 @onready var item_slot: TextureRect = get_node_or_null("ItemSlot")
 @onready var item_icon: TextureRect = $ItemIcon
+@onready var raccoon_overlay: RaccoonHudOverlay = $RaccoonHudOverlay
 
 ## Índice do quadro atual das animações de item.
 var _item_frame: int = 0
@@ -132,6 +133,9 @@ func _setup_item_slot() -> void:
 		item_icon.visible = false
 		item_icon.texture = null
 
+func setup_for_kart(local_kart: Kart) -> void:
+	if raccoon_overlay != null:
+		raccoon_overlay.bind_kart(local_kart)
 
 func _process(delta: float) -> void:
 	_item_frame_time += delta
