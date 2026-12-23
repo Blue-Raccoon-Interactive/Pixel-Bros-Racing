@@ -3,75 +3,10 @@
 [ext_resource type="Script" uid="uid://nrfp607au3ay" path="res://scripts/items/data/nitro_item_data.gd" id="1_4pshe"]
 [ext_resource type="Texture2D" uid="uid://c4migads4rvnw" path="res://assets/sprites/items/nitro_03_slot_spritesheet.png" id="1_hgnef"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_crr0w"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(0, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_46h77"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(32, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_wlbxn"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(64, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_e2cci"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(96, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_jrjwi"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(128, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_nglc8"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(160, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_ch5xt"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(192, 0, 32, 32)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_q34ke"]
-atlas = ExtResource("1_hgnef")
-region = Rect2(224, 0, 32, 32)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_4pshe"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_crr0w")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_46h77")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_wlbxn")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_e2cci")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_jrjwi")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_nglc8")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_ch5xt")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_q34ke")
-}],
-"loop": 0,
-"name": &"default",
-"speed": 5.0
-}]
-
 [resource]
 script = ExtResource("1_4pshe")
 speed_multiplier = 1.5
 id = &"nitro"
 display_name = "Nitro"
 icon = ExtResource("1_hgnef")
-icon_frames = SubResource("SpriteFrames_4pshe")
 metadata/_custom_type_script = "uid://nrfp607au3ay"

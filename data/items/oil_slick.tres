@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_osxmo")
 hazard_scene = ExtResource("1_obk14")
-drop_distance = 0.0
+drop_distance = 10.0
 id = &"oil_slick"
 display_name = "Oil "
 icon = ExtResource("2_remdp")

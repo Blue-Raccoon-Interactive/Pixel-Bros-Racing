@@ -182,14 +182,46 @@ animations = [{
 }],
 "loop": 0,
 "name": &"spawn",
-"speed": 30.0
+"speed": 40.0
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_nrelq"]
 radius = 8.0
 height = 24.0
 
+[sub_resource type="Gradient" id="Gradient_vh2lf"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.48333332, 0.8833333)
+colors = PackedColorArray(0.078431375, 0.07058824, 0.13333334, 1, 0.15294118, 0.14117648, 0.23921569, 1, 0.49411765, 0.40784314, 0.9019608, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_q5hwm"]
+gradient = SubResource("Gradient_vh2lf")
+
+[sub_resource type="Curve" id="Curve_ght5y"]
+_data = [Vector2(0, 1), 0.0, 0.8887652, 0, 0, Vector2(0.8588236, 0.53763443), -4.3413925, -4.3413925, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_ght5y"]
+curve = SubResource("Curve_ght5y")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_vh2lf"]
+particle_flag_align_y = true
+particle_flag_disable_z = true
+emission_shape = 1
+emission_sphere_radius = 9.35
+spread = 180.0
+initial_velocity_min = 140.0
+initial_velocity_max = 280.0
+gravity = Vector3(0, 0, 0)
+damping_min = 520.0
+damping_max = 760.00006
+scale_min = 1.5
+scale_max = 2.0
+scale_curve = SubResource("CurveTexture_ght5y")
+color_initial_ramp = SubResource("GradientTexture1D_q5hwm")
+
 [node name="OilSlick" type="Area2D" unique_id=635898415]
+scale = Vector2(1.2, 1.2)
 collision_layer = 0
 monitorable = false
 script = ExtResource("1_rmpif")
@@ -201,3 +233,11 @@ animation = &"spawn"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=877316685]
 rotation = 1.5707964
 shape = SubResource("CapsuleShape2D_nrelq")
+
+[node name="SplashParticles" type="GPUParticles2D" parent="." unique_id=1058583358]
+emitting = false
+amount = 16
+lifetime = 0.36
+one_shot = true
+explosiveness = 0.96
+process_material = SubResource("ParticleProcessMaterial_vh2lf")
