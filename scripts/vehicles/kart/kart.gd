@@ -201,11 +201,19 @@ func _step_physics(delta: float) -> void:
 
 func _compute_forward_speed(current_speed: float, delta: float) -> float:
 	var speed: float = current_speed
+	var boost_active: bool = effects != null and effects.is_boost_active()
 
 	if throttle_input > 0.0:
-		speed = move_toward(speed, max_speed, acceleration * throttle_input * delta)
+		var accel: float = acceleration * throttle_input
+		if boost_active:
+			accel = maxf(accel, effects.get_boost_launch_accel())
+		speed = move_toward(speed, max_speed, accel * delta)
 	elif throttle_input < 0.0:
 		speed = move_toward(speed, -reverse_max_speed, brake_force * absf(throttle_input) * delta)
+	elif boost_active:
+		var target_base_speed: float = max_speed * effects.get_boost_base_speed_floor()
+		var accel: float = maxf(effects.get_boost_launch_accel(), acceleration * 0.8)
+		speed = move_toward(speed, target_base_speed, accel * delta)
 	else:
 		speed = move_toward(speed, 0.0, friction * delta)
 

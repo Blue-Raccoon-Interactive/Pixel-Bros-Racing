@@ -8,6 +8,8 @@ signal oil_slick_state_changed(active: bool, spin_speed: float)
 @export var post_collision_grip_scale: float = 0.42
 @export var post_collision_grip_duration: float = 0.10
 @export var boost_grip_multiplier: float = 1.45
+@export var boost_launch_accel: float = 520.0
+@export_range(0.0, 1.0, 0.05) var boost_base_speed_floor: float = 0.65
 
 var external_velocity: Vector2 = Vector2.ZERO
 var bump_grip_timer: float = 0.0
@@ -75,6 +77,14 @@ func is_oil_slick_active() -> bool:
 
 func is_boost_active() -> bool:
 	return _boost_active
+
+
+func get_boost_launch_accel() -> float:
+	return boost_launch_accel if _boost_active else 0.0
+
+
+func get_boost_base_speed_floor() -> float:
+	return boost_base_speed_floor if _boost_active else 0.0
 
 
 func get_oil_spin_speed() -> float:
