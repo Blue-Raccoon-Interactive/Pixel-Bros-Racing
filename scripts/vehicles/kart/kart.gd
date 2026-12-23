@@ -101,6 +101,11 @@ func get_equipped_item() -> ItemData:
 func use_item() -> bool:
 	return inventory.use_item(self)
 
+func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float, speed_multiplier: float = 1.0) -> void:
+	if effects != null:
+		var speed_cap: float = max_speed * surface_multiplier
+		effects.apply_oil_slick(duration, spin_speed, grip_scale, speed_multiplier, velocity, speed_cap)
+
 func clear_item_effect() -> void:
 	inventory.clear_slot()
 	effects.clear_effects()
@@ -155,7 +160,13 @@ func _step_physics(delta: float) -> void:
 	var forward: Vector2 = Vector2.UP.rotated(rotation)
 	var current_forward_speed: float = velocity.dot(forward)
 	var steer_factor: float = clampf(current_forward_speed / steer_full_speed, -1.0, 1.0)
-	rotation += steer_input * rotation_speed * steer_factor * delta
+
+	var oil_spinning: bool = effects != null and effects.is_oil_slick_active()
+
+	if oil_spinning:
+		rotation += effects.get_oil_spin_speed() * delta
+	else:
+		rotation += steer_input * rotation_speed * steer_factor * delta
 
 	forward = Vector2.UP.rotated(rotation)
 	var right: Vector2 = Vector2.RIGHT.rotated(rotation)
@@ -164,7 +175,18 @@ func _step_physics(delta: float) -> void:
 	var effective_grip: float = grip * grip_scale
 	var lateral_speed: float = move_toward(velocity.dot(right), 0.0, effective_grip * delta)
 
-	velocity = forward * forward_speed * effects.get_speed_multiplier() + right * lateral_speed + effects.external_velocity
+	if oil_spinning:
+		var slide_vel: Vector2 = effects.get_oil_slide_velocity()
+		if slide_vel == Vector2.ZERO:
+			slide_vel = forward * forward_speed
+		var current_speed: float = velocity.length()
+		var target_speed: float = minf(slide_vel.length(), max_speed * surface_multiplier)
+		var blended_speed: float = move_toward(current_speed, target_speed, friction * delta)
+		var dir: Vector2 = velocity.normalized() if velocity.length_squared() > 1.0 else slide_vel.normalized()
+		velocity = dir * blended_speed + effects.external_velocity * 0.25
+	else:
+		velocity = forward * forward_speed * effects.get_speed_multiplier() + right * lateral_speed + effects.external_velocity
+
 	move_and_slide()
 	_handle_collisions(delta)
 

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="OilSlickItemData" format=3 uid="uid://c8i8n782wkyxi"]
+
+[ext_resource type="PackedScene" uid="uid://cixvmf30ip83u" path="res://scenes/items/oil_slick.tscn" id="1_obk14"]
+[ext_resource type="Script" uid="uid://ukt61sgvd7ri" path="res://scripts/items/data/oil_slick_item_data.gd" id="1_osxmo"]
+[ext_resource type="Texture2D" uid="uid://x44k6adrlxlo" path="res://assets/sprites/items/oil/oleo_03_slot_spritesheet.png" id="2_remdp"]
+
+[resource]
+script = ExtResource("1_osxmo")
+hazard_scene = ExtResource("1_obk14")
+drop_distance = 0.0
+id = &"oil_slick"
+display_name = "Oil "
+icon = ExtResource("2_remdp")
+metadata/_custom_type_script = "uid://ukt61sgvd7ri"

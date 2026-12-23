@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="NitroItemData" format=3 uid="uid://cuviwacc7ghfa"]
 
-[ext_resource type="Script" uid="uid://nrfp607au3ay" path="res://scripts/items/nitro_item_data.gd" id="1_4pshe"]
+[ext_resource type="Script" uid="uid://nrfp607au3ay" path="res://scripts/items/data/nitro_item_data.gd" id="1_4pshe"]
 [ext_resource type="Texture2D" uid="uid://c4migads4rvnw" path="res://assets/sprites/items/nitro_03_slot_spritesheet.png" id="1_hgnef"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_crr0w"]
