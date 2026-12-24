@@ -57,7 +57,7 @@ const COLOR_TEXT_MUTED := Color("#b8c0e0")
 
 @onready var item_slot: TextureRect = get_node_or_null("ItemSlot")
 @onready var item_icon: TextureRect = $ItemIcon
-@onready var raccoon_overlay: RaccoonHudOverlay = $RaccoonHudOverlay
+@onready var raccoon_overlay: RaccoonHudOverlay = _find_raccoon_overlay()
 
 ## Índice do quadro atual das animações de item.
 var _item_frame: int = 0
@@ -65,6 +65,8 @@ var _item_frame: int = 0
 var _item_frame_time: float = 0.0
 ## Textura do item equipado (tira completa); o quadro atual é aplicado em _process.
 var _equipped_item_texture: Texture2D = null
+## Último kart local vinculado ao RaccoonHudOverlay.
+var _bound_kart: Kart = null
 
 @onready var options_button: Button = $OptionsButton
 @onready var options_menu: OptionsMenu = $OptionsMenu
@@ -110,6 +112,24 @@ func _ready() -> void:
 	race_manager.finish_results_updated.connect(_on_finish_results_updated)
 	race_manager.item_state_changed.connect(_on_item_state_changed)
 
+	# Vínculo inicial seguro caso o kart já exista no RaceManager.
+	if race_manager.kart != null:
+		setup_for_kart(race_manager.kart)
+	else:
+		call_deferred("_deferred_bind_race_kart")
+
+
+func _deferred_bind_race_kart() -> void:
+	if race_manager != null and race_manager.kart != null:
+		setup_for_kart(race_manager.kart)
+
+
+func _find_raccoon_overlay() -> RaccoonHudOverlay:
+	var direct := get_node_or_null("RaccoonHudOverlay") as RaccoonHudOverlay
+	if direct != null:
+		return direct
+	return find_child("RaccoonHudOverlay", true, false) as RaccoonHudOverlay
+
 
 func _is_font_valid(font: Font) -> bool:
 	if font == null:
@@ -133,11 +153,22 @@ func _setup_item_slot() -> void:
 		item_icon.visible = false
 		item_icon.texture = null
 
+
 func setup_for_kart(local_kart: Kart) -> void:
+	if local_kart == null or not is_instance_valid(local_kart):
+		return
+	if raccoon_overlay == null:
+		raccoon_overlay = _find_raccoon_overlay()
+	_bound_kart = local_kart
 	if raccoon_overlay != null:
 		raccoon_overlay.bind_kart(local_kart)
 
+
 func _process(delta: float) -> void:
+	# Re-sincroniza se o kart do jogador for spawnado ou substituído após o _ready().
+	if race_manager != null and race_manager.kart != null and race_manager.kart != _bound_kart:
+		setup_for_kart(race_manager.kart)
+
 	_item_frame_time += delta
 	var interval: float = 1.0 / maxf(item_animation_fps, 1.0)
 	if _item_frame_time < interval:
@@ -412,6 +443,8 @@ func _on_race_finished() -> void:
 	if countdown_label != null:
 		countdown_label.text = ""
 		countdown_label.visible = false
+	if raccoon_overlay != null:
+		raccoon_overlay.reset_overlay()
 	_hide_equipped_item_display()
 	# O slot vazio continua visível mesmo ao terminar a corrida.
 	_hide_options_ui()
@@ -432,6 +465,8 @@ func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
 		position_label.visible = false
 	if track_radar != null:
 		track_radar.visible = false
+	if raccoon_overlay != null:
+		raccoon_overlay.reset_overlay()
 	_hide_equipped_item_display()
 	_hide_options_ui()
 

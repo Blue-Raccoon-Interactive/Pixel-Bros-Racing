@@ -11,7 +11,6 @@ signal triggered(kart: Kart, data: RaccoonBagItemData, world_position: Vector2)
 
 @export_group("Animacoes")
 @export var idle_anim_name: StringName = &"idle"
-@export var pop_anim_name: StringName = &"pop"
 
 @export_group("Audio Opcional")
 @export var trigger_audio: AudioStream
@@ -36,7 +35,6 @@ func setup(data: RaccoonBagItemData, creator: Kart) -> void:
 		consume_distance_ratio = data.consume_distance_ratio
 		kart_hit_margin = data.kart_hit_margin
 		idle_anim_name = data.idle_anim_name
-		pop_anim_name = data.pop_anim_name
 		if data.trigger_audio != null:
 			trigger_audio = data.trigger_audio
 
@@ -145,6 +143,8 @@ func _consume_for_kart(kart: Kart) -> void:
 
 	_consumed = true
 	set_deferred("monitoring", false)
+	if collision_shape != null:
+		collision_shape.set_deferred("disabled", true)
 	_tracked_karts.clear()
 
 	var hit_pos: Vector2 = global_position
@@ -153,16 +153,7 @@ func _consume_for_kart(kart: Kart) -> void:
 	_notify_hud_or_kart(kart, hit_pos)
 	_play_trigger_audio(hit_pos)
 
-	if anim_sprite != null and anim_sprite.sprite_frames != null and anim_sprite.sprite_frames.has_animation(pop_anim_name):
-		anim_sprite.play(pop_anim_name)
-		var anim_len: float = _get_animation_duration(pop_anim_name)
-		var timer := get_tree().create_timer(maxf(anim_len, 0.14))
-		timer.timeout.connect(func() -> void:
-			if is_instance_valid(self):
-				queue_free()
-		)
-	else:
-		queue_free()
+	queue_free()
 
 
 func _get_animation_duration(anim_name: StringName) -> float:
@@ -179,33 +170,32 @@ func _get_animation_duration(anim_name: StringName) -> float:
 	return total
 
 
-func _notify_hud_or_kart(kart: Kart, hit_pos: Vector2) -> void:
+func _notify_hud_or_kart(kart: Kart, _hit_pos: Vector2) -> void:
 	if kart == null or not is_instance_valid(kart):
 		return
 
-	if kart.has_method("trigger_raccoon_overlay"):
-		kart.call("trigger_raccoon_overlay", item_data, hit_pos)
-		return
-
-	var data_path := item_data.resource_path if item_data != null else ""
-	var kart_path := kart.get_path()
-
-	if multiplayer != null and multiplayer.has_multiplayer_peer():
-		var peer_id := kart.get_multiplayer_authority()
-		if peer_id == multiplayer.get_unique_id():
-			_trigger_local_overlay_for_kart(kart, item_data)
-		elif multiplayer.is_server():
-			rpc_id(peer_id, "_rpc_client_trigger_raccoon", kart_path, data_path)
-		return
-
-	_trigger_local_overlay_for_kart(kart, item_data)
-
-
-func _trigger_local_overlay_for_kart(kart: Kart, data: RaccoonBagItemData) -> void:
 	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
+
 	for node in overlays:
 		if node is RaccoonHudOverlay:
 			var overlay := node as RaccoonHudOverlay
+			var ok := overlay.is_local_target(kart)
+			if ok:
+				overlay.trigger_cling(item_data)
+				return
+
+func _trigger_local_overlay_for_kart(kart: Kart, data: RaccoonBagItemData) -> void:
+	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
+
+	for node in overlays:
+		if node is RaccoonHudOverlay:
+			var overlay := node as RaccoonHudOverlay
+			push_warning("Bag kart=%s (%s) | overlay_target=%s (%s)" % [
+				kart.name,
+				str(kart.get_instance_id()),
+				overlay.target_kart.name if overlay.target_kart != null else "NULL",
+				str(overlay.target_kart.get_instance_id()) if overlay.target_kart != null else "0"
+			])
 			if overlay.is_local_target(kart):
 				overlay.trigger_cling(data)
 				return
