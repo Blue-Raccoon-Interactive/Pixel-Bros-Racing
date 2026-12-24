@@ -24,6 +24,7 @@ general/default_playback_type.web=0
 
 GameState="*uid://dqxotfh26hgpv"
 MenuMusic="*uid://bgjlcmibks1cx"
+NetworkManager="*res://scripts/network/network_manager.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
