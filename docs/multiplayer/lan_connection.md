@@ -42,7 +42,7 @@ Validação em Windows com Godot 4.7.2 e processos headless.
 
 | Cenário | Resultado observado |
 | --- | --- |
-| Loopback em `127.0.0.1:7000` | Host e cliente exibiram `2/6`. |
+| Loopback em `127.0.0.1:7000` | Host e cliente exibiram `2/6`. Na revisão final, o loopback foi repetido na porta `17364` e o cliente voltou a `OFFLINE` quando o host encerrou a sala. |
 | Capacidade em `17050` | O host chegou a `6/6`. O sétimo participante ficou fora da sala e recebeu timeout. Uma saída liberou vaga para outro cliente. |
 | Porta ocupada e porta sem host | A segunda sala na porta ocupada recebeu erro. A tentativa sem host voltou a `OFFLINE` após o timeout. |
 | Encerramento voluntário e abrupto | O cliente detectou o fim da sessão e voltou a `OFFLINE`. |
@@ -53,4 +53,11 @@ Validação em Windows com Godot 4.7.2 e processos headless.
 
 A execução headless da corrida emitiu o diagnóstico de renderização de texto "Parameter fd is null" e avisos de recursos de áudio ainda em uso ao sair, tanto no worktree quanto na cópia de develop. A quantidade de objetos retidos variou entre as execuções. Os logs dos testes de conexão e troca de cena não apontaram recursos ENet retidos.
 
-O teste em dois computadores na mesma rede ainda está pendente. Os fluxos de rede desta revisão foram executados por linha de comando. O teste visual no editor e uma corrida completa também seguem pendentes.
+## Validação manual e teste entre dispositivos
+
+O teste entre dois computadores físicos na mesma LAN foi transferido para a [issue #55](https://github.com/Blue-Raccoon-Interactive/Pixel-Bros-Racing/issues/55), pois não há dois computadores disponíveis na mesma rede para esta etapa. O teste não foi executado e não tem resultado de aprovação. O loopback com dois processos no mesmo computador foi validado em modo headless.
+
+| Teste manual | Situação |
+| --- | --- |
+| Conexão visual entre duas instâncias pelo editor | Aprovado pelo mantenedor. As duas instâncias conectaram sem problemas. |
+| Corrida single-player completa | Aprovado pelo mantenedor. A corrida foi concluída normalmente. |
