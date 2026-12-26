@@ -5,10 +5,12 @@ extends Control
 @export var cling_duration: float = 2.2
 @export var slide_out_duration: float = 0.38
 @export var active_scale: Vector2 = Vector2(5.0, 5.0)
+@export var vignette_alpha: float = 0.22
 @export_range(0.0, 1.0, 0.05) var anchor_y_ratio: float = 0.58
 
 @onready var pivot: Control = $RaccoonPivot
 @onready var sprite: AnimatedSprite2D = $RaccoonPivot/RaccoonSprite
+@onready var blur_layer: ColorRect = get_node_or_null("BlurLayer")
 @onready var overlay_audio: AudioStreamPlayer = get_node_or_null("OverlayAudio")
 
 var _tween: Tween = null
@@ -21,6 +23,9 @@ func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_process(false)
+	if blur_layer != null:
+		blur_layer.visible = false
+		blur_layer.modulate.a = 0.0
 
 
 func bind_kart(kart: Kart) -> void:
@@ -89,6 +94,10 @@ func trigger_cling(data: RaccoonBagItemData = null) -> void:
 		sprite.visible = true
 		sprite.modulate.a = 1.0
 
+	if blur_layer != null:
+		blur_layer.visible = true
+		blur_layer.modulate.a = 1.0
+
 	if sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation(&"cling_active"):
 		sprite.play(&"cling_active")
 	else:
@@ -126,6 +135,11 @@ func _slide_out() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 
+	# Encerra o efeito do BlurLayer imediatamente ao ativar a saída.
+	if blur_layer != null:
+		blur_layer.visible = false
+		blur_layer.modulate.a = 0.0
+
 	var anim_name := &"slide_out"
 	var has_slide_anim := sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation(anim_name)
 	var out_duration: float = maxf(slide_out_duration, 0.05)
@@ -144,9 +158,10 @@ func _slide_out() -> void:
 		pivot.modulate.a = 1.0
 
 	_tween = create_tween()
-	_tween.set_parallel(true)
 	if pivot != null:
 		_tween.tween_property(pivot, "position:y", exit_y, out_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	else:
+		_tween.tween_interval(out_duration)
 
 	_tween.chain().tween_callback(reset_overlay)
 
@@ -171,6 +186,9 @@ func reset_overlay() -> void:
 	set_process(false)
 	_is_active = false
 	visible = false
+	if blur_layer != null:
+		blur_layer.visible = false
+		blur_layer.modulate.a = 0.0
 	if pivot != null:
 		pivot.modulate.a = 1.0
 		pivot.rotation_degrees = 0.0

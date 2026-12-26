@@ -8,7 +8,7 @@
 script = ExtResource("1_vym0m")
 cling_duration = 4.0
 slide_out_duration = 1.0
-active_scale = Vector2(25, 25)
+active_scale = Vector2(8, 8)
 hazard_scene = ExtResource("1_5idk0")
 drop_distance = 20.0
 id = &"raccoon_bag"
