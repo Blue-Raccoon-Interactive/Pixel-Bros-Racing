@@ -281,3 +281,20 @@ func _resolve_kart_collision(collision: KinematicCollision2D, is_initial_hit: bo
 		var push_step: Vector2 = normal * (kart_continuous_push * delta)
 		apply_external_impulse(-push_step * my_share, 0.06)
 		other_kart.apply_external_impulse(push_step * other_share, 0.06)
+		
+		
+func trigger_raccoon_overlay(data: RaccoonBagItemData, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+	# Futuro gancho multiplayer:
+	# if multiplayer != null and multiplayer.has_multiplayer_peer():
+	#     var peer_id := get_multiplayer_authority()
+	#     if peer_id != multiplayer.get_unique_id():
+	#         rpc_id(peer_id, "_rpc_trigger_raccoon_overlay", data.resource_path if data != null else "")
+	#         return
+
+	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
+	for node in overlays:
+		if node is RaccoonHudOverlay:
+			var overlay := node as RaccoonHudOverlay
+			if overlay.is_local_target(self):
+				overlay.trigger_cling(data)
+				return
