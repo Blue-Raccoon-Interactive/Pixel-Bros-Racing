@@ -2,6 +2,8 @@ class_name LanRace
 extends Node2D
 ## Corrida LAN montada a partir da pista e da grade confirmadas pelo lobby.
 
+signal leave_requested
+
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const RaceInput := preload("res://scripts/network/lan_race_input.gd")
 const KartReplica := preload("res://scripts/race/lan_kart_replica.gd")
@@ -59,7 +61,43 @@ func configure(snapshot: Dictionary, track_scene: PackedScene) -> bool:
 	return _karts.has(_local_peer)
 
 
-func begin() -> void:
+func apply_roster(snapshot: Dictionary) -> void:
+	if snapshot.room_id != _room_id or snapshot.start_id != _start_id or snapshot.revision <= _roster_revision:
+		return
+	_roster_revision = snapshot.revision
+	for peer: int in _karts.keys():
+		if not snapshot.players.has(peer):
+			_remove_kart(peer)
+	_begin()
+
+
+func stop() -> void:
+	_active = false
+	if is_instance_valid(_snapshot_timer):
+		_snapshot_timer.stop()
+	for peer: int in _karts.keys():
+		_remove_kart(peer)
+	_room_id = 0
+	_start_id = 0
+	_roster_revision = 0
+	_last_snapshot_at = 0
+	_input_sequence = 0
+	_send_input_in = 0.0
+
+
+func _remove_kart(peer: int) -> void:
+	var kart: Kart = _karts[peer]
+	kart.set_physics_process(false)
+	kart.collision_layer = 0
+	kart.collision_mask = 0
+	kart.hide()
+	kart.queue_free()
+	_karts.erase(peer)
+	_remote_inputs.erase(peer)
+	_replicas.erase(peer)
+
+
+func _begin() -> void:
 	if _active or _room_id == 0:
 		return
 	_active = true
@@ -80,6 +118,12 @@ func begin() -> void:
 func _ready() -> void:
 	# Os comandos precisam ser aplicados antes da física dos karts neste tick.
 	process_physics_priority = -1
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		leave_requested.emit()
 
 
 func _physics_process(delta: float) -> void:
