@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://d2lewoew2lxk4"]
+
+[ext_resource type="Script" path="res://scripts/ui/lobby_start_validation.gd" id="1_j8ok7"]
+
+[node name="LobbyStartValidation" type="Control" unique_id=1247319556]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_j8ok7")

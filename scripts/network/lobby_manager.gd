@@ -6,7 +6,7 @@ signal entered_lobby
 signal request_failed(reason: String)
 signal session_ended(reason: String)
 
-enum Phase { OFFLINE, CONNECTING, ADMITTING, OPEN }
+enum Phase { OFFLINE, CONNECTING, ADMITTING, OPEN, PREPARING, AUTHORIZING, LOADING, VALIDATION }
 
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const Network := preload("res://scripts/network/network_manager.gd")
@@ -14,8 +14,12 @@ const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 const PROTOCOL_VERSION := 1
 const MAX_NAME_LENGTH := 16
 const REJECTION_GRACE_MSEC := 500
+const VALIDATION_SCENE := "res://scenes/tests/lobby_start_validation.tscn"
 
 @export_range(0.1, 60.0, 0.1) var admission_timeout_seconds := 5.0
+@export_range(0.1, 60.0, 0.1) var preparation_timeout_seconds := 8.0
+@export_range(0.1, 60.0, 0.1) var authorization_timeout_seconds := 5.0
+@export_range(0.1, 60.0, 0.1) var scene_timeout_seconds := 8.0
 
 var phase := Phase.OFFLINE
 var host_port := 0
@@ -33,6 +37,11 @@ var _players := {}
 var _pending_peers := {}
 var _rejected_peers := {}
 var _admission_deadline := 0
+var _start_id := 0
+var _start_deadline := 0
+var _start_acks := {}
+var _prepared_scene: PackedScene
+var _notice := ""
 
 
 func _ready() -> void:
@@ -50,6 +59,9 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if phase == Phase.ADMITTING and now >= _admission_deadline:
 		_fail_admission("Tempo limite para entrar na sala.")
+		return
+	if _start_deadline > 0 and now >= _start_deadline:
+		_on_start_timeout()
 	elif NetworkManager.is_host():
 		for peer: int in _pending_peers.keys():
 			if now >= int(_pending_peers[peer]):
@@ -96,6 +108,8 @@ func get_snapshot() -> Dictionary:
 		"config_revision": _config_revision,
 		"phase": phase,
 		"track_id": _track_id,
+		"start_id": _start_id,
+		"notice": _notice,
 		"players": _players.duplicate(true),
 	}
 
@@ -155,6 +169,122 @@ func can_start() -> bool:
 		if not player.ready:
 			return false
 	return true
+
+
+func start_game() -> void:
+	if not can_start():
+		return
+	_start_id = _new_id()
+	_notice = ""
+	multiplayer.multiplayer_peer.refuse_new_connections = true
+	for peer: int in _pending_peers.keys():
+		_reject_peer(peer, 0, "A sala está iniciando a partida.")
+	_set_start_phase(Phase.PREPARING)
+
+
+func _set_start_phase(next_phase: Phase) -> void:
+	phase = next_phase
+	_start_acks.clear()
+	_set_start_deadline()
+	_publish()
+	_run_start_phase.call_deferred(phase, _start_id)
+
+
+func _set_start_deadline() -> void:
+	# O host decide se a tentativa falhou. O prazo local também cobre a perda de resposta do host.
+	var factor := 1.0 if NetworkManager.is_host() else 2.0
+	match phase:
+		Phase.PREPARING:
+			_start_deadline = _deadline(preparation_timeout_seconds * factor)
+		Phase.AUTHORIZING:
+			_start_deadline = _deadline(authorization_timeout_seconds * factor)
+		Phase.LOADING:
+			_start_deadline = _deadline(scene_timeout_seconds * factor)
+		_:
+			_start_deadline = 0
+
+
+func _run_start_phase(expected_phase: Phase, start_id: int) -> void:
+	if phase != expected_phase or start_id != _start_id:
+		return
+	match phase:
+		Phase.PREPARING:
+			_prepared_scene = load(VALIDATION_SCENE) as PackedScene
+			_ack_start(expected_phase, start_id, _prepared_scene != null)
+		Phase.AUTHORIZING:
+			_ack_start(expected_phase, start_id, _prepared_scene != null)
+		Phase.LOADING:
+			if _prepared_scene == null or get_tree().change_scene_to_packed(_prepared_scene) != OK:
+				_ack_start(expected_phase, start_id, false)
+				return
+			await get_tree().scene_changed
+			var scene := get_tree().current_scene
+			_ack_start(expected_phase, start_id, is_instance_valid(scene) and scene.scene_file_path == VALIDATION_SCENE)
+
+
+func _ack_start(expected_phase: Phase, start_id: int, success: bool) -> void:
+	if phase != expected_phase or _start_id != start_id:
+		return
+	if NetworkManager.is_host():
+		_apply_start_ack(HOST_ID, success)
+	else:
+		_receive_start_ack.rpc_id(HOST_ID, _room_id, start_id, expected_phase, success)
+
+
+func _apply_start_ack(peer: int, success: bool) -> void:
+	if _start_acks.has(peer):
+		return
+	if Time.get_ticks_msec() >= _start_deadline:
+		_on_start_timeout()
+		return
+	if not success:
+		_start_failed("Um participante não conseguiu preparar ou carregar a cena.")
+		return
+	_start_acks[peer] = true
+	if _start_acks.size() == _players.size():
+		_set_start_phase((phase + 1) as Phase)
+
+
+func _on_start_timeout() -> void:
+	var stage: String = {
+		Phase.PREPARING: "preparação da partida",
+		Phase.AUTHORIZING: "autorização da troca de cena",
+		Phase.LOADING: "confirmação da troca de cena",
+	}[phase]
+	var reason := "Tempo limite na %s." % stage
+	if NetworkManager.is_host():
+		_start_failed(reason)
+	else:
+		_close_session(reason)
+
+
+func _start_failed(reason: String) -> void:
+	if phase == Phase.LOADING:
+		if _start_deadline == 0:
+			return
+		_start_deadline = 0
+		var failed_start := _start_id
+		for peer: int in _players:
+			if peer != HOST_ID and peer in multiplayer.get_peers():
+				_end_start.rpc_id(peer, _room_id, _start_id, reason)
+		await get_tree().create_timer(REJECTION_GRACE_MSEC / 1000.0).timeout
+		if phase == Phase.LOADING and _start_id == failed_start:
+			_close_session(reason)
+		return
+	phase = Phase.OPEN
+	_clear_start()
+	_notice = reason
+	multiplayer.multiplayer_peer.refuse_new_connections = false
+	_reset_readiness()
+	_publish()
+
+
+func _clear_start() -> void:
+	_start_id = 0
+	_start_deadline = 0
+	_start_acks.clear()
+	_prepared_scene = null
+	_notice = ""
 
 
 func _begin_request(player_name: String) -> bool:
@@ -223,6 +353,7 @@ func _clear() -> void:
 	_pending_peers.clear()
 	_rejected_peers.clear()
 	_admission_deadline = 0
+	_clear_start()
 	snapshot_changed.emit()
 
 
@@ -267,9 +398,14 @@ func _on_peer_disconnected(peer: int) -> void:
 		return
 	_pending_peers.erase(peer)
 	_rejected_peers.erase(peer)
+	if phase == Phase.VALIDATION:
+		return
 	if _players.erase(peer):
-		_reset_readiness()
-		_publish()
+		if phase == Phase.OPEN:
+			_reset_readiness()
+			_publish()
+		else:
+			_start_failed("Um participante saiu durante o início da partida.")
 
 
 func _reject_peer(peer: int, request_id: int, reason: String) -> void:
@@ -316,12 +452,16 @@ func _valid_request(peer: int, room_id: Variant) -> bool:
 
 
 func _valid_snapshot(data: Variant) -> bool:
-	if not data is Dictionary or data.size() != 6:
+	if not data is Dictionary or data.size() != 8:
 		return false
 	if not _positive_int(data.get("room_id")) or not _positive_int(data.get("revision")) \
 			or not _positive_int(data.get("config_revision")) or not data.get("phase") is int \
-			or data.phase != Phase.OPEN or not data.get("track_id") is String \
+			or data.phase < Phase.OPEN or data.phase > Phase.VALIDATION or not data.get("track_id") is String \
 			or data.track_id not in _tracks or not data.get("players") is Dictionary:
+		return false
+	if not data.get("start_id") is int or not data.get("notice") is String or data.notice.length() > 120:
+		return false
+	if data.start_id < 0 or (data.phase == Phase.OPEN) != (data.start_id == 0):
 		return false
 	var players: Dictionary = data.players
 	if players.size() > Network.MAX_PLAYERS or not players.has(HOST_ID) or not players.has(multiplayer.get_unique_id()):
@@ -349,12 +489,21 @@ func _known_kart(value: Variant) -> bool:
 
 
 func _apply_snapshot(data: Dictionary) -> void:
+	var previous_phase := phase
 	_room_id = data.room_id
 	_revision = data.revision
 	_config_revision = data.config_revision
 	_track_id = data.track_id
 	_players = data.players
 	phase = data.phase
+	if phase == Phase.OPEN:
+		_clear_start()
+	_start_id = data.start_id
+	_notice = data.notice
+	if phase != previous_phase:
+		_set_start_deadline()
+		if phase > Phase.OPEN:
+			_run_start_phase.call_deferred(phase, _start_id)
 	snapshot_changed.emit()
 
 
@@ -382,7 +531,8 @@ func _request_admission(version: Variant, request_id: Variant, player_name: Vari
 @rpc("authority", "call_remote", "reliable")
 func _admission_accepted(request_id: Variant, snapshot: Variant) -> void:
 	if phase != Phase.ADMITTING or not request_id is int or request_id != _request_id \
-			or Time.get_ticks_msec() >= _admission_deadline or not _valid_snapshot(snapshot):
+			or Time.get_ticks_msec() >= _admission_deadline or not _valid_snapshot(snapshot) \
+			or snapshot.phase != Phase.OPEN:
 		return
 	_admission_deadline = 0
 	_request_id = 0
@@ -400,8 +550,33 @@ func _admission_failed(request_id: Variant, reason: Variant) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_snapshot(snapshot: Variant) -> void:
 	if _room_id != 0 and _valid_snapshot(snapshot) and snapshot.room_id == _room_id \
-			and snapshot.revision > _revision and snapshot.config_revision >= _config_revision:
+			and snapshot.revision > _revision and snapshot.config_revision >= _config_revision \
+			and _valid_phase_change(snapshot):
 		_apply_snapshot(snapshot)
+
+
+func _valid_phase_change(snapshot: Dictionary) -> bool:
+	if phase == Phase.OPEN:
+		return snapshot.phase in [Phase.OPEN, Phase.PREPARING]
+	if snapshot.phase == Phase.OPEN:
+		return phase in [Phase.PREPARING, Phase.AUTHORIZING]
+	return snapshot.start_id == _start_id and snapshot.phase == phase + 1
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _receive_start_ack(room_id: Variant, start_id: Variant, stage: Variant, success: Variant) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if NetworkManager.is_host() and _players.has(peer) and _start_deadline > 0 \
+			and room_id is int and room_id == _room_id and start_id is int and start_id == _start_id \
+			and stage is int and stage == phase and success is bool:
+		_apply_start_ack(peer, success)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _end_start(room_id: Variant, start_id: Variant, reason: Variant) -> void:
+	if phase == Phase.LOADING and room_id is int and room_id == _room_id \
+			and start_id is int and start_id == _start_id and reason is String and reason.length() <= 120:
+		_close_session(reason)
 
 
 @rpc("any_peer", "call_remote", "reliable")
