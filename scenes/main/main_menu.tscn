@@ -134,7 +134,22 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_w6ykx")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_jix8l")
 text = "Iniciar jogo"
 
-[node name="Options" type="Button" parent="MainButtons" unique_id=1086592535]
+[node name="MultiplayerButton" type="Button" parent="MainButtons" unique_id=1086592535]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.96862745, 0.80784315, 0.24313726, 1)
+theme_override_colors/font_hover_color = Color(0.96862745, 0.80784315, 0.24313726, 1)
+theme_override_fonts/font = ExtResource("3_hiibk")
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("StyleBoxFlat_s2sug")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_ygj4d")
+theme_override_styles/hover = SubResource("StyleBoxFlat_rf05u")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_ygj4d")
+text = "Multiplayer"
+
+[node name="OptionsButton" type="Button" parent="MainButtons" unique_id=1810985326]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
@@ -206,5 +221,6 @@ bus = &"Music"
 bus = &"SFX"
 
 [connection signal="pressed" from="MainButtons/StartButton" to="." method="_on_start_pressed"]
-[connection signal="pressed" from="MainButtons/Options" to="." method="_on_options_pressed"]
+[connection signal="pressed" from="MainButtons/MultiplayerButton" to="." method="_on_options_pressed"]
+[connection signal="pressed" from="MainButtons/OptionsButton" to="." method="_on_options_pressed"]
 [connection signal="pressed" from="MainButtons/Exit" to="." method="_on_exit_pressed"]
