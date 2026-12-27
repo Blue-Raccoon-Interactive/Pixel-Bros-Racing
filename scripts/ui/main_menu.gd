@@ -14,6 +14,7 @@ func _ready() -> void:
 	MenuMusic.play_menu_music()
 	_show_main()
 	options.closed.connect(_on_backoptions_pressed)
+	$MainButtons/MultiplayerButton.pressed.connect(_on_multiplayer_pressed)
 
 func _apply_palette() -> void:
 	UIPalette.primary_button($MainButtons/StartButton)
@@ -39,6 +40,17 @@ func _on_start_pressed() -> void:
 	play_ui_sound(SOUND_RACE)
 	await get_tree().create_timer(0.38).timeout
 	get_tree().change_scene_to_file("res://scenes/ui/selection.tscn")
+
+func _on_multiplayer_pressed() -> void:
+	var multiplayer_button: Button = $MainButtons/MultiplayerButton
+	if multiplayer_button.disabled:
+		return
+	multiplayer_button.disabled = true
+	play_ui_sound(SOUND_SELECT)
+	await get_tree().create_timer(0.16).timeout
+	multiplayer_button.disabled = false
+	if main_buttons.visible:
+		get_tree().change_scene_to_file("res://scenes/ui/multiplayer_menu.tscn")
 
 func _on_options_pressed() -> void:
 	play_ui_sound(SOUND_SELECT)
