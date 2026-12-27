@@ -149,7 +149,7 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_rf05u")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_ygj4d")
 text = "Multiplayer"
 
-[node name="OptionsButton" type="Button" parent="MainButtons" unique_id=1810985326]
+[node name="Options" type="Button" parent="MainButtons" unique_id=1810985326]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
@@ -221,6 +221,5 @@ bus = &"Music"
 bus = &"SFX"
 
 [connection signal="pressed" from="MainButtons/StartButton" to="." method="_on_start_pressed"]
-[connection signal="pressed" from="MainButtons/MultiplayerButton" to="." method="_on_options_pressed"]
-[connection signal="pressed" from="MainButtons/OptionsButton" to="." method="_on_options_pressed"]
+[connection signal="pressed" from="MainButtons/Options" to="." method="_on_options_pressed"]
 [connection signal="pressed" from="MainButtons/Exit" to="." method="_on_exit_pressed"]

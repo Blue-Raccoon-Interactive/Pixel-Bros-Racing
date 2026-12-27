@@ -19,6 +19,7 @@ func _apply_palette() -> void:
 	UIPalette.primary_button($MainButtons/StartButton)
 	UIPalette.secondary_button($MainButtons/Options)
 	UIPalette.secondary_button($MainButtons/Exit)
+	UIPalette.secondary_button($MainButtons/MultiplayerButton)
 
 func _show_main() -> void:
 	main_buttons.visible = true
