@@ -1,0 +1,8 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/race/lan_race.gd" id="1_tjx8m"]
+
+[node name="LanRace" type="Node2D" unique_id=556397021]
+script = ExtResource("1_tjx8m")
+
+[node name="Karts" type="Node2D" parent="." unique_id=1210211248]

@@ -15,6 +15,13 @@ static func kart_ids() -> Array[String]:
 	return ids
 
 
+static func kart_scene(kart_id: String) -> PackedScene:
+	for scene: PackedScene in GameState.KART_SCENES:
+		if scene.resource_path.get_file().get_basename() == kart_id:
+			return scene
+	return null
+
+
 static func kart_details() -> Dictionary:
 	var details := {}
 	var ids := kart_ids()
@@ -38,5 +45,5 @@ static func tracks() -> Dictionary:
 		var path: String = track.path
 		var id := path.get_file().get_basename()
 		if TRACK_ART.has(id) and ResourceLoader.exists(path, "PackedScene"):
-			available[id] = TRACK_ART[id]
+			available[id] = TRACK_ART[id].merged({"path": path})
 	return available
