@@ -366,6 +366,76 @@ def test_menu(godot):
         assert_offline(peer)
 
 
+def test_join_form(godot):
+    def open_join_form(peer):
+        peer.send("main_menu")
+        peer.await_state(lambda state: state["scene"] == MAIN, "menu principal")
+        peer.send("multiplayer_button")
+        peer.await_state(lambda state: state["scene"] == MENU, "menu multiplayer")
+        peer.send("open_join_form")
+        assert_form(peer, "", "7000")
+
+    def assert_form(peer, address, port, status=""):
+        expected = {"address": address, "port": port, "status": status}
+        assert peer.state["join_form"] == expected, (peer.state["join_form"], expected)
+        assert peer.state["network"] == 0 and peer.state["phase"] == 0
+
+    invalid_address = "Informe o endereço IP do host."
+    invalid_port = "Informe uma porta UDP entre 1 e 65535."
+    with cluster(godot) as spawn:
+        host, client = spawn("host"), spawn("client")
+        port = open_room(host)
+        open_join_form(client)
+        client.send("fill_join_form", name="Cliente", port="9000")
+        for address in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+            client.send("fill_join_form", address=address, paste="shortcut")
+            assert_form(client, address, "9000")
+        client.send("fill_join_form", port="0")
+        client.send("submit_join_form")
+        assert_form(client, "::ffff:127.0.0.1", "0", invalid_port)
+        client.send("fill_join_form", address="127.0.0.1:0007000", paste="shortcut")
+        assert_form(client, "127.0.0.1", "7000")
+        for pasted_port in (7000, 1, 65535):
+            client.send("fill_join_form", address=f" 127.0.0.1:{pasted_port} ", paste="shortcut")
+            assert_form(client, "127.0.0.1", str(pasted_port))
+
+        for address, status in (
+            ("256.0.0.1:7000", invalid_address),
+            ("127.0.0.1:7000:80", invalid_address),
+            ("host.local", invalid_address),
+            ("127.0.0.1:0", invalid_port),
+            ("127.0.0.1:-1", invalid_port),
+            ("127.0.0.1:65536", invalid_port),
+            ("127.0.0.1:655350", invalid_port),
+            ("127.0.0.1:18446744073709558616", invalid_port),
+            ("127.0.0.1:7000x", invalid_port),
+            ("127.0.0.1:", invalid_port),
+        ):
+            client.send("fill_join_form", address=address, paste="shortcut")
+            assert_form(client, address, "65535", status)
+            client.send("submit_join_form")
+            assert_form(client, address, "65535", status)
+
+        for manual_port in ("0", "65536", "655350", "abc"):
+            client.send("fill_join_form", address="127.0.0.1", port=manual_port)
+            client.send("submit_join_form")
+            assert_form(client, "127.0.0.1", manual_port, invalid_port)
+
+        client.send("fill_join_form", address=f"127.0.0.1:{port}", paste="menu")
+        assert_form(client, "127.0.0.1", str(port))
+        client.send("submit_join_form")
+        roster(host, [client])
+
+        # Um endereço digitado por inteiro também é tratado ao conectar.
+        typed = spawn("typed")
+        open_join_form(typed)
+        endpoint = f"127.0.0.1:{port}"
+        typed.send("fill_join_form", name="Digitado", address=endpoint, port="0")
+        assert_form(typed, endpoint, "0")
+        typed.send("submit_join_form")
+        roster(host, [client, typed])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True, help="Executável nativo do Godot")
@@ -376,6 +446,7 @@ def main():
         ("timeout de preparação, autorização e confirmação", test_start_timeouts),
         ("queda do host, reuso, início com dois e bloqueio de entrada", test_host_loss_and_restart),
         ("menu principal, Multiplayer, Options, seleção e início single-player", test_menu),
+        ("formulário de entrada, colagem de IPv4 e validação ao conectar", test_join_form),
     )
     for description, test in scenarios:
         test(args.godot)

@@ -2,6 +2,8 @@ extends "res://scripts/ui/multiplayer_screen.gd"
 
 const BACKGROUND := preload("res://assets/background/Background.PNG")
 const Network := preload("res://scripts/network/network_manager.gd")
+const INVALID_ADDRESS := "Informe o endereço IP do host."
+const INVALID_PORT := "Informe uma porta UDP entre 1 e 65535."
 
 var _options: Control
 var _create_form: Dictionary
@@ -47,8 +49,13 @@ func _make_form(joining: bool) -> Dictionary:
 	var address: LineEdit
 	var port_y := 228 if joining else 152
 	if joining:
-		address = _field(frame, "IP do host", 152, "Ex. 192.168.1.10", 45)
-	var port := _field(frame, "Porta UDP", port_y, "7000", 5)
+		address = _field(frame, "IP do host", 152, "Ex. 192.168.1.10:7000", 0)
+		address.gui_input.connect(_on_address_input)
+		address.get_menu().id_pressed.connect(func(id: int):
+			if id == LineEdit.MENU_PASTE:
+				_normalize_pasted_address.call_deferred()
+		)
+	var port := _field(frame, "Porta UDP", port_y, "7000", 0 if joining else 5)
 	port.text = str(Network.DEFAULT_PORT)
 	var status := label(frame, "", Rect2(30, form_height - 190, 550, 49), 16, UIPalette.GOLD)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -87,22 +94,65 @@ func _show_form(joining: bool) -> void:
 	_form.name_field.grab_focus()
 
 
+func _on_address_input(event: InputEvent) -> void:
+	var middle_paste: bool = (
+		event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_MIDDLE
+		and _join_form.address.middle_mouse_paste_enabled
+		and DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD_PRIMARY)
+	)
+	if event.is_action_pressed("ui_paste", true, true) or middle_paste:
+		# Leia o campo depois que o LineEdit processar a colagem nativa.
+		_normalize_pasted_address.call_deferred()
+
+
+func _normalize_pasted_address() -> void:
+	if _form == _join_form and not _pending and not _changing_scene:
+		show_notice(_validate_join_address())
+
+
+func _validate_join_address() -> String:
+	var raw: String = _join_form.address.text.strip_edges()
+	var has_port := raw.count(":") == 1
+	var address := raw.get_slice(":", 0).strip_edges() if has_port else raw
+	if not address.is_valid_ip_address():
+		return INVALID_ADDRESS
+	if has_port:
+		var port := _parse_udp_port(raw.get_slice(":", 1))
+		if port == 0:
+			return INVALID_PORT
+		_join_form.address.text = address
+		_join_form.address.caret_column = address.length()
+		_join_form.port.text = str(port)
+	return ""
+
+
+func _parse_udp_port(text: String) -> int:
+	var clean := text.strip_edges()
+	if not clean.is_valid_int() or clean.begins_with("-"):
+		return 0
+	var digits := clean.trim_prefix("+").lstrip("0")
+	if digits.length() > 5:
+		return 0
+	var port := digits.to_int()
+	return port if port <= 65535 else 0
+
+
 func _submit() -> void:
 	if _form.is_empty() or _pending or _changing_scene:
 		return
-	var port_text: String = _form.port.text.strip_edges()
-	var udp_port := port_text.to_int()
-	if not port_text.is_valid_int() or udp_port < 1 or udp_port > 65535:
-		show_notice("Informe uma porta UDP entre 1 e 65535.")
-		_form.port.grab_focus()
-		return
 	var address := ""
 	if _form.address != null:
-		address = _form.address.text.strip_edges()
-		if not address.is_valid_ip_address():
-			show_notice("Informe o endereço IP do host.")
+		var error := _validate_join_address()
+		if not error.is_empty():
+			show_notice(error)
 			_form.address.grab_focus()
 			return
+		address = _form.address.text.strip_edges()
+	var udp_port := _parse_udp_port(_form.port.text)
+	if udp_port == 0:
+		show_notice(INVALID_PORT)
+		_form.port.grab_focus()
+		return
 	_player_name = _form.name_field.text
 	play_sound(SOUND_SELECT)
 	_set_pending(true)

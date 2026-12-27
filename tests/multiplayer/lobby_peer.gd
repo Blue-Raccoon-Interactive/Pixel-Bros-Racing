@@ -2,6 +2,7 @@ extends SceneTree
 ## Instância real do jogo, comandada pelo executor através de arquivos temporários.
 
 const MAIN := "res://scenes/main/main_menu.tscn"
+const MENU := "res://scenes/ui/multiplayer_menu.tscn"
 const KART_CATALOG := preload("res://scripts/network/lobby_catalog.gd")
 
 var _lobby: Node
@@ -96,6 +97,27 @@ func _poll_command() -> void:
 			change_scene_to_file(MAIN)
 		"multiplayer_button":
 			current_scene.get_node("MainButtons/MultiplayerButton").pressed.emit()
+		"open_join_form":
+			current_scene.call("_show_form", true)
+		"fill_join_form":
+			var form: Dictionary = current_scene._join_form
+			if command.has("name"):
+				form.name_field.text = command.name
+			if command.has("port"):
+				form.port.text = command.port
+			# Simula a inserção nativa sem alterar a área de transferência do sistema.
+			var paste: String = command.get("paste", "")
+			if paste == "shortcut":
+				var event := InputEventAction.new()
+				event.action = &"ui_paste"
+				event.pressed = true
+				form.address.gui_input.emit(event)
+			if command.has("address"):
+				form.address.text = command.address
+			if paste == "menu":
+				form.address.get_menu().id_pressed.emit(LineEdit.MENU_PASTE)
+		"submit_join_form":
+			current_scene._join_form.submit.pressed.emit()
 		"back_to_main":
 			current_scene.call("_go_back")
 		"options":
@@ -153,4 +175,7 @@ func _report() -> void:
 		"options": in_main and current_scene.get_node("Options").visible,
 		"palette": in_main and current_scene.get_node("MainButtons/MultiplayerButton").has_theme_stylebox_override("normal"),
 	}
+	if scene_path == MENU and current_scene._join_form.panel.visible:
+		var form: Dictionary = current_scene._join_form
+		state["join_form"] = {"address": form.address.text, "port": form.port.text, "status": form.status.text}
 	print("LOBBY_STATE " + JSON.stringify(state))
