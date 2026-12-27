@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://xlf8vrmh8u6y"]
+
+[ext_resource type="Script" path="res://scripts/ui/multiplayer_menu.gd" id="1_dwilq"]
+
+[node name="MultiplayerMenu" type="Control" unique_id=158715699]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_dwilq")
