@@ -366,6 +366,71 @@ def test_menu(godot):
         assert_offline(peer)
 
 
+def test_menu_navigation(godot):
+    buttons = ["StartButton", "MultiplayerButton", "Options", "Exit"]
+
+    def open_main(peer):
+        peer.send("main_menu")
+        peer.await_state(lambda state: state["scene"] == MAIN, "menu principal")
+
+    def assert_locked(peer):
+        state = peer.state
+        assert state["scene"] == MAIN and not state["options"], state
+        assert state["menu_controls"]["disabled"] == buttons, state
+        assert state["menu_controls"]["timer_active"], state
+
+    def await_unlocked(peer, description):
+        return peer.await_state(
+            lambda state: state["scene"] == MAIN and not state["options"]
+            and not state["menu_controls"]["disabled"] and not state["menu_controls"]["timer_active"],
+            description,
+        )
+
+    sequences = (
+        ("StartButton", "MultiplayerButton", "mouse", "keyboard", SINGLE_PLAYER),
+        ("MultiplayerButton", "StartButton", "keyboard", "mouse", MENU),
+        ("StartButton", "Options", "keyboard", "mouse", SINGLE_PLAYER),
+        ("MultiplayerButton", "Options", "mouse", "keyboard", MENU),
+        ("StartButton", "StartButton", "mouse", "mouse", SINGLE_PLAYER),
+        ("MultiplayerButton", "MultiplayerButton", "keyboard", "keyboard", MENU),
+        ("StartButton", "Exit", "mouse", "keyboard", SINGLE_PLAYER),
+    )
+    with cluster(godot) as spawn:
+        peer = spawn("navigation")
+        for first, second, first_input, second_input, target in sequences:
+            open_main(peer)
+            peer.send("menu_sequence", first=first, second=second, first_input=first_input, second_input=second_input)
+            assert_locked(peer)
+            assert peer.state["menu_attempt"] == {"timer_preserved": True, "sound_preserved": True}
+            peer.await_state(lambda state: state["scene"] == target, f"primeira ação {first} antes de {second}")
+
+        open_main(peer)
+        peer.send("options")
+        assert peer.state["options"] and not peer.state["menu_controls"]["timer_active"]
+        peer.send("close_options")
+        await_unlocked(peer, "controles disponíveis ao voltar das opções")
+        peer.send("multiplayer_button")
+        peer.await_state(lambda state: state["scene"] == MENU, "multiplayer após voltar das opções")
+        peer.send("back_to_main")
+        peer.await_state(lambda state: state["scene"] == MAIN, "retorno do multiplayer")
+
+        peer.send("fail_menu_scene")
+        assert_locked(peer)
+        recovered = await_unlocked(peer, "controles restaurados após falha no carregamento")
+        assert recovered["menu_controls"]["focused"] == "StartButton", recovered
+        peer.send("single_player")
+        peer.await_state(lambda state: state["scene"] == SINGLE_PLAYER, "nova tentativa após falha")
+
+        open_main(peer)
+        peer.send("cancel_menu_navigation")
+        assert_locked(peer)
+        await_unlocked(peer, "controles restaurados após ocultar o menu durante a transição")
+        peer.send("menu_sequence", first="Exit", second="StartButton")
+        assert_locked(peer)
+        assert peer.state["menu_attempt"] == {"timer_preserved": True, "sound_preserved": True}
+        assert peer.process.wait(timeout=4) == 0
+
+
 def test_join_form(godot):
     def open_join_form(peer):
         peer.send("main_menu")
@@ -447,6 +512,7 @@ def main():
         ("queda do host, reuso, início com dois e bloqueio de entrada", test_host_loss_and_restart),
         ("menu principal, Multiplayer, Options, seleção e início single-player", test_menu),
         ("formulário de entrada, colagem de IPv4 e validação ao conectar", test_join_form),
+        ("prioridade do primeiro comando do menu, entradas concorrentes e recuperação", test_menu_navigation),
     )
     for description, test in scenarios:
         test(args.godot)
