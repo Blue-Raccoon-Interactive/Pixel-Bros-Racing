@@ -4,6 +4,7 @@ extends Node2D
 
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const RaceInput := preload("res://scripts/network/lan_race_input.gd")
+const KartReplica := preload("res://scripts/race/lan_kart_replica.gd")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 
 @export_group("Inputs LAN")
@@ -11,6 +12,11 @@ const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 @export_range(50, 1500, 10) var input_expiry_ms := 250
 @export_range(1.0, 120.0, 1.0) var input_messages_per_second := 45.0
 @export_range(1, 60) var input_burst := 6
+
+@export_group("Snapshots LAN")
+@export_range(1.0, 60.0, 1.0) var snapshot_hz := 20.0
+@export_range(0, 500, 1) var remote_buffer_ms := 100
+@export_range(0, 500, 1) var local_buffer_ms := 50
 
 @onready var _grid: Node2D = $Karts
 
@@ -23,6 +29,9 @@ var _active := false
 var _remote_inputs: Dictionary[int, RaceInput] = {}
 var _send_input_in := 0.0
 var _input_sequence := 0
+var _replicas: Dictionary[int, KartReplica] = {}
+var _snapshot_timer: Timer
+var _last_snapshot_at := 0
 
 
 func configure(snapshot: Dictionary, track_scene: PackedScene) -> bool:
@@ -60,6 +69,12 @@ func begin() -> void:
 			_karts[peer].set_physics_process(true)
 			if peer != HOST_ID:
 				_remote_inputs[peer] = RaceInput.new(now, input_burst)
+		_snapshot_timer = Timer.new()
+		_snapshot_timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
+		_snapshot_timer.process_physics_priority = 1
+		_snapshot_timer.timeout.connect(_send_snapshot)
+		add_child(_snapshot_timer)
+		_snapshot_timer.start(1.0 / snapshot_hz)
 
 
 func _ready() -> void:
@@ -86,6 +101,14 @@ func _physics_process(delta: float) -> void:
 		_receive_input.rpc_id(HOST_ID, _room_id, _start_id, _input_sequence, controls.x, controls.y)
 
 
+func _process(delta: float) -> void:
+	if not _active or _local_peer == HOST_ID:
+		return
+	var now := Time.get_ticks_usec()
+	for replica: KartReplica in _replicas.values():
+		replica.render(now, delta)
+
+
 func _read_controls() -> Vector2:
 	var steering := Input.get_axis("steer_left", "steer_right")
 	var throttle := 0.0
@@ -109,6 +132,38 @@ func _receive_input(room_id: Variant, start_id: Variant, sequence: Variant, stee
 		input.accept(sequence, steering, throttle, now)
 
 
+func _send_snapshot() -> void:
+	if not _active or _remote_inputs.is_empty():
+		return
+	var states := {}
+	for peer: int in _karts:
+		var kart: Kart = _karts[peer]
+		var position_now := kart.global_position
+		states[peer] = PackedFloat32Array([
+			position_now.x, position_now.y, kart.global_rotation,
+			kart.velocity.x, kart.velocity.y, kart.steer_input, kart.throttle_input,
+		])
+	var now := Time.get_ticks_usec()
+	for peer: int in _remote_inputs:
+		_receive_snapshot.rpc_id(peer, _room_id, _start_id, _roster_revision, now, states)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _receive_snapshot(room_id: Variant, start_id: Variant, revision: Variant, time: Variant, states: Variant) -> void:
+	if not _active or _local_peer == HOST_ID or not room_id is int or room_id != _room_id \
+			or not start_id is int or start_id != _start_id or not revision is int or revision != _roster_revision \
+			or not time is int or time <= _last_snapshot_at or time >= (1 << 53) \
+			or not states is Dictionary or states.size() != _replicas.size():
+		return
+	for peer: Variant in states:
+		if not peer is int or not _replicas.has(peer) or not KartReplica.valid_state(states[peer]):
+			return
+	_last_snapshot_at = time
+	var arrival := Time.get_ticks_usec()
+	for peer: int in _replicas:
+		_replicas[peer].push(time, arrival, states[peer])
+
+
 func _spawn_kart(peer: int, kart_id: String, marker: Marker2D) -> bool:
 	var scene := Catalog.kart_scene(kart_id)
 	if scene == null:
@@ -130,6 +185,10 @@ func _spawn_kart(peer: int, kart_id: String, marker: Marker2D) -> bool:
 	if camera != null and peer != _local_peer:
 		camera.free()
 	if _local_peer != HOST_ID:
+		if peer == _local_peer:
+			# O buffer já suaviza o movimento apresentado ao jogador.
+			camera.position_smoothing_enabled = false
+			camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
 		kart.collision_layer = 0
 		kart.collision_mask = 0
 		for shape in kart.find_children("*", "CollisionShape2D", true, false):
@@ -139,4 +198,6 @@ func _spawn_kart(peer: int, kart_id: String, marker: Marker2D) -> bool:
 	_grid.add_child(kart)
 	kart.set_physics_process(false)
 	_karts[peer] = kart
+	if _local_peer != HOST_ID:
+		_replicas[peer] = KartReplica.new(kart, local_buffer_ms if peer == _local_peer else remote_buffer_ms)
 	return true
