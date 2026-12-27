@@ -10,6 +10,7 @@ O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` 
 - As RPCs são confiáveis. A admissão valida a versão do protocolo, o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica snapshots ou autoriza o início.
 - `LobbyCatalog` usa os karts e atributos existentes e cruza o catálogo de pistas com as cenas disponíveis e suas miniaturas. O Autódromo é a pista disponível. Karts podem ser escolhidos por mais de um jogador.
 - `multiplayer_menu.tscn` contém os painéis de criação e entrada. `lobby.tscn` contém seis slots, seleção pessoal de kart e o painel da pista. As telas usam `UIPalette`, fonte, sprites e áudio do jogo, com escala proporcional a partir de 1280×720. A seleção single-player continua em `selection.tscn`.
+- No menu principal, **Iniciar jogo**, **Multiplayer**, **Opções** e **Sair** compartilham o controle de navegação. A primeira ação válida bloqueia as demais até concluir a transição. Se o carregamento falhar, o menu reativa os botões e restaura o foco anterior.
 - Entradas, saídas e mudanças de pista invalidam a prontidão de todos. A troca de kart invalida a prontidão do jogador que a fez. O host pode iniciar quando há pelo menos dois participantes e todos estão prontos. Ao sair ou perder a sessão, o lobby descarta jogadores, revisões, fase e dados da tentativa anterior.
 
 ## Início sincronizado
@@ -22,6 +23,8 @@ O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` 
 | Troca de cena | Cada participante confirma que a cena de validação está ativa | 8 s |
 
 O transporte tem seu próprio prazo de conexão de 10 s. O início fecha novas admissões. Falhas na preparação ou na autorização reabrem a sala e limpam a prontidão. Se a troca de cena já começou e alguém falhar, a sessão é encerrada. Quando todos confirmam a troca, a cena de validação mostra a pista, a quantidade de participantes e os mesmos IDs de sala e início em todas as instâncias. A sincronização da corrida fica para uma etapa posterior.
+
+Na fase `VALIDATION`, a contagem representa o grupo original que confirmou o carregamento. Se um cliente sair, ele volta ao menu LAN e os demais continuam vendo a contagem original, mesmo com menos conexões ativas. O gerenciamento de participantes ativos durante a corrida fica para as issues #52 e #53.
 
 ## Testes headless
 
@@ -39,6 +42,9 @@ python -X utf8 tests/multiplayer/run_lobby_tests.py --godot 'C:/caminho/para/God
 | Queda abrupta do host, liberação da sessão, reentrada, início com dois e bloqueio de novas entradas durante a validação | Passou |
 | Navegação pelo botão Multiplayer, retorno, Options e início single-player com a rede inativa | Passou |
 | Formulário de entrada com porta padrão e alternativa, colagem de IPv4 e validação de endereço e porta ao conectar | Passou |
+| Prioridade do primeiro comando do menu com mouse e teclado, repetições, tentativa de sair, retorno das opções e recuperação após falha ou cancelamento | Passou |
+
+O Godot CI executa a importação e validação do projeto e o smoke test da cena principal. A integração da suíte multiplayer ao GitHub Actions fica como melhoria futura.
 
 ## Validação manual confirmada
 
