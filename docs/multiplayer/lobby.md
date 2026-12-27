@@ -2,6 +2,8 @@
 
 No menu principal, abra **Multiplayer → Criar sala** ou **Multiplayer → Entrar na sala**. Uma sala aceita de dois a seis participantes para iniciar, incluindo o host. A porta UDP padrão é `7000`. Os nomes aceitam de 1 a 16 caracteres, com letras, números, espaços internos, ponto, hífen ou sublinhado.
 
+O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` em **IP do host**, o formulário preenche os dois campos. Um endereço inserido sem porta mantém o valor atual de **Porta UDP**.
+
 ## Arquitetura
 
 - `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, prontidão e fase.
@@ -36,6 +38,14 @@ python -X utf8 tests/multiplayer/run_lobby_tests.py --godot 'C:/caminho/para/God
 | Timeouts de preparação, autorização e confirmação da troca de cena | Passou |
 | Queda abrupta do host, liberação da sessão, reentrada, início com dois e bloqueio de novas entradas durante a validação | Passou |
 | Navegação pelo botão Multiplayer, retorno, Options e início single-player com a rede inativa | Passou |
+| Formulário de entrada com porta padrão e alternativa, colagem de IPv4 e validação de endereço e porta ao conectar | Passou |
+
+## Validação manual confirmada
+
+- O mantenedor aprovou a identidade visual e a organização do menu, dos formulários e do lobby, incluindo os refinamentos de endereços do host, prontidão e hierarquia dos botões.
+- O mantenedor confirmou que o endereço completo copiado no lobby preenche corretamente **IP do host** e **Porta UDP** ao ser colado no formulário de entrada.
+
+O roteiro abaixo permanece como referência. Os resultados por resolução e os demais cenários manuais ainda não têm confirmação registrada. O teste entre computadores físicos segue pendente na issue #55.
 
 ## Roteiro de revisão manual
 
@@ -44,6 +54,6 @@ python -X utf8 tests/multiplayer/run_lobby_tests.py --godot 'C:/caminho/para/God
 3. Alterne o kart com as setas da tela ou **A/D**. Confira os sprites, o pódio, o holofote e as barras **VEL**, **ACE** e **CTR**. Use **Tab** e **Enter** para navegar e confirmar, e **Esc** para voltar ou sair. Verifique que o cliente recebe a pista selecionada e que **Iniciar partida** aparece apenas para o host.
 4. Marque os dois jogadores como prontos e confira que **Iniciar partida** fica amarelo para o host. Use **Cancelar prontidão** e confirme que o início fica indisponível. Troque o kart de um jogador pronto e confira que a prontidão dele é limpa. Marque os dois novamente e inicie pelo host. Compare os IDs nas duas telas de validação. Se houver uma terceira instância, tente entrar durante a validação e confira que ela permanece fora da sala.
 5. Saia da sala pelo cliente e confira o retorno ao menu LAN. Encerre a sessão pelo host e crie uma nova sala. Reconecte o cliente e confira que os estados anteriores foram descartados. Volte ao menu principal, abra e feche Options e inicie uma corrida single-player.
-6. Revise o menu, os formulários e o lobby em **1280×720** e **1920×1080**. Confira legibilidade, foco de teclado, espaçamento e ausência de cortes nos estados de erro. O aceite visual depende da revisão do mantenedor.
+6. Revise o menu, os formulários e o lobby em **1280×720** e **1920×1080**. Confira legibilidade, foco de teclado, espaçamento e ausência de cortes nos estados de erro.
 
 O teste entre computadores físicos está pendente na issue #55. Para essa etapa, use o IPv4 do adaptador do host conectado à mesma LAN do cliente, que pode aparecer entre vários endereços listados. A porta UDP escolhida precisa estar acessível entre os dispositivos.
