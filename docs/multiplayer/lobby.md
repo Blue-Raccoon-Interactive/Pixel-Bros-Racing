@@ -1,0 +1,49 @@
+# Lobby multiplayer LAN
+
+No menu principal, abra **Multiplayer → Criar sala** ou **Multiplayer → Entrar na sala**. Uma sala aceita de dois a seis participantes para iniciar, incluindo o host. A porta UDP padrão é `7000`. Os nomes aceitam de 1 a 16 caracteres, com letras, números, espaços internos, ponto, hífen ou sublinhado.
+
+## Arquitetura
+
+- `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, prontidão e fase.
+- As RPCs são confiáveis. A admissão valida a versão do protocolo, o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica snapshots ou autoriza o início.
+- `LobbyCatalog` usa os karts e atributos existentes e cruza o catálogo de pistas com as cenas disponíveis e suas miniaturas. O Autódromo é a pista disponível. Karts podem ser escolhidos por mais de um jogador.
+- `multiplayer_menu.tscn` contém os painéis de criação e entrada. `lobby.tscn` contém seis slots, seleção pessoal de kart e o painel da pista. As telas usam `UIPalette`, fonte, sprites e áudio do jogo, com escala proporcional a partir de 1280×720. A seleção single-player continua em `selection.tscn`.
+- Entradas, saídas e mudanças de pista invalidam a prontidão de todos. A troca de kart invalida a prontidão do jogador que a fez. O host pode iniciar quando há pelo menos dois participantes e todos estão prontos. Ao sair ou perder a sessão, o lobby descarta jogadores, revisões, fase e dados da tentativa anterior.
+
+## Início sincronizado
+
+| Etapa | Confirmação | Prazo padrão no host |
+| --- | --- | --- |
+| Admissão | Autorizar a entrada após estabelecer o transporte | 5 s |
+| Preparação | Cada participante carrega o recurso da cena de validação | 8 s |
+| Autorização | Cada participante confirma que está preparado para trocar de cena | 5 s |
+| Troca de cena | Cada participante confirma que a cena de validação está ativa | 8 s |
+
+O transporte tem seu próprio prazo de conexão de 10 s. O início fecha novas admissões. Falhas na preparação ou na autorização reabrem a sala e limpam a prontidão. Se a troca de cena já começou e alguém falhar, a sessão é encerrada. Quando todos confirmam a troca, a cena de validação mostra a pista, a quantidade de participantes e os mesmos IDs de sala e início em todas as instâncias. A sincronização da corrida fica para uma etapa posterior.
+
+## Testes headless
+
+A suíte local usa Godot, Python 3 e os recursos do projeto já importados. Na raiz do worktree, passe o caminho do executável do Godot. No Windows, use o executável nativo sem o sufixo `_console` para abrir os processos em paralelo.
+
+```powershell
+python -X utf8 tests/multiplayer/run_lobby_tests.py --godot 'C:/caminho/para/Godot.exe'
+```
+
+| Cenário verificado em Windows com Godot 4.7.2 | Resultado |
+| --- | --- |
+| Salas com 2 a 6 participantes, tentativa de sétimo, sincronização de slots e karts, karts repetidos, prontidão, permissões, pedidos inválidos e início com seis | Passou |
+| Validação de nomes, tipos, versão e identificadores, além de timeout de admissão no cliente e no host | Passou |
+| Timeouts de preparação, autorização e confirmação da troca de cena | Passou |
+| Queda abrupta do host, liberação da sessão, reentrada, início com dois e bloqueio de novas entradas durante a validação | Passou |
+| Navegação pelo botão Multiplayer, retorno, Options e início single-player com a rede inativa | Passou |
+
+## Roteiro de revisão manual
+
+1. No editor, abra **Debug → Customize Run Instances…**, habilite **Enable Multiple Instances** e escolha duas instâncias. Rode com **F5**. Na primeira, abra **Multiplayer → Criar sala** e use a porta `7000`. Na segunda, abra **Multiplayer → Entrar na sala**, informe outro nome, `127.0.0.1` e a mesma porta.
+2. Confira nas duas janelas os seis slots, `2/6`, quatro vagas e marcações **HOST**, **VOCÊ** e de prontidão. No host, confira os endereços IPv4 e a porta. Experimente porta inválida, endereço inválido e **Cancelar** durante uma tentativa de conexão.
+3. Alterne o kart com as setas da tela ou **A/D**. Confira os sprites, o pódio, o holofote e as barras **VEL**, **ACE** e **CTR**. Use **Tab** e **Enter** para navegar e confirmar, e **Esc** para voltar ou sair. Verifique que o cliente recebe a pista selecionada e que **Iniciar partida** aparece apenas para o host.
+4. Marque os dois jogadores como prontos. Troque o kart de um deles e confira que a prontidão desse jogador foi limpa. Marque-o novamente e inicie pelo host. Compare os IDs nas duas telas de validação. Se houver uma terceira instância, tente entrar durante a validação e confira que ela permanece fora da sala.
+5. Saia da sala pelo cliente e confira o retorno ao menu LAN. Encerre a sessão pelo host e crie uma nova sala. Reconecte o cliente e confira que os estados anteriores foram descartados. Volte ao menu principal, abra e feche Options e inicie uma corrida single-player.
+6. Revise o menu, os formulários e o lobby em **1280×720** e **1920×1080**. Confira legibilidade, foco de teclado, espaçamento e ausência de cortes nos estados de erro. O aceite visual depende da revisão do mantenedor.
+
+O teste entre computadores físicos está pendente na issue #55. Para essa etapa, use o IPv4 do adaptador do host conectado à mesma LAN do cliente, que pode aparecer entre vários endereços listados. A porta UDP escolhida precisa estar acessível entre os dispositivos.
