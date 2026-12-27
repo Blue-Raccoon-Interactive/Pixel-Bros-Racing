@@ -11,6 +11,22 @@ const ARROW_LEFT := preload("res://assets/sprites/ui/left.png")
 const ARROW_RIGHT := preload("res://assets/sprites/ui/right.png")
 const AUTODROMO_INFO := preload("res://assets/sprites/ui/menu/Info.png")
 const ATTRIBUTE_NAMES := {"speed": "VEL", "accel": "ACE", "handling": "CTR"}
+const READY_COLOR := Color("#8bd5a2")
+const VIRTUAL_ADAPTER_MARKERS := [
+	"virtual", "vmware", "vbox", "hyper-v", "vethernet", "wsl", "docker",
+	"vpn", "tailscale", "zerotier", "wireguard", "host-only", "tunnel",
+]
+const VIRTUAL_ADAPTER_PREFIXES := ["veth", "virbr", "tun", "utun", "tap", "wg"]
+
+enum AddressKind { POSSIBLE_LAN, UNKNOWN, VIRTUAL, LINK_LOCAL, LOOPBACK }
+
+const ADDRESS_LABELS := {
+	AddressKind.POSSIBLE_LAN: "Possível LAN",
+	AddressKind.UNKNOWN: "Interface a verificar",
+	AddressKind.VIRTUAL: "Possível virtual/VPN",
+	AddressKind.LINK_LOCAL: "Link-local",
+	AddressKind.LOOPBACK: "Loopback local",
+}
 
 var _karts := Catalog.kart_details()
 var _kart_ids := Catalog.kart_ids()
@@ -61,9 +77,14 @@ func _build_players() -> void:
 		var row := panel(players, Rect2(18, 58 + slot * 82, 279, 73))
 		var icon := texture_rect(row, null, Rect2(10, 14, 43, 43))
 		var name_text := label(row, "", Rect2(63, 6, 207, 23), 17)
-		var state := label(row, "", Rect2(63, 28, 207, 20), 13)
+		var role := label(row, "", Rect2(63, 28, 101, 20), 13, UIPalette.TEXT_MUTED)
+		var state := label(row, "", Rect2(153, 28, 115, 20), 13)
+		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var kart := label(row, "", Rect2(63, 49, 207, 18), 13, UIPalette.TEXT_MUTED)
-		_slots.append({"panel": row, "icon": icon, "name_text": name_text, "state": state, "kart": kart})
+		_slots.append({
+			"panel": row, "icon": icon, "name_text": name_text,
+			"role": role, "state": state, "kart": kart,
+		})
 
 
 func _build_karts() -> void:
@@ -124,32 +145,115 @@ func _build_track_and_actions() -> void:
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if host:
 		_build_endpoints(right)
-	_status = label(right, "", Rect2(18, 331, 319, 42), 15, UIPalette.GOLD)
+	_status = label(right, "", Rect2(18, 351 if host else 309, 320, 36), 14)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ready_button = button(right, "ESTOU PRONTO", Rect2(18, 379, 320, 49), _toggle_ready, true)
+	_ready_button = button(right, "ESTOU PRONTO", Rect2(18, 389 if host else 360, 320, 49), _toggle_ready, true)
 	if host:
-		_start_button = button(right, "INICIAR PARTIDA", Rect2(18, 439, 320, 49), _start)
-	button(right, "SAIR DA SALA", Rect2(18, 499, 320, 49), _leave)
+		_start_button = button(right, "INICIAR PARTIDA", Rect2(18, 449, 320, 49), _start, true)
+	button(right, "SAIR DA SALA", Rect2(18, 509 if host else 420, 320, 49), _leave)
 
 
 func _build_endpoints(parent: Control) -> void:
-	label(parent, "ENDEREÇOS IPv4 DO HOST", Rect2(18, 254, 320, 22), 14, UIPalette.TEXT_MUTED)
-	var endpoints := LobbyManager.get_host_endpoints()
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.focus_mode = Control.FOCUS_ALL
-	scroll.draw_focus_border = true
-	scroll.tooltip_text = "\n".join(endpoints)
-	scroll.follow_focus = true
-	place(parent, scroll, Rect2(18, 277, 320, 54))
-	var entries := VBoxContainer.new()
-	scroll.add_child(entries)
+	var endpoints := _classify_endpoints(LobbyManager.get_host_endpoints(), IP.get_local_interfaces())
+	var caption := label(parent, "", Rect2(18, 251, 320, 20), 13, UIPalette.TEXT_MUTED)
+	var field := LineEdit.new()
+	field.name = "HostEndpoint"
+	field.accessibility_name = "IPv4 e porta UDP do host"
+	field.editable = false
+	field.focus_entered.connect(field.select_all)
+	field.add_theme_font_size_override("font_size", 16)
+	field.add_theme_color_override("font_uneditable_color", UIPalette.TEXT_LIGHT)
+	field.add_theme_color_override("selection_color", UIPalette.CARD_BORDER)
+	field.add_theme_color_override("font_selected_color", UIPalette.TEXT_LIGHT)
+	var field_box := UIPalette.box(UIPalette.TEXT_DARK, UIPalette.CARD_BORDER, 2)
+	field_box.content_margin_top = 4.0
+	field_box.content_margin_bottom = 4.0
+	field.add_theme_stylebox_override("read_only", field_box)
+	field.add_theme_stylebox_override("focus", focus_outline())
+	place(parent, field, Rect2(18, 273, 219, 34))
+	var feedback := label(parent, "", Rect2(208, 311, 130, 35), 11, UIPalette.TEXT_MUTED)
+	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var show_endpoint := func(index: int) -> void:
+		var entry: Dictionary = endpoints[index]
+		caption.text = "IPv4 DO HOST   •   " + ADDRESS_LABELS[entry.kind]
+		field.text = entry.endpoint
+		field.tooltip_text = entry.interfaces
+		feedback.text = "Confirme o IP na sua rede." if entry.kind != AddressKind.LOOPBACK else "Só neste computador."
+	var copy_endpoint := func() -> void:
+		DisplayServer.clipboard_set(field.text)
+		play_sound(SOUND_SELECT)
+		feedback.text = "IP e porta copiados."
+	button(parent, "COPIAR", Rect2(246, 273, 92, 34), copy_endpoint, false, 13)
+	if endpoints.size() > 1:
+		var choices := MenuButton.new()
+		choices.name = "HostEndpointChoices"
+		choices.text = "OUTROS ENDEREÇOS"
+		choices.flat = false
+		choices.focus_mode = Control.FOCUS_ALL
+		choices.add_theme_font_size_override("font_size", 13)
+		UIPalette.secondary_button(choices)
+		choices.add_theme_stylebox_override("focus", focus_outline())
+		place(parent, choices, Rect2(18, 312, 180, 34))
+		var popup := choices.get_popup()
+		popup.add_theme_font_override("font", FONT)
+		popup.add_theme_font_size_override("font_size", 14)
+		popup.add_theme_stylebox_override("panel", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.CARD_BORDER, 2))
+		popup.add_theme_stylebox_override("hover", UIPalette.box(UIPalette.CARD_BG, UIPalette.GOLD, 1))
+		for entry: Dictionary in endpoints:
+			popup.add_radio_check_item("%s   •   %s" % [ADDRESS_LABELS[entry.kind], entry.endpoint])
+			popup.set_item_tooltip(popup.item_count - 1, entry.interfaces)
+		popup.set_item_checked(0, true)
+		popup.index_pressed.connect(func(index: int) -> void:
+			for item in popup.item_count:
+				popup.set_item_checked(item, item == index)
+			show_endpoint.call(index)
+			field.grab_focus.call_deferred()
+			field.select_all.call_deferred()
+		)
+	else:
+		feedback.position.x = 18
+		feedback.size.x = 320
+	show_endpoint.call(0)
+
+
+static func _classify_endpoints(endpoints: PackedStringArray, interfaces: Array[Dictionary]) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
 	for endpoint in endpoints:
-		var entry := Label.new()
-		entry.text = endpoint
-		entry.add_theme_font_size_override("font_size", 15)
-		entries.add_child(entry)
+		var address := endpoint.get_slice(":", 0)
+		var kind := AddressKind.UNKNOWN
+		var adapter_labels := PackedStringArray()
+		for adapter in interfaces:
+			if address not in adapter.addresses:
+				continue
+			var name: String = adapter.name
+			var friendly: String = adapter.friendly
+			var adapter_label := friendly if not friendly.is_empty() else name
+			if not adapter_label.is_empty() and adapter_label not in adapter_labels:
+				adapter_labels.append(adapter_label)
+			if _looks_virtual(name, friendly):
+				kind = AddressKind.VIRTUAL
+			elif kind == AddressKind.UNKNOWN and not adapter_label.is_empty():
+				kind = AddressKind.POSSIBLE_LAN
+		if address.begins_with("127."):
+			kind = AddressKind.LOOPBACK
+		elif address.begins_with("169.254."):
+			kind = AddressKind.LINK_LOCAL
+		entries.append({"endpoint": endpoint, "kind": kind, "interfaces": ", ".join(adapter_labels)})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.endpoint < b.endpoint if a.kind == b.kind else a.kind < b.kind
+	)
+	return entries
+
+
+static func _looks_virtual(name: String, friendly: String) -> bool:
+	var identifier := ("%s %s" % [name, friendly]).to_lower()
+	if VIRTUAL_ADAPTER_MARKERS.any(func(marker: String) -> bool: return marker in identifier):
+		return true
+	var system_name := name.to_lower()
+	return VIRTUAL_ADAPTER_PREFIXES.any(func(prefix: String) -> bool:
+		return system_name.begins_with(prefix) and system_name.substr(prefix.length(), 1).is_valid_int()
+	)
 
 
 func _refresh() -> void:
@@ -170,19 +274,48 @@ func _refresh() -> void:
 	_track_name.text = track.name
 	_track_info.visible = snapshot.track_id == "track_01"
 	_track_name.visible = not _track_info.visible
-	_ready_button.text = "CANCELAR PRONTO" if local_player.ready else "ESTOU PRONTO"
+	var ready_label := "CANCELAR PRONTIDÃO" if local_player.ready else "ESTOU PRONTO"
+	if _ready_button.text != ready_label:
+		_ready_button.text = ready_label
+		if local_player.ready:
+			UIPalette.secondary_button(_ready_button)
+		else:
+			UIPalette.primary_button(_ready_button)
+		_ready_button.add_theme_stylebox_override("focus", focus_outline())
 	_ready_button.disabled = not open
 	if _start_button != null:
 		_start_button.disabled = _starting or not LobbyManager.can_start()
 	for arrow in _arrows + _track_arrows:
 		arrow.disabled = not open
-	_status.text = snapshot.notice
-	if not open:
-		_status.text = "Preparando partida..." if phase_value == LobbyManager.Phase.PREPARING else "Autorizando troca de cena..."
-	elif _status.text.is_empty() and snapshot.players.size() < 2:
-		_status.text = "Aguardando outro jogador."
-	elif _status.text.is_empty() and local_player.ready:
-		_status.text = "Aguardando participantes."
+	_refresh_status(snapshot)
+
+
+func _refresh_status(snapshot: Dictionary) -> void:
+	var color := UIPalette.GOLD
+	match snapshot.phase:
+		LobbyManager.Phase.PREPARING:
+			_status.text = "Preparando partida..."
+		LobbyManager.Phase.AUTHORIZING:
+			_status.text = "Autorizando troca de cena..."
+		LobbyManager.Phase.LOADING:
+			_status.text = "Confirmando troca de cena..."
+		_:
+			var total: int = snapshot.players.size()
+			var ready_count := 0
+			for player: Dictionary in snapshot.players.values():
+				if player.ready:
+					ready_count += 1
+			if not snapshot.notice.is_empty():
+				_status.text = snapshot.notice
+			elif total < 2:
+				_status.text = "Aguardando outro jogador."
+			elif ready_count == total:
+				_status.text = "Todos os jogadores estão prontos."
+				color = READY_COLOR
+			else:
+				_status.text = "%d/%d jogadores prontos." % [ready_count, total]
+				color = UIPalette.TEXT_MUTED
+	UIPalette.style_label(_status, color)
 
 
 func _refresh_players(players: Dictionary, local_id: int) -> void:
@@ -190,10 +323,10 @@ func _refresh_players(players: Dictionary, local_id: int) -> void:
 		row.panel.add_theme_stylebox_override("panel", UIPalette.box(UIPalette.BG_DARK, UIPalette.CARD_BORDER, 1))
 		row.icon.texture = null
 		row.name_text.text = "VAGA LIVRE"
-		row.state.text = "Aguardando..."
+		row.role.text = "Aguardando..."
+		row.state.text = ""
 		row.kart.text = ""
 		UIPalette.style_label(row.name_text, UIPalette.TEXT_MUTED)
-		UIPalette.style_label(row.state, UIPalette.TEXT_MUTED)
 	for peer: int in players:
 		var player: Dictionary = players[peer]
 		var row := _slots[player.slot]
@@ -203,11 +336,14 @@ func _refresh_players(players: Dictionary, local_id: int) -> void:
 			UIPalette.CARD_BG, UIPalette.GOLD if local else UIPalette.CARD_BORDER, 2))
 		row.icon.texture = kart.texture
 		row.name_text.text = player.name
-		row.state.text = ("HOST  " if peer == LobbyManager.HOST_ID else "") \
-			+ ("VOCÊ  " if local else "") + ("PRONTO" if player.ready else "SELECIONANDO")
+		var host := peer == LobbyManager.HOST_ID
+		row.role.text = "HOST" if host else ""
+		if local:
+			row.role.text = "HOST · VOCÊ" if host else "VOCÊ"
+		row.state.text = "PRONTO" if player.ready else "SELECIONANDO"
 		row.kart.text = kart.name
 		UIPalette.style_label(row.name_text)
-		UIPalette.style_label(row.state, UIPalette.GOLD if player.ready or local else UIPalette.TEXT_MUTED)
+		UIPalette.style_label(row.state, READY_COLOR if player.ready else UIPalette.GOLD)
 
 
 func _refresh_karts(selected: String) -> void:
@@ -282,6 +418,8 @@ func _return_to_menu(reason: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _leaving or event.is_echo():
+		return
+	if event is InputEventKey and (event.ctrl_pressed or event.meta_pressed):
 		return
 	if event.is_action_pressed("steer_left"):
 		_move_kart(-1)
