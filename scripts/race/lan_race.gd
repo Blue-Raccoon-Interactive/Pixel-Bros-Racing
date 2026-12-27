@@ -10,15 +10,15 @@ const KartReplica := preload("res://scripts/race/lan_kart_replica.gd")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 
 @export_group("Inputs LAN")
-@export_range(1.0, 60.0, 1.0) var input_hz := 30.0
+@export_range(1.0, 60.0, 1.0) var input_hz := 60.0
 @export_range(50, 1500, 10) var input_expiry_ms := 250
-@export_range(1.0, 120.0, 1.0) var input_messages_per_second := 45.0
-@export_range(1, 60) var input_burst := 6
+@export_range(1.0, 120.0, 1.0) var input_messages_per_second := 90.0
+@export_range(1, 60) var input_burst := 12
 
 @export_group("Snapshots LAN")
-@export_range(1.0, 60.0, 1.0) var snapshot_hz := 20.0
+@export_range(1.0, 60.0, 1.0) var snapshot_hz := 30.0
 @export_range(0, 500, 1) var remote_buffer_ms := 100
-@export_range(0, 500, 1) var local_buffer_ms := 50
+@export_range(0, 500, 1) var local_buffer_ms := 33
 
 @onready var _grid: Node2D = $Karts
 
