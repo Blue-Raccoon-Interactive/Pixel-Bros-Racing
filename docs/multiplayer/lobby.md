@@ -2,6 +2,8 @@
 
 No menu principal, abra **Multiplayer → Criar sala** ou **Multiplayer → Entrar na sala**. Uma sala aceita de dois a seis participantes para iniciar, incluindo o host. A porta UDP padrão é `7000`. Os nomes aceitam de 1 a 16 caracteres, com letras, números, espaços internos, ponto, hífen ou sublinhado.
 
+O host e os clientes precisam usar uma build com a versão 2 do protocolo LAN.
+
 O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` em **IP do host**, o formulário preenche os dois campos. Um endereço inserido sem porta mantém o valor atual de **Porta UDP**.
 
 ## Arquitetura
@@ -34,14 +36,16 @@ O cliente envia sala, início, sequência e dois eixos em uma RPC `unreliable_or
 
 O host envia snapshots de movimento em uma RPC `unreliable` após o passo de física. Cada snapshot contém sessão, revisão da lista, horário monotônico e posição, rotação, velocidade e controles dos karts ativos. O cliente valida os IDs, o horário, o formato e os valores antes de guardar os dados. A apresentação interpola até 32 amostras por kart e mantém o último estado recebido quando faltam amostras mais recentes.
 
-| Configuração na cena LAN | Valor inicial |
+| Configuração da cena LAN | Valor padrão do perfil A |
 | --- | ---: |
-| Frequência de envio dos controles | 30 Hz |
-| Frequência de envio dos snapshots | 20 Hz |
+| Frequência de envio dos controles | 60 Hz |
+| Frequência de envio dos snapshots | 30 Hz |
 | Buffer dos karts remotos | 100 ms |
-| Buffer do kart local no cliente | 50 ms |
+| Buffer do kart local no cliente | 33 ms |
 | Expiração do último controle aceito | 250 ms |
-| Cota por remetente | 45 mensagens/s, com rajada de 6 |
+| Cota por remetente | 90 mensagens/s, com rajada de 12 |
+
+Os parâmetros permanecem configuráveis na cena LAN. O comparativo, o teste prolongado e a validação manual final do perfil A estão no [registro da issue #52](lan_profiles.md).
 
 Ao sair um cliente, o host publica uma nova revisão confiável da lista. Cada instância remove seu kart e descarta os dados de apresentação correspondentes. Os snapshots de revisões antigas são descartados e a corrida continua para os participantes restantes. **Esc** encerra a participação local e retorna ao menu LAN. Se o host sair, os demais retornam ao menu após receberem o encerramento ou após o prazo de detecção do ENet. Uma nova sala começa com novos IDs de sala e de início e com os buffers vazios.
 
@@ -68,7 +72,7 @@ python -B -X utf8 tests/multiplayer/run_lan_race_tests.py --godot 'C:/caminho/pa
 
 O Godot CI executa a importação e validação do projeto e o smoke test da cena principal. A integração da suíte multiplayer ao GitHub Actions fica como melhoria futura.
 
-Na corrida headless, o cliente voltou ao menu 7,1 s após o processo do host ser encerrado à força, com o prazo padrão de detecção do ENet.
+Na corrida headless com o perfil anterior, o cliente voltou ao menu 7,1 s após o processo do host ser encerrado à força, com o prazo padrão de detecção do ENet.
 
 ## Testes gráficos automatizados
 
@@ -78,11 +82,11 @@ Use `--suite graphical` com o mesmo comando da suíte LAN. Duas janelas renderiz
 
 Use `--suite impaired` para executar duas instâncias headless atrás de um proxy UDP local. O proxy aplica atraso entre 45 e 75 ms por sentido e descarte aleatório com probabilidade configurada de 12%. Por causa da variação de atraso, datagramas também podem chegar fora de ordem.
 
-O início sincronizado, o movimento, as colisões e a convergência passaram com 918 datagramas entregues e 129 descartados.
+Com o perfil anterior, o início sincronizado, o movimento, as colisões e a convergência passaram com 918 datagramas entregues e 129 descartados.
 
 ## Responsividade medida
 
-O teste injeta o comando de acelerar e mede o tempo até o primeiro deslocamento de pelo menos 0,1 pixel no espaço da pista. A execução gráfica registra a primeira imagem renderizada com esse deslocamento. As execuções headless registram a atualização da cena. Cada célula resume sete tentativas em uma única máquina com Windows e Godot 4.7.2.
+O teste injeta o comando de acelerar e mede o tempo até o primeiro deslocamento de pelo menos 0,1 pixel no espaço da pista. A execução gráfica registra a primeira imagem renderizada com esse deslocamento. As execuções headless registram a atualização da cena. Cada célula resume sete tentativas com o perfil anterior em uma única máquina com Windows e Godot 4.7.2.
 
 | Execução | Host, mediana e faixa | Cliente, mediana e faixa |
 | --- | --- | --- |
@@ -90,7 +94,7 @@ O teste injeta o comando de acelerar e mede o tempo até o primeiro deslocamento
 | Gráfica em loopback | 72,2 ms · 67,0–77,0 ms | 172,2 ms · 163,4–192,2 ms |
 | Headless com rede simulada | 31,2 ms · 30,8–31,6 ms | 247,7 ms · 214,4–280,7 ms |
 
-O cliente espera o próximo envio de controles, a simulação no host, o retorno de um snapshot e o buffer de apresentação. A resposta com teclado e monitor físicos e a sensação ao dirigir ficam para a validação manual.
+O cliente espera o próximo envio de controles, a simulação no host, o retorno de um snapshot e o buffer de apresentação. A sonda não mede o tempo do teclado e do monitor físicos. As observações sobre a sensação ao dirigir com o perfil A constam no [registro da validação manual final](lan_profiles.md#validação-manual-final-do-perfil-a).
 
 ## Limitação observada na física
 
@@ -101,7 +105,7 @@ No primeiro contato de um kart de ID de instância maior contra um de ID menor p
 - O mantenedor aprovou a identidade visual e a organização do menu, dos formulários e do lobby, incluindo os refinamentos de endereços do host, prontidão e hierarquia dos botões.
 - O mantenedor confirmou que o endereço completo copiado no lobby preenche corretamente **IP do host** e **Porta UDP** ao ser colado no formulário de entrada.
 
-O roteiro abaixo permanece como referência. Os resultados por resolução e os demais cenários manuais ainda não têm confirmação registrada. O teste entre computadores físicos segue pendente na issue #55.
+O mantenedor aprovou a corrida LAN com o perfil A. Os resultados que confirmou individualmente constam no [registro da validação manual final](lan_profiles.md#validação-manual-final-do-perfil-a). O roteiro abaixo permanece como referência. Os resultados por resolução seguem sem confirmação individual, e o teste entre computadores físicos continua pendente na issue #55.
 
 ## Roteiro de revisão manual
 

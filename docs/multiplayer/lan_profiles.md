@@ -1,5 +1,18 @@
 # Issue #52 — validação manual e comparação de perfis LAN
 
+## Validação manual final do perfil A
+
+O mantenedor aprovou a implementação da issue #52 e concluiu a validação manual final do perfil A. Estes foram os resultados que confirmou explicitamente.
+
+| Comportamento | Resultado informado |
+| --- | --- |
+| Host | Normal, igual ao single-player |
+| Cliente | Melhorou um pouco |
+| Movimento remoto | Fluido |
+| Observações adicionais | Nenhuma |
+
+O relato final cobre os comportamentos da tabela. Áudio, colisões, câmeras, desconexões, reutilização e os demais passos do roteiro ficam sem confirmação individual para o perfil A. As observações específicas do perfil anterior constam abaixo.
+
 ## Validação manual do perfil anterior
 
 O mantenedor informou que executou os 16 testes do roteiro com duas instâncias na mesma máquina e aprovou a implementação funcional. A tabela reúne os resultados que ele confirmou explicitamente.
@@ -27,7 +40,7 @@ A validação entre computadores físicos continua pendente na [issue #55](https
 
 O limite sustentado foi de 1,5 vez a taxa de envio. A rajada equivaleu a 200 ms de comandos na taxa nominal de cada perfil. A expiração foi de 250 ms em todos. As configurações do comparativo foram aplicadas pelo executor de testes. O perfil anterior é identificado como `atual` no comando histórico de reprodução.
 
-O mantenedor aprovou o perfil A como padrão para a validação final. Os sete parâmetros listados na tabela e no parágrafo anterior continuam configuráveis no script da corrida LAN.
+O perfil A é o padrão da corrida LAN e foi aprovado na validação manual final. Os sete parâmetros listados na tabela e no parágrafo anterior continuam configuráveis no script da corrida LAN.
 
 ## Método
 
@@ -155,7 +168,7 @@ Com seis instâncias em loopback, a saída do host levou de 214 a 502 ms até o 
 
 ## Decisão sobre o perfil
 
-O perfil A foi escolhido para a validação final. A cena usa inputs a 60 Hz, snapshots a 30 Hz, buffers local de 33 ms e remoto de 100 ms, limite de 90 mensagens por segundo por remetente, rajada de 12 e expiração de 250 ms.
+A cena usa inputs a 60 Hz, snapshots a 30 Hz, buffers local de 33 ms e remoto de 100 ms, limite de 90 mensagens por segundo por remetente, rajada de 12 e expiração de 250 ms.
 
 - Em duas janelas gráficas, A reduziu a mediana do cliente de 179,9 para 162,9 ms. O erro mediano de velocidade remota caiu de 55,9 para 12,2 px/s. Os três perfis completaram as janelas gráficas sem travadas pela definição do ensaio.
 - Com seis instâncias sob perda, A e o perfil anterior tiveram 1,22% dos quadros remotos sem avanço. A reduziu o p95 do intervalo entre snapshots de 100,0 para 66,7 ms. O kart local ficou sem avanço em 11,40% dos quadros com A, ante 8,41% com o perfil anterior e 8,22% com B. O buffer local ficou esgotado em 32,22% com A e 45,51% com B.
@@ -172,7 +185,7 @@ O perfil A foi escolhido para a validação final. A cena usa inputs a 60 Hz, sn
 
 ## Limites da comparação
 
-As sessões do comparativo com seis instâncias foram headless e mediram janelas curtas de corrida. A amostragem de percentis de CPU e tráfego contém seis janelas por combinação e descreve apenas este equipamento. O ensaio de fluidez compara aceleração em reta e observa um kart remoto em um cliente. Os 16 testes manuais cobrem a condução e a apresentação do perfil anterior. A validação da sensação ao dirigir com o perfil A e a rede física seguem pendentes.
+As sessões do comparativo com seis instâncias foram headless e mediram janelas curtas de corrida. A amostragem de percentis de CPU e tráfego contém seis janelas por combinação e descreve apenas este equipamento. O ensaio de fluidez compara aceleração em reta e observa um kart remoto em um cliente.
 
 ## Verificação final do perfil A
 
@@ -208,7 +221,7 @@ Ao fim da sessão prolongada, o proxy suprimiu dois datagramas do host para um c
 | Execução | Resultado |
 | --- | --- |
 | Headless em loopback | Dois cenários passaram, incluindo a grade com seis karts, barreira, controles independentes, comandos inválidos, obsoletos e em rajada, remoção de jogadores, snapshots antigos e reutilização. A queda abrupta do host levou 6,9 s até o retorno do cliente. |
-| Gráfico automatizado | Duas janelas passaram pelos testes de renderização, controles, colisões, câmera e apresentação. A escuta do áudio do perfil A fica para a avaliação manual. |
+| Gráfico automatizado | Duas janelas passaram pelos testes de renderização, controles, colisões, câmera e apresentação. A escuta do áudio do perfil A ficou sem confirmação individual. |
 | Rede simulada | Passaram os testes de início, direção, freio, colisões e convergência. O proxy entregou 1.520 datagramas e descartou 206. |
 | Lobby e single-player | Passaram os sete cenários do lobby, incluindo admissão, prontidão, timeouts da barreira, reuso, navegação, seleção e início da corrida single-player com câmera e movimento do kart. |
 
@@ -219,6 +232,8 @@ A sonda de regressão fez sete medições do comando até o primeiro movimento p
 | Headless em loopback | 31,2 · 30,9–31,4 | 97,7 · 97,3–98,1 |
 | Gráfica em loopback | 71,0 · 68,1–76,4 | 162,0 · 159,5–168,2 |
 | Headless com rede simulada | 31,2 · 31,0–31,4 | 214,5 · 197,6–247,9 |
+
+Na revisão técnica após a aprovação manual, passaram novamente os quatro cenários da corrida LAN e os sete da suíte de lobby, incluindo o single-player. O cenário com perda simulada entregou 1.490 datagramas e descartou 203. Em loopback, a queda abrupta do host levou 6,7 s até o retorno ao menu.
 
 ## Assimetria de colisão para issue independente
 
@@ -244,7 +259,7 @@ python -B -X utf8 tests/multiplayer/run_lan_race_tests.py --godot $godotLan52 --
 python -B -X utf8 tests/multiplayer/run_lobby_tests.py --godot $godotLan52
 ```
 
-## Última validação manual do perfil A
+## Roteiro de reprodução manual do perfil A
 
 1. No Godot, habilite duas instâncias em **Debug → Customize Run Instances…** e rode com **F5**. Crie a sala na porta `7000` e conecte o cliente usando `127.0.0.1`. Selecione dois karts diferentes, marque ambos como prontos e inicie a corrida pelo host.
 2. Confirme a pista, os karts e a grade. Alterne o foco entre as janelas. Em cada uma, acelere, freie e vire, observando a resposta do kart local, a câmera, o motor e a fluidez do outro kart. Teste contato com o outro kart e com uma parede.
