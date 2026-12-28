@@ -130,12 +130,14 @@ def test_inputs(host, client):
     assert expired["karts"][number]["sequence"] == start + 6
     assert not any(state.get("race", {}).get("karts", {}).get(number, {}).get("throttle") == -1
                    for state in host.history[-8:])
-    client.send("raw_inputs", messages=[(start + i, 0, 1, 0) for i in range(7, 57)])
-    limited = observe(host, lambda state: state["karts"][number]["sequence"] > start + 6, "limitação por remetente")
-    assert limited["karts"][number]["sequence"] <= start + 16
+    last_valid = start + 6
+    # A rajada padrão é de 12, com margem para recarga entre entregas do mesmo lote.
+    burst_ceiling = last_valid + 12 + 4
+    client.send("raw_inputs", messages=[(last_valid + i, 0, 1, 0) for i in range(1, 51)])
+    observe(host, lambda state: state["karts"][number]["sequence"] > last_valid, "limitação por remetente")
     sleep(0.3)
     host.send("watch_race")
-    assert kart(host, number)["sequence"] < start + 56
+    assert last_valid < kart(host, number)["sequence"] <= burst_ceiling
     assert kart(host, "1")["throttle"] == 0
     client.send("silence_inputs", value=False)
 
