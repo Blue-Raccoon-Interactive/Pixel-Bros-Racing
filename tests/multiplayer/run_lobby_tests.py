@@ -12,8 +12,8 @@ from time import monotonic, sleep
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OPEN, PREPARING, AUTHORIZING, LOADING, VALIDATION = range(3, 8)
-VALIDATION_SCENE = "res://scenes/tests/lobby_start_validation.tscn"
+OPEN, PREPARING, AUTHORIZING, LOADING, RACING = range(3, 8)
+LAN_RACE = "res://scenes/race/lan_race.tscn"
 MAIN = "res://scenes/main/main_menu.tscn"
 MENU = "res://scenes/ui/multiplayer_menu.tscn"
 SINGLE_PLAYER = "res://scenes/ui/selection.tscn"
@@ -38,7 +38,7 @@ def free_udp_port():
 
 
 class Peer:
-    def __init__(self, godot, directory, label):
+    def __init__(self, godot, directory, label, graphical=False):
         self.directory = directory
         self.label = label
         self.log = directory / f"{label}.log"
@@ -47,8 +47,9 @@ class Peer:
         self.state = {}
         self.history = []
         self.offset = 0
+        display_args = ["--windowed", "--resolution", "960x540"] if graphical else ["--headless"]
         args = [
-            godot, "--headless", "--max-fps", "60", "--path", str(ROOT),
+            godot, *display_args, "--max-fps", "60", "--path", str(ROOT),
             "--log-file", str(self.log), "--script", "res://tests/multiplayer/lobby_peer.gd",
             "--", str(directory), label,
         ]
@@ -116,12 +117,12 @@ class Peer:
 
 
 @contextmanager
-def cluster(godot):
+def cluster(godot, graphical=False):
     with TemporaryDirectory(prefix="pbr-lobby-") as temp:
         peers = []
 
         def spawn(label):
-            peer = Peer(godot, Path(temp), label)
+            peer = Peer(godot, Path(temp), label, graphical)
             peers.append(peer)
             peer.await_state(lambda state: state["phase"] == 0, "inicialização")
             return peer
@@ -181,11 +182,11 @@ def assert_offline(peer, field=None, message="", timeout=12):
     )
 
 
-def assert_validation(host, clients):
-    snapshot = converge(host, clients, lambda value: value["phase"] == VALIDATION, "início sincronizado")
+def assert_racing(host, clients):
+    snapshot = converge(host, clients, lambda value: value["phase"] == RACING, "início sincronizado")
     assert snapshot["room_id"] > 0 and snapshot["start_id"] > 0
     for peer in [host, *clients]:
-        peer.await_state(lambda state: state["scene"] == VALIDATION_SCENE, "cena de validação")
+        peer.await_state(lambda state: state["scene"] == LAN_RACE, "cena de corrida LAN")
         phases = [state["phase"] for state in peer.history]
         assert PREPARING in phases and AUTHORIZING in phases and LOADING in phases, peer.label
     return snapshot
@@ -252,7 +253,7 @@ def test_room(godot):
         assert "Jogador voltou" in {player["name"] for player in roster(host, clients)["players"].values()}
         ready_all(host, clients)
         host.send("start")
-        assert_validation(host, clients)
+        assert_racing(host, clients)
         host.send("leave")
         for peer in [host, *clients]:
             assert_offline(peer)
@@ -266,7 +267,7 @@ def test_admission(godot):
             client.send("join", port=port, name=name)
             assert_offline(client, "failure", "1 a 16 caracteres")
         baseline = host.state["snapshot"]
-        for version, request_id, name in (("1", 9, "Válido"), (1, -1, "Válido"), (1, 9, [])):
+        for version, request_id, name in (("2", 9, "Válido"), (1, 9, "Válido"), (2, -1, "Válido"), (2, 9, [])):
             client.send("raw_join", port=port)
             client.await_state(lambda state: state["network"] == 3, "conexão sem admissão")
             client.send("pending_request", room_id=baseline["room_id"])
@@ -302,7 +303,7 @@ def test_start_timeouts(godot):
             if phase == LOADING:
                 assert_offline(host, "ending", message)
                 assert_offline(client)
-                assert all(state["phase"] != VALIDATION for peer in [host, client] for state in peer.history)
+                assert all(state["phase"] != RACING for peer in [host, client] for state in peer.history)
             else:
                 reopened = converge(
                     host, [client],
@@ -330,7 +331,7 @@ def test_host_loss_and_restart(godot):
         assert new["room_id"] != old["room_id"]
         ready_all(other_host, [client])
         other_host.send("start")
-        original_match = assert_validation(other_host, [client])
+        original_match = assert_racing(other_host, [client])
         outsider = spawn("outsider")
         outsider.send("join", port=port, name="Atrasado", connection_timeout=0.8)
         assert_offline(outsider)
@@ -364,6 +365,13 @@ def test_menu(godot):
         peer.send("start_single_player")
         peer.await_state(lambda state: state["scene"] == SINGLE_RACE, "início da corrida single-player")
         assert_offline(peer)
+        initial = peer.state["single_race"]
+        assert initial["controller"] and initial["camera"]
+        peer.send("watch_race")
+        peer.send("drive", pressed=["accelerate"])
+        peer.await_state(lambda state: state["single_race"]["speed"] > 80
+                         and state["single_race"]["x"] > initial["x"] + 10, "movimento single-player")
+        peer.send("drive", pressed=[])
 
 
 def test_menu_navigation(godot):

@@ -3,6 +3,7 @@ extends SceneTree
 
 const MAIN := "res://scenes/main/main_menu.tscn"
 const MENU := "res://scenes/ui/multiplayer_menu.tscn"
+const SINGLE_RACE := "res://scenes/race/race_test.tscn"
 const KART_CATALOG := preload("res://scripts/network/lobby_catalog.gd")
 
 var _lobby: Node
@@ -15,6 +16,13 @@ var _failure := ""
 var _ending := ""
 var _report_queued := false
 var _menu_attempt: Dictionary = {}
+var _watch_race := false
+var _next_race_report := 0
+var _motion_probe: Dictionary = {}
+var _motion_ms := -1.0
+var _frame_probe: Dictionary = {}
+var _contacts: Dictionary = {}
+var _held_snapshot: Array = []
 
 
 func _initialize() -> void:
@@ -34,6 +42,9 @@ func _setup() -> void:
 	_network.connection_state_changed.connect(func(_state: int): _queue_report())
 	scene_changed.connect(_queue_report)
 	process_frame.connect(_poll_command)
+	process_frame.connect(_observe_race)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(_after_draw)
 	_report()
 
 
@@ -86,12 +97,34 @@ func _poll_command() -> void:
 			_lobby.choose_track(command.track)
 		"start":
 			_lobby.start_game()
+		"watch_race":
+			_watch_race = command.get("value", true)
+		"drive":
+			_drive(command)
+		"silence_inputs":
+			current_scene._send_input_in = 3600.0 if command.value else 0.0
+		"raw_inputs":
+			_send_raw_inputs(command)
+		"arrange_karts":
+			_arrange_karts(command.poses)
+		"hold_snapshot":
+			_hold_snapshot()
+		"raw_snapshot":
+			_send_raw_snapshot(command)
+		"frame_probe":
+			_frame_probe = {"pending": true}
+		"esc":
+			var key := InputEventKey.new()
+			key.keycode = KEY_ESCAPE
+			key.pressed = true
+			root.push_input(key)
 		"delay_phase":
 			_delay_phase = int(command.phase)
 		"shorten_enet_timeout":
 			var enet_peer: ENetMultiplayerPeer = get_multiplayer().multiplayer_peer
 			enet_peer.get_peer(1).set_timeout(4, 1000, 2500)
 		"leave":
+			_drive({})
 			_lobby.leave_room()
 			_network.leave_game()
 		"main_menu":
@@ -138,6 +171,140 @@ func _poll_command() -> void:
 		"quit":
 			quit()
 	_queue_report()
+
+
+func _drive(command: Dictionary) -> void:
+	if command.get("measure", false):
+		var race := current_scene as LanRace
+		var kart: Kart = race._karts[race._local_peer]
+		_motion_ms = -1.0
+		_motion_probe = {"kart": kart, "position": kart.global_position, "started": Time.get_ticks_usec()}
+	for action in [&"accelerate", &"brake", &"steer_left", &"steer_right"]:
+		if action in command.get("pressed", []):
+			Input.action_press(action)
+		else:
+			Input.action_release(action)
+
+
+func _send_raw_inputs(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	for message: Array in command.messages:
+		var sequence: Variant = int(message[0]) if message[0] is float else message[0]
+		var steering: Variant = NAN if message[1] is String and message[1] == "nan" else message[1]
+		race._receive_input.rpc_id(1, race._room_id + int(message[3]), race._start_id, sequence, steering, message[2])
+
+
+func _arrange_karts(poses: Dictionary) -> void:
+	var race := current_scene as LanRace
+	assert(race._local_peer == 1)
+	_contacts.clear()
+	for key: String in poses:
+		var kart: Kart = race._karts[int(key)]
+		var pose: Array = poses[key]
+		kart.global_position = Vector2(pose[0], pose[1])
+		kart.global_rotation = pose[2]
+		kart.velocity = Vector2(pose[3], pose[4])
+		kart.effects.clear_effects()
+		kart._was_colliding = false
+
+
+func _hold_snapshot() -> void:
+	var race := current_scene as LanRace
+	var states := {}
+	for peer: int in race._karts:
+		var kart: Kart = race._karts[peer]
+		states[peer] = PackedFloat32Array([
+			kart.global_position.x, kart.global_position.y, kart.global_rotation,
+			kart.velocity.x, kart.velocity.y, kart.steer_input, kart.throttle_input,
+		])
+	_held_snapshot = [race._room_id, race._start_id, race._roster_revision, Time.get_ticks_usec(), states]
+
+
+func _send_raw_snapshot(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var packet := _held_snapshot.duplicate(true)
+	if command.kind == "invalid" or command.kind == "unknown_peer":
+		packet[3] = 1 << 50
+		if command.kind == "invalid":
+			packet[4][1] = PackedFloat32Array([NAN, 0, 0, 0, 0, 0, 0])
+		else:
+			packet[4].erase(1)
+			packet[4][0] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+	elif command.kind == "old_roster":
+		packet[3] = 1 << 50
+	race._receive_snapshot.rpc_id(int(command.peer), packet[0], packet[1], packet[2], packet[3], packet[4])
+
+
+func _observe_race() -> void:
+	var race := current_scene as LanRace
+	if race != null and DisplayServer.get_name() == "headless":
+		_measure_motion()
+	if not _watch_race or (race == null and (current_scene == null or current_scene.scene_file_path != SINGLE_RACE)):
+		return
+	if race != null:
+		for peer: int in race._karts:
+			var kart: Kart = race._karts[peer]
+			for index in kart.get_slide_collision_count():
+				var body := kart.get_slide_collision(index).get_collider() as Node
+				if body != null:
+					var kind := "wall" if body.is_in_group("colisao_barreira") else str(body.name)
+					var contacts: Dictionary = _contacts.get_or_add(peer, {})
+					contacts[kind] = int(contacts.get(kind, 0)) + 1
+	if Time.get_ticks_msec() >= _next_race_report:
+		_next_race_report = Time.get_ticks_msec() + 75
+		_queue_report()
+
+
+func _measure_motion() -> void:
+	if _motion_probe.is_empty() or not is_instance_valid(_motion_probe.kart):
+		return
+	var kart: Kart = _motion_probe.kart
+	if kart.global_position.distance_to(_motion_probe.position) >= 0.1:
+		_motion_ms = (Time.get_ticks_usec() - int(_motion_probe.started)) / 1000.0
+		_motion_probe.clear()
+		_queue_report()
+
+
+func _after_draw() -> void:
+	_measure_motion()
+	if _frame_probe.get("pending", false):
+		var image := root.get_texture().get_image()
+		var center := image.get_size() / 2
+		var color := image.get_pixelv(center)
+		var varied := false
+		for offset in [Vector2i(30, 0), Vector2i(-30, 0), Vector2i(0, 30), Vector2i(0, -30)]:
+			if not color.is_equal_approx(image.get_pixelv(center + offset)):
+				varied = true
+		_frame_probe = {"size": [image.get_width(), image.get_height()], "varied": varied}
+		_queue_report()
+
+
+func _race_state(race: LanRace) -> Dictionary:
+	var karts := {}
+	for peer: int in race._karts:
+		var kart: Kart = race._karts[peer]
+		var camera := kart.get_node_or_null("Camera2D")
+		var input: Variant = race._remote_inputs.get(peer)
+		var replica: Variant = race._replicas.get(peer)
+		karts[peer] = {
+			"position": [kart.global_position.x, kart.global_position.y], "rotation": kart.global_rotation,
+			"velocity": [kart.velocity.x, kart.velocity.y], "steer": kart.steer_input, "throttle": kart.throttle_input,
+			"id": kart.scene_file_path.get_file().get_basename(), "node": str(kart.name),
+			"physics": kart.is_physics_processing(), "layer": kart.collision_layer, "mask": kart.collision_mask,
+			"shapes": kart.find_children("*", "CollisionShape2D").filter(func(shape: Node) -> bool: return not shape.disabled).size(),
+			"camera": camera != null and camera == root.get_camera_2d(), "controller": kart.has_node("PlayerController"),
+			"sprite": kart.animated_sprite.sprite_frames != null, "engine": kart.engine_audio.playing,
+			"sequence": 0 if input == null else input.sequence,
+			"samples": 0 if replica == null else replica._samples.size(),
+			"contacts": _contacts.get(peer, {}),
+			"impulse": kart.effects.external_velocity.length(),
+		}
+	return {
+		"active": race._active, "local": str(race._local_peer), "karts": karts,
+		"revision": race._roster_revision, "snapshot_time": race._last_snapshot_at,
+		"motion_ms": _motion_ms, "frame": _frame_probe, "display": DisplayServer.get_name(),
+		"track": race.get_child(0).scene_file_path if not karts.is_empty() else "",
+	}
 
 
 func _press_menu_sequence(command: Dictionary) -> void:
@@ -217,6 +384,12 @@ func _on_failure(reason: String) -> void:
 
 func _on_ending(reason: String) -> void:
 	_ending = reason
+	_drive({})
+	_contacts.clear()
+	_held_snapshot.clear()
+	_motion_probe.clear()
+	_motion_ms = -1.0
+	_frame_probe.clear()
 	_queue_report()
 
 
@@ -259,4 +432,13 @@ func _report() -> void:
 	if scene_path == MENU and current_scene._join_form.panel.visible:
 		var form: Dictionary = current_scene._join_form
 		state["join_form"] = {"address": form.address.text, "port": form.port.text, "status": form.status.text}
+	if current_scene is LanRace:
+		state["race"] = _race_state(current_scene)
+	if scene_path == SINGLE_RACE:
+		var kart: Kart = current_scene.get_node("RaceManager").kart
+		state["single_race"] = {
+			"x": kart.global_position.x, "speed": kart.velocity.length(),
+			"controller": kart.has_node("PlayerController"),
+			"camera": root.get_camera_2d() == kart.get_node("Camera2D"),
+		}
 	print("LOBBY_STATE " + JSON.stringify(state))

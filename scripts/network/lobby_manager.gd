@@ -6,15 +6,17 @@ signal entered_lobby
 signal request_failed(reason: String)
 signal session_ended(reason: String)
 
-enum Phase { OFFLINE, CONNECTING, ADMITTING, OPEN, PREPARING, AUTHORIZING, LOADING, VALIDATION }
+enum Phase { OFFLINE, CONNECTING, ADMITTING, OPEN, PREPARING, AUTHORIZING, LOADING, RACING, VALIDATION }
 
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const Network := preload("res://scripts/network/network_manager.gd")
+const RaceScene := preload("res://scripts/race/lan_race.gd")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
-const PROTOCOL_VERSION := 1
+const PROTOCOL_VERSION := 2
 const MAX_NAME_LENGTH := 16
 const REJECTION_GRACE_MSEC := 500
-const VALIDATION_SCENE := "res://scenes/tests/lobby_start_validation.tscn"
+const RACE_PATH := "res://scenes/race/lan_race.tscn"
+const MENU_PATH := "res://scenes/ui/multiplayer_menu.tscn"
 
 @export_range(0.1, 60.0, 0.1) var admission_timeout_seconds := 5.0
 @export_range(0.1, 60.0, 0.1) var preparation_timeout_seconds := 8.0
@@ -41,6 +43,9 @@ var _start_id := 0
 var _start_deadline := 0
 var _start_acks := {}
 var _prepared_scene: PackedScene
+var _prepared_track: PackedScene
+var _scene_handoff := false
+var _race: RaceScene
 var _notice := ""
 
 
@@ -187,7 +192,8 @@ func _set_start_phase(next_phase: Phase) -> void:
 	_start_acks.clear()
 	_set_start_deadline()
 	_publish()
-	_run_start_phase.call_deferred(phase, _start_id)
+	if phase != Phase.RACING:
+		_run_start_phase.call_deferred(phase, _start_id)
 
 
 func _set_start_deadline() -> void:
@@ -209,17 +215,24 @@ func _run_start_phase(expected_phase: Phase, start_id: int) -> void:
 		return
 	match phase:
 		Phase.PREPARING:
-			_prepared_scene = load(VALIDATION_SCENE) as PackedScene
-			_ack_start(expected_phase, start_id, _prepared_scene != null)
+			_prepared_scene = load(RACE_PATH) as PackedScene
+			_prepared_track = load(_tracks[_track_id].path) as PackedScene
+			_ack_start(expected_phase, start_id, _prepared_scene != null and _prepared_track != null)
 		Phase.AUTHORIZING:
-			_ack_start(expected_phase, start_id, _prepared_scene != null)
+			_ack_start(expected_phase, start_id, _prepared_scene != null and _prepared_track != null)
 		Phase.LOADING:
 			if _prepared_scene == null or get_tree().change_scene_to_packed(_prepared_scene) != OK:
 				_ack_start(expected_phase, start_id, false)
 				return
+			_scene_handoff = true
 			await get_tree().scene_changed
-			var scene := get_tree().current_scene
-			_ack_start(expected_phase, start_id, is_instance_valid(scene) and scene.scene_file_path == VALIDATION_SCENE)
+			if phase != expected_phase or start_id != _start_id:
+				return
+			_race = get_tree().current_scene as RaceScene
+			var loaded := _race != null and _race.configure(get_snapshot(), _prepared_track)
+			if _race != null:
+				_race.leave_requested.connect(leave_room)
+			_ack_start(expected_phase, start_id, loaded)
 
 
 func _ack_start(expected_phase: Phase, start_id: int, success: bool) -> void:
@@ -284,6 +297,7 @@ func _clear_start() -> void:
 	_start_deadline = 0
 	_start_acks.clear()
 	_prepared_scene = null
+	_prepared_track = null
 	_notice = ""
 
 
@@ -334,12 +348,36 @@ func _next_free_slot() -> int:
 
 
 func _close_session(reason: String) -> void:
+	_finish_session(reason, true)
+
+
+func _finish_session(reason: String, close_transport: bool) -> void:
+	var return_from_race := _scene_handoff
 	_clear()
-	NetworkManager.leave_game()
+	if close_transport:
+		NetworkManager.leave_game()
 	session_ended.emit(reason)
+	if return_from_race:
+		_return_from_race.call_deferred(reason)
+
+
+func _return_from_race(reason: String) -> void:
+	var tree := get_tree()
+	if tree.current_scene == null:
+		await tree.scene_changed
+	if phase != Phase.OFFLINE or tree.current_scene.scene_file_path != RACE_PATH:
+		return
+	if tree.change_scene_to_file(MENU_PATH) == OK:
+		await tree.scene_changed
+		if tree.current_scene.has_method("show_notice"):
+			tree.current_scene.show_notice(reason)
 
 
 func _clear() -> void:
+	if is_instance_valid(_race):
+		_race.stop()
+	_race = null
+	_scene_handoff = false
 	phase = Phase.OFFLINE
 	set_process(false)
 	host_port = 0
@@ -378,8 +416,7 @@ func _on_transport_ended(reason: String) -> void:
 		_clear()
 		request_failed.emit(reason)
 	elif phase != Phase.OFFLINE:
-		_clear()
-		session_ended.emit(reason)
+		_finish_session(reason, false)
 
 
 func _fail_admission(reason: String) -> void:
@@ -398,11 +435,11 @@ func _on_peer_disconnected(peer: int) -> void:
 		return
 	_pending_peers.erase(peer)
 	_rejected_peers.erase(peer)
-	if phase == Phase.VALIDATION:
-		return
 	if _players.erase(peer):
 		if phase == Phase.OPEN:
 			_reset_readiness()
+			_publish()
+		elif phase == Phase.RACING:
 			_publish()
 		else:
 			_start_failed("Um participante saiu durante o início da partida.")
@@ -428,7 +465,13 @@ func _publish(admitted_peer: int = 0, request_id: int = 0) -> void:
 			_admission_accepted.rpc_id(peer, request_id, snapshot)
 		elif peer != HOST_ID:
 			_receive_snapshot.rpc_id(peer, snapshot)
+	_update_race(snapshot)
 	snapshot_changed.emit()
+
+
+func _update_race(snapshot: Dictionary) -> void:
+	if phase == Phase.RACING and is_instance_valid(_race):
+		_race.apply_roster(snapshot)
 
 
 func _apply_kart(peer: int, kart_id: String) -> void:
@@ -456,7 +499,7 @@ func _valid_snapshot(data: Variant) -> bool:
 		return false
 	if not _positive_int(data.get("room_id")) or not _positive_int(data.get("revision")) \
 			or not _positive_int(data.get("config_revision")) or not data.get("phase") is int \
-			or data.phase < Phase.OPEN or data.phase > Phase.VALIDATION or not data.get("track_id") is String \
+			or data.phase < Phase.OPEN or data.phase > Phase.RACING or not data.get("track_id") is String \
 			or data.track_id not in _tracks or not data.get("players") is Dictionary:
 		return false
 	if not data.get("start_id") is int or not data.get("notice") is String or data.notice.length() > 120:
@@ -502,8 +545,9 @@ func _apply_snapshot(data: Dictionary) -> void:
 	_notice = data.notice
 	if phase != previous_phase:
 		_set_start_deadline()
-		if phase > Phase.OPEN:
+		if phase > Phase.OPEN and phase != Phase.RACING:
 			_run_start_phase.call_deferred(phase, _start_id)
+	_update_race(data)
 	snapshot_changed.emit()
 
 
@@ -560,7 +604,16 @@ func _valid_phase_change(snapshot: Dictionary) -> bool:
 		return snapshot.phase in [Phase.OPEN, Phase.PREPARING]
 	if snapshot.phase == Phase.OPEN:
 		return phase in [Phase.PREPARING, Phase.AUTHORIZING]
-	return snapshot.start_id == _start_id and snapshot.phase == phase + 1
+	if snapshot.start_id != _start_id or snapshot.track_id != _track_id or snapshot.config_revision != _config_revision:
+		return false
+	if phase == Phase.RACING:
+		if snapshot.phase != Phase.RACING or snapshot.players.size() >= _players.size():
+			return false
+		for peer: int in snapshot.players:
+			if snapshot.players[peer] != _players.get(peer):
+				return false
+		return true
+	return snapshot.phase == phase + 1 and snapshot.players == _players
 
 
 @rpc("any_peer", "call_remote", "reliable")
