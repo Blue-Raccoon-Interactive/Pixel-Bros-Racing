@@ -27,4 +27,5 @@ vframes = 8
 [node name="AudioColeta" type="AudioStreamPlayer2D" parent="." unique_id=610163966]
 stream = ExtResource("7_tn1hm")
 volume_db = 6.976
+max_distance = 1145.0
 bus = &"SFX"
