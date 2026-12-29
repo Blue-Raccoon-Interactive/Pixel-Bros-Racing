@@ -13,7 +13,7 @@
 [ext_resource type="FontFile" uid="uid://csimfucdg3nta" path="res://assets/fonts/DejaVuSans.ttf" id="6_h022r"]
 [ext_resource type="Script" uid="uid://2si3tisxfba1" path="res://scripts/ui/track_radar_minimap.gd" id="7_gss2c"]
 [ext_resource type="Texture2D" uid="uid://dt6uste6hsx5x" path="res://assets/sprites/items/slot_vazio.png" id="8_slotv"]
-[ext_resource type="PackedScene" uid="uid://ycenn55cmboe" path="res://scenes/items/raccoon_hud_overlay.tscn" id="13_erw67"]
+[ext_resource type="PackedScene" uid="uid://ycenn55cmboe" path="res://scenes/itens/raccoon_hud_overlay.tscn" id="13_erw67"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_2dj1m"]
 font = ExtResource("2_hqnrr")
