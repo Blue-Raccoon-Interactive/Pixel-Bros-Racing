@@ -3,14 +3,20 @@ extends "res://scripts/ui/multiplayer_screen.gd"
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const Network := preload("res://scripts/network/network_manager.gd")
 const BACKGROUND := preload("res://assets/sprites/ui/selection_background.png")
-const SPOTLIGHT := preload("res://assets/sprites/ui/Holofote.png")
-const PODIUM_LEFT := preload("res://assets/sprites/ui/podium_left.png")
-const PODIUM_CENTER := preload("res://assets/sprites/ui/podium_center.png")
-const PODIUM_RIGHT := preload("res://assets/sprites/ui/podium_right.png")
-const ARROW_LEFT := preload("res://assets/sprites/ui/left.png")
-const ARROW_RIGHT := preload("res://assets/sprites/ui/right.png")
-const AUTODROMO_INFO := preload("res://assets/sprites/ui/menu/Info.png")
+const SPOTLIGHT := preload("res://assets/interface/podio_lan_luz.png")
+const PODIUM_LEFT := preload("res://assets/interface/podio_lan_esquerdo.png")
+const PODIUM_CENTER := preload("res://assets/interface/podio_lan_central.png")
+const PODIUM_RIGHT := preload("res://assets/interface/podio_lan_direito.png")
+const PODIUM_GRID := preload("res://assets/interface/podio_lan_grade.png")
+const KART_SHADOW := preload("res://assets/interface/podio_lan_sombra.png")
+const ARROW_LEFT := "esquerda"
+const ARROW_RIGHT := "direita"
 const ATTRIBUTE_NAMES := {"speed": "VEL", "accel": "ACE", "handling": "CTR"}
+const ATTRIBUTE_ICONS := {
+	"speed": preload("res://assets/interface/podio_lan_velocidade.png"),
+	"accel": preload("res://assets/interface/podio_lan_aceleracao.png"),
+	"handling": preload("res://assets/interface/podio_lan_controle.png"),
+}
 const READY_COLOR := Color("#8bd5a2")
 const VIRTUAL_ADAPTER_MARKERS := [
 	"virtual", "vmware", "vbox", "hyper-v", "vethernet", "wsl", "docker",
@@ -39,9 +45,10 @@ var _arrows: Array[Button] = []
 var _track_arrows: Array[Button] = []
 var _track_image: TextureRect
 var _track_name: Label
-var _track_info: TextureRect
 var _ready_button: Button
 var _start_button: Button
+var _ai_button: Button
+var _ai_status: Label
 var _count: Label
 var _status: Label
 var _leaving := false
@@ -59,9 +66,17 @@ func _ready() -> void:
 	_build_players()
 	_build_karts()
 	_build_track_and_actions()
-	var shortcuts := "A/D KART   •   TAB NAVEGAR   •   ENTER CONFIRMAR   •   ESC SAIR"
+	var keyboard := GameState.settings.keyboard
+	var shortcuts := "%s/%s KART" % [
+		keyboard.key_name(keyboard.current[&"steer_left"]),
+		keyboard.key_name(keyboard.current[&"steer_right"]),
+	]
 	if not _track_arrows.is_empty():
-		shortcuts = "A/D KART   •   W/S PISTA   •   TAB NAVEGAR   •   ENTER CONFIRMAR   •   ESC SAIR"
+		shortcuts += "   •   %s/%s PISTA" % [
+			keyboard.key_name(keyboard.current[&"accelerate"]),
+			keyboard.key_name(keyboard.current[&"brake"]),
+		]
+	shortcuts += "   •   TAB NAVEGAR   •   ENTER CONFIRMAR   •   ESC SAIR"
 	var hints := label(layout, shortcuts, Rect2(24, 675, 1232, 30), 15, UIPalette.TEXT_MUTED)
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	LobbyManager.snapshot_changed.connect(_refresh)
@@ -90,41 +105,42 @@ func _build_players() -> void:
 func _build_karts() -> void:
 	var center := Control.new()
 	place(layout, center, Rect2(351, 90, 537, 577))
-	texture_rect(center, SPOTLIGHT, Rect2(67, 35, 403, 444))
-	var title := label(center, "SEU KART", Rect2(0, 11, 537, 42), 26, UIPalette.GOLD)
+	texture_rect(center, PODIUM_GRID, Rect2(8, 492, 520, 84))
+	texture_rect(center, SPOTLIGHT, Rect2(84, 50, 368, 264))
+	var title := label(center, "SEU KART", Rect2(0, 6, 537, 42), 26, UIPalette.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	texture_rect(center, PODIUM_LEFT, Rect2(41, 377, 136, 115))
-	texture_rect(center, PODIUM_CENTER, Rect2(168, 307, 201, 191))
-	texture_rect(center, PODIUM_RIGHT, Rect2(360, 408, 136, 86))
-	_kart_sprites.append(texture_rect(center, null, Rect2(72, 310, 75, 75)))
-	_kart_sprites.append(texture_rect(center, null, Rect2(211, 189, 115, 115)))
-	_kart_sprites.append(texture_rect(center, null, Rect2(390, 344, 75, 75)))
-	_kart_name = label(center, "", Rect2(171, 324, 195, 33), 21)
+	# As três bases terminam na mesma linha, com 8 px de intervalo.
+	texture_rect(center, PODIUM_LEFT, Rect2(28, 382, 120, 124))
+	texture_rect(center, PODIUM_CENTER, Rect2(156, 298, 224, 208))
+	texture_rect(center, PODIUM_RIGHT, Rect2(388, 410, 120, 96))
+	for bounds in [Rect2(56, 378, 64, 8), Rect2(220, 292, 96, 12), Rect2(416, 406, 64, 8)]:
+		texture_rect(center, KART_SHADOW, bounds)
+	_kart_sprites.append(texture_rect(center, null, Rect2(48, 302, 80, 80)))
+	_kart_sprites.append(texture_rect(center, null, Rect2(204, 170, 128, 128)))
+	_kart_sprites.append(texture_rect(center, null, Rect2(408, 330, 80, 80)))
+	_kart_name = label(center, "", Rect2(190, 323, 156, 34), 19)
 	_kart_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for key: String in ATTRIBUTE_NAMES:
-		var y := 370 + _bars.size() * 30
-		label(center, ATTRIBUTE_NAMES[key], Rect2(188, y - 4, 40, 24), 15)
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
+		var y := 371 + _bars.size() * 34
+		texture_rect(center, ATTRIBUTE_ICONS[key], Rect2(174, y - 2, 20, 20))
+		label(center, ATTRIBUTE_NAMES[key], Rect2(199, y - 4, 36, 24), 15)
+		var bar := TextureProgressBar.new()
 		bar.max_value = 1.0
 		bar.step = 0.0
-		bar.add_theme_stylebox_override("background", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.TEXT_DARK, 0))
-		bar.add_theme_stylebox_override("fill", UIPalette.box(UIPalette.GOLD, UIPalette.GOLD, 0))
-		place(center, bar, Rect2(231, y, 113, 13))
+		bar.texture_under = preload("res://assets/interface/podio_lan_barra_fundo.png")
+		bar.texture_progress = preload("res://assets/interface/podio_lan_barra_carga.png")
+		bar.nine_patch_stretch = true
+		place(center, bar, Rect2(242, y, 120, 16))
 		_bars[key] = bar
 	_arrows.append(_arrow(center, ARROW_LEFT, Rect2(26, 209, 58, 62), _move_kart.bind(-1), "Kart anterior"))
 	_arrows.append(_arrow(center, ARROW_RIGHT, Rect2(453, 209, 58, 62), _move_kart.bind(1), "Próximo kart"))
 
 
-func _arrow(parent: Control, image: Texture2D, bounds: Rect2, action: Callable, title: String) -> Button:
+func _arrow(parent: Control, direction: String, bounds: Rect2, action: Callable, title: String) -> Button:
 	var arrow := button(parent, "", bounds, action)
-	arrow.icon = image
-	arrow.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIPalette.sprite_button(arrow, direction)
 	arrow.tooltip_text = title
 	arrow.accessibility_name = title
-	arrow.add_theme_constant_override("icon_max_width", 25)
-	for state in ["normal", "hover", "pressed"]:
-		arrow.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	return arrow
 
 
@@ -132,10 +148,12 @@ func _build_track_and_actions() -> void:
 	var right := panel(layout, Rect2(900, 90, 356, 577))
 	label(right, "PISTA", Rect2(18, 11, 318, 42), 26, UIPalette.GOLD)
 	var track := panel(right, Rect2(18, 58, 320, 151))
-	track.add_theme_stylebox_override("panel", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.GOLD, 3))
+	var card := StyleBoxTexture.new()
+	card.texture = preload("res://assets/interface/card_selecionado.png")
+	track.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	track.add_theme_stylebox_override("panel", card)
 	_track_image = texture_rect(track, null, Rect2(13, 13, 122, 124))
-	_track_name = label(track, "", Rect2(146, 48, 166, 33), 21)
-	_track_info = texture_rect(track, AUTODROMO_INFO, Rect2(146, 46, 126, 56))
+	_track_name = label(track, "", Rect2(146, 58, 166, 33), 19, UIPalette.GOLD)
 	var host := NetworkManager.is_host()
 	if host and _tracks.size() > 1:
 		_track_arrows.append(_arrow(right, ARROW_LEFT, Rect2(27, 216, 47, 36), _move_track.bind(-1), "Pista anterior"))
@@ -145,13 +163,20 @@ func _build_track_and_actions() -> void:
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if host:
 		_build_endpoints(right)
-	_status = label(right, "", Rect2(18, 351 if host else 309, 320, 36), 14)
+		_ai_button = button(right, "", Rect2(18, 349, 320, 38), _toggle_ai, false, 14)
+		_ai_button.name = "FillAiButton"
+		_ai_button.tooltip_text = "Preenche os lugares livres com IA apenas quando a corrida começar."
+	else:
+		_ai_status = label(right, "", Rect2(18, 255, 320, 36), 15, UIPalette.TEXT_MUTED)
+		_ai_status.name = "FillAiStatus"
+		_ai_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status = label(right, "", Rect2(18, 387 if host else 309, 320, 37), 14)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ready_button = button(right, "ESTOU PRONTO", Rect2(18, 389 if host else 360, 320, 49), _toggle_ready, true)
+	_ready_button = button(right, "ESTOU PRONTO", Rect2(18, 425 if host else 360, 320, 44 if host else 49), _toggle_ready, true)
 	if host:
-		_start_button = button(right, "INICIAR PARTIDA", Rect2(18, 449, 320, 49), _start, true)
-	button(right, "SAIR DA SALA", Rect2(18, 509 if host else 420, 320, 49), _leave)
+		_start_button = button(right, "INICIAR PARTIDA", Rect2(18, 473, 320, 44), _start, true)
+	button(right, "SAIR DA SALA", Rect2(18, 521 if host else 420, 320, 44 if host else 49), _leave)
 
 
 func _build_endpoints(parent: Control) -> void:
@@ -166,12 +191,8 @@ func _build_endpoints(parent: Control) -> void:
 	field.add_theme_color_override("font_uneditable_color", UIPalette.TEXT_LIGHT)
 	field.add_theme_color_override("selection_color", UIPalette.CARD_BORDER)
 	field.add_theme_color_override("font_selected_color", UIPalette.TEXT_LIGHT)
-	var field_box := UIPalette.box(UIPalette.TEXT_DARK, UIPalette.CARD_BORDER, 2)
-	field_box.content_margin_top = 4.0
-	field_box.content_margin_bottom = 4.0
-	field.add_theme_stylebox_override("read_only", field_box)
-	field.add_theme_stylebox_override("focus", focus_outline())
-	place(parent, field, Rect2(18, 273, 219, 34))
+	style_field(field)
+	place(parent, field, Rect2(18, 273, 214, 34))
 	var feedback := label(parent, "", Rect2(208, 311, 130, 35), 11, UIPalette.TEXT_MUTED)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var show_endpoint := func(index: int) -> void:
@@ -184,7 +205,8 @@ func _build_endpoints(parent: Control) -> void:
 		DisplayServer.clipboard_set(field.text)
 		play_sound(SOUND_SELECT)
 		feedback.text = "IP e porta copiados."
-	button(parent, "COPIAR", Rect2(246, 273, 92, 34), copy_endpoint, false, 13)
+	var copy := button(parent, "COPIAR", Rect2(240, 273, 98, 34), copy_endpoint, false, 13)
+	copy.icon = preload("res://assets/interface/icone_copiar.png")
 	if endpoints.size() > 1:
 		var choices := MenuButton.new()
 		choices.name = "HostEndpointChoices"
@@ -267,13 +289,23 @@ func _refresh() -> void:
 	var vacancies: int = Network.MAX_PLAYERS - snapshot.players.size()
 	var vacancy_label := "VAGA" if vacancies == 1 else "VAGAS"
 	_count.text = "%d/%d  |  %d %s" % [snapshot.players.size(), Network.MAX_PLAYERS, vacancies, vacancy_label]
-	_refresh_players(snapshot.players, local_id)
+	_refresh_players(snapshot.players, local_id, snapshot.fill_with_ai)
+	var ai_text := "PREENCHER COM IA: SIM (%d)" % vacancies if snapshot.fill_with_ai else "PREENCHER COM IA: NÃO"
+	if _ai_button != null:
+		_ai_button.text = ai_text
+		_ai_button.disabled = not open or _starting
+		if snapshot.fill_with_ai:
+			UIPalette.primary_button(_ai_button)
+		else:
+			UIPalette.secondary_button(_ai_button)
+		_ai_button.add_theme_stylebox_override("focus", focus_outline())
+	else:
+		_ai_status.text = ai_text
+		UIPalette.style_label(_ai_status, UIPalette.GOLD if snapshot.fill_with_ai else UIPalette.TEXT_MUTED)
 	_refresh_karts(local_player.kart_id)
 	var track: Dictionary = _tracks[snapshot.track_id]
 	_track_image.texture = track.thumbnail
 	_track_name.text = track.name
-	_track_info.visible = snapshot.track_id == "track_01"
-	_track_name.visible = not _track_info.visible
 	var ready_label := "CANCELAR PRONTIDÃO" if local_player.ready else "ESTOU PRONTO"
 	if _ready_button.text != ready_label:
 		_ready_button.text = ready_label
@@ -318,13 +350,14 @@ func _refresh_status(snapshot: Dictionary) -> void:
 	UIPalette.style_label(_status, color)
 
 
-func _refresh_players(players: Dictionary, local_id: int) -> void:
+func _refresh_players(players: Dictionary, local_id: int, fill_with_ai: bool) -> void:
 	for row in _slots:
-		row.panel.add_theme_stylebox_override("panel", UIPalette.box(UIPalette.BG_DARK, UIPalette.CARD_BORDER, 1))
+		row.panel.add_theme_stylebox_override("panel", UIPalette.frame(preload("res://assets/interface/linha_vazia.png"), 8))
 		row.icon.texture = null
 		row.name_text.text = "VAGA LIVRE"
-		row.role.text = "Aguardando..."
-		row.state.text = ""
+		row.role.text = "IA prevista" if fill_with_ai else "Aguardando..."
+		row.state.text = "NA LARGADA" if fill_with_ai else ""
+		UIPalette.style_label(row.state, UIPalette.TEXT_MUTED)
 		row.kart.text = ""
 		UIPalette.style_label(row.name_text, UIPalette.TEXT_MUTED)
 	for peer: int in players:
@@ -332,8 +365,8 @@ func _refresh_players(players: Dictionary, local_id: int) -> void:
 		var row := _slots[player.slot]
 		var local := peer == local_id
 		var kart: Dictionary = _karts[player.kart_id]
-		row.panel.add_theme_stylebox_override("panel", UIPalette.box(
-			UIPalette.CARD_BG, UIPalette.GOLD if local else UIPalette.CARD_BORDER, 2))
+		var art := preload("res://assets/interface/linha_local.png") if local else preload("res://assets/interface/linha_piloto.png")
+		row.panel.add_theme_stylebox_override("panel", UIPalette.frame(art, 8))
 		row.icon.texture = kart.texture
 		row.name_text.text = player.name
 		var host := peer == LobbyManager.HOST_ID
@@ -377,6 +410,13 @@ func _move_track(direction: int) -> void:
 	LobbyManager.choose_track(ids[wrapi(index + direction, 0, ids.size())])
 
 
+func _toggle_ai() -> void:
+	if not NetworkManager.is_host() or LobbyManager.phase != LobbyManager.Phase.OPEN or _starting:
+		return
+	play_sound(SOUND_SELECT)
+	LobbyManager.set_fill_with_ai(not LobbyManager.get_snapshot().fill_with_ai)
+
+
 func _toggle_ready() -> void:
 	if LobbyManager.phase == LobbyManager.Phase.OPEN:
 		play_sound(SOUND_SELECT)
@@ -388,6 +428,7 @@ func _start() -> void:
 		return
 	_starting = true
 	_start_button.disabled = true
+	_ai_button.disabled = true
 	play_sound(SOUND_START)
 	await get_tree().create_timer(0.18).timeout
 	_starting = false

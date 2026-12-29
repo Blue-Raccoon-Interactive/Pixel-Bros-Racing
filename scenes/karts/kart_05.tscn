@@ -176,13 +176,13 @@ animations = [{
 [node name="Kart" unique_id=645485632 instance=ExtResource("1_x6olk")]
 kart_name = "Nave Rosa"
 archetype = "Sprinter"
-kart_sprite_texture = ExtResource("2_kyha5")
 max_speed = 428.0
 acceleration = 490.0
 brake_force = 420.0
 rotation_speed = 2.6
 grip = 900.0
 steer_full_speed = 110.0
+kart_sprite_texture = ExtResource("2_kyha5")
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_xp0jb")
@@ -204,3 +204,7 @@ exhaust_anchors = [NodePath("../ExhaustAnchor")]
 [node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
 position = Vector2(-0.475, 14.555)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="11" unique_id=1087429511]
+position = Vector2(-0.665, 3.31)
+scale = Vector2(1.4, 1.4)

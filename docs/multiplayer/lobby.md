@@ -2,18 +2,24 @@
 
 No menu principal, abra **Multiplayer → Criar sala** ou **Multiplayer → Entrar na sala**. Uma sala aceita de dois a seis participantes para iniciar, incluindo o host. A porta UDP padrão é `7000`. Os nomes aceitam de 1 a 16 caracteres, com letras, números, espaços internos, ponto, hífen ou sublinhado.
 
-O host e os clientes precisam usar uma build com a versão 2 do protocolo LAN.
+O host e os clientes precisam usar uma build com a versão 4 do protocolo LAN.
 
 O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` em **IP do host**, o formulário preenche os dois campos. Um endereço inserido sem porta mantém o valor atual de **Porta UDP**.
 
 ## Arquitetura
 
-- `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, prontidão e fase.
-- A admissão, o início e a lista de participantes usam RPCs confiáveis. A admissão valida a versão do protocolo (`2`), o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica o estado da sala ou autoriza o início.
+- `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, preenchimento com IA, prontidão e fase.
+- A admissão, o início e a lista de participantes usam RPCs confiáveis. A admissão valida a versão do protocolo (`4`), o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica o estado da sala ou autoriza o início.
 - `LobbyCatalog` usa os karts e atributos existentes e cruza o catálogo de pistas com as cenas disponíveis e suas miniaturas. O Autódromo é a pista disponível. Karts podem ser escolhidos por mais de um jogador.
 - `multiplayer_menu.tscn` contém os painéis de criação e entrada. `lobby.tscn` contém seis slots, seleção pessoal de kart e o painel da pista. As telas usam `UIPalette`, fonte, sprites e áudio do jogo, com escala proporcional a partir de 1280×720. A seleção single-player continua em `selection.tscn`.
 - No menu principal, **Iniciar jogo**, **Multiplayer**, **Opções** e **Sair** compartilham o controle de navegação. A primeira ação válida bloqueia as demais até concluir a transição. Se o carregamento falhar, o menu reativa os botões e restaura o foco anterior.
-- Entradas, saídas e mudanças de pista invalidam a prontidão de todos. A troca de kart invalida a prontidão do jogador que a fez. O host pode iniciar quando há pelo menos dois participantes e todos estão prontos. Ao sair ou perder a sessão, o lobby descarta jogadores, revisões, fase e dados da tentativa anterior.
+- Entradas, saídas, mudanças de pista e alterações no preenchimento com IA invalidam a prontidão de todos. A troca de kart invalida a prontidão do jogador que a fez. O host pode iniciar quando há pelo menos dois participantes e todos estão prontos. Ao sair ou perder a sessão, o lobby descarta jogadores, revisões, fase e dados da tentativa anterior.
+
+## Preenchimento de vagas com IA
+
+No painel da pista, o host pode alternar **PREENCHER COM IA: SIM/NÃO**. Por padrão, a opção está desativada em toda nova sala. Quando ativada, a interface mostra a quantidade de IAs previstas nas vagas livres; elas ainda podem ser ocupadas por jogadores reais. Os clientes veem a opção em modo somente leitura.
+
+Ao iniciar, o host instancia IA para completar a grade até seis. A quantidade depende das vagas efetivamente livres naquele momento. A opção fica bloqueada durante o início e a corrida; o host continua sendo o único a simular a IA.
 
 ## Início sincronizado
 
@@ -24,7 +30,7 @@ O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` 
 | Autorização | Cada participante confirma que está preparado para trocar de cena | 5 s |
 | Troca de cena | Cada participante confirma que a pista e a grade estão montadas | 8 s |
 
-O transporte tem seu próprio prazo de conexão de 10 s. O início fecha novas admissões. Falhas na preparação ou na autorização reabrem a sala e limpam a prontidão. Se a troca de cena já começou e alguém falhar, a sessão é encerrada. A física dos karts fica desativada até o host receber as confirmações de toda a grade e publicar a fase `RACING`.
+O transporte tem seu próprio prazo de conexão de 10 s. O início fecha novas admissões. Falhas na preparação ou na autorização reabrem a sala e limpam a prontidão. Se a troca de cena já começou e alguém falhar, a sessão é encerrada. A publicação da fase `RACING` libera a montagem da grade complementar de IA. Após o ACK de todos os clientes, o host executa a contagem regressiva; só no `VAI!` libera a física. Veja [corrida LAN completa](lan_full_race.md).
 
 ## Corrida LAN
 
@@ -47,7 +53,7 @@ O host envia snapshots de movimento em uma RPC `unreliable` após o passo de fí
 
 Os parâmetros permanecem configuráveis na cena LAN. O comparativo, o teste prolongado e a validação manual final do perfil A estão no [registro da issue #52](lan_profiles.md).
 
-Ao sair um cliente, o host publica uma nova revisão confiável da lista. Cada instância remove seu kart e descarta os dados de apresentação correspondentes. Os snapshots de revisões antigas são descartados e a corrida continua para os participantes restantes. **Esc** encerra a participação local e retorna ao menu LAN. Se o host sair, os demais retornam ao menu após receberem o encerramento ou após o prazo de detecção do ENet. Uma nova sala começa com novos IDs de sala e de início e com os buffers vazios.
+Ao sair um cliente, o host publica uma nova revisão confiável da lista. Cada instância retira o kart da pista e descarta os dados de apresentação correspondentes. A chegada de quem já terminou permanece na classificação final; quem abandona antes de terminar deixa a classificação. Os snapshots de revisões antigas são descartados e a corrida continua para os participantes restantes. **Esc** encerra a participação local e retorna ao menu LAN. Se o host sair, os demais retornam ao menu após receberem o encerramento ou após o prazo de detecção do ENet. Uma nova sala começa com novos IDs de sala e de início e com os buffers vazios.
 
 ## Testes headless
 

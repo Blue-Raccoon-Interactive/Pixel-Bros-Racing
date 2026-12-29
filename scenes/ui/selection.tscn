@@ -2,32 +2,44 @@
 
 [ext_resource type="Script" uid="uid://cp1x6kjclbfuq" path="res://scripts/ui/selection.gd" id="1_ew0wu"]
 [ext_resource type="Texture2D" uid="uid://6mppy80prffr" path="res://assets/sprites/ui/selection_background.png" id="1_utlpo"]
-[ext_resource type="Texture2D" uid="uid://bm5revo8ug5mr" path="res://assets/sprites/ui/podium_left.png" id="2_ew0wu"]
-[ext_resource type="Texture2D" uid="uid://c3vobqfdsil8j" path="res://assets/sprites/ui/podium_center.png" id="3_awt6l"]
-[ext_resource type="Texture2D" uid="uid://cmqih2pr61w6b" path="res://assets/sprites/ui/podium_right.png" id="4_m37p4"]
-[ext_resource type="Texture2D" uid="uid://bsrr4bbex4fnp" path="res://assets/sprites/ui/Holofote.png" id="5_6r1ha"]
-[ext_resource type="Texture2D" uid="uid://bc3vxwylda6s6" path="res://assets/sprites/ui/tracks_panel.png" id="6_qqkct"]
-[ext_resource type="Texture2D" uid="uid://b7pexh5wp065" path="res://assets/sprites/ui/right.png" id="9_p5i3b"]
-[ext_resource type="Texture2D" uid="uid://cirm5agghk37p" path="res://assets/sprites/ui/left.png" id="10_5wqem"]
 [ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="10_p5i3b"]
 [ext_resource type="Texture2D" uid="uid://tmdwrvwhth4m" path="res://assets/sprites/ui/Título.png" id="11_rv2dv"]
-[ext_resource type="Texture2D" uid="uid://7pr4rpsd7u0p" path="res://assets/sprites/ui/Botão iniciar corrida.png" id="12_tkd11"]
-[ext_resource type="Texture2D" uid="uid://cspvao7bscaca" path="res://assets/sprites/ui/menu/CardSelecionado.png" id="13_kg04y"]
 [ext_resource type="Texture2D" uid="uid://dhf6gdyewd08n" path="res://assets/sprites/ui/menu/Título do painel.png" id="13_p5i3b"]
-[ext_resource type="Texture2D" uid="uid://ckh4efnducisl" path="res://assets/sprites/ui/menu/EmbrePista3.png" id="14_hagc0"]
-[ext_resource type="Texture2D" uid="uid://36vjphg5hyi6" path="res://assets/sprites/tracks/track01_miniatura.png" id="15_p5i3b"]
-[ext_resource type="Texture2D" uid="uid://csnwsmek8pnne" path="res://assets/sprites/ui/menu/Info.png" id="16_5wqem"]
-[ext_resource type="Texture2D" uid="uid://bqurgegad6toa" path="res://assets/sprites/ui/menu/Pista 1 - Autódromo.png" id="17_hagc0"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pkvy1"]
-bg_color = Color(0.078431375, 0.09019608, 0.16862746, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7orsx"]
-bg_color = Color(0.96862745, 0.80784315, 0.24313726, 1)
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_esquerdo.png" id="podio_esquerdo"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_central.png" id="podio_central"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_direito.png" id="podio_direito"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_luz.png" id="podio_luz"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_grade.png" id="podio_grade"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_sombra.png" id="podio_sombra"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_velocidade.png" id="podio_velocidade"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_aceleracao.png" id="podio_aceleracao"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_controle.png" id="podio_controle"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_barra_fundo.png" id="podio_barra_fundo"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_lan_barra_carga.png" id="podio_barra_carga"]
+[ext_resource type="Texture2D" path="res://assets/interface/painel.png" id="6_qqkct"]
+[ext_resource type="Texture2D" path="res://assets/interface/card_selecionado.png" id="13_kg04y"]
+[ext_resource type="Texture2D" path="res://assets/interface/card_pista.png" id="14_hagc0"]
+[ext_resource type="Texture2D" path="res://assets/interface/pista_cidade_noturna.png" id="15_p5i3b"]
+[ext_resource type="Texture2D" path="res://assets/interface/pista_deserto.png" id="16_5wqem"]
+[ext_resource type="Texture2D" path="res://assets/interface/pista_autodromo.png" id="17_hagc0"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_direita.png" id="9_p5i3b"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_direita_foco.png" id="direitahover"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_direita_pressionado.png" id="direitapressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_direita_desativado.png" id="direitadisabled"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_esquerda.png" id="10_5wqem"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_esquerda_foco.png" id="esquerdahover"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_esquerda_pressionado.png" id="esquerdapressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_esquerda_desativado.png" id="esquerdadisabled"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_corrida.png" id="12_tkd11"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_corrida_foco.png" id="corridahover"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_corrida_pressionado.png" id="corridapressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_corrida_desativado.png" id="corridadisabled"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_p5i3b"]
 
 [node name="Selection" type="Control" unique_id=1462546679]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -43,170 +55,248 @@ offset_bottom = 720.0
 scale = Vector2(0.9, 0.9)
 texture = ExtResource("1_utlpo")
 
-[node name="Control" type="Control" parent="." unique_id=1479358269]
-anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
-
-[node name="Podium_left" type="TextureRect" parent="Control" unique_id=605753843]
-layout_mode = 1
-anchors_preset = -1
-anchor_right = 0.017
-anchor_bottom = 0.031000001
-offset_left = 115.0
-offset_top = 450.0
-offset_right = 314.32
-offset_bottom = 578.76
-scale = Vector2(0.9, 0.9)
-texture = ExtResource("2_ew0wu")
-
-[node name="TextureRect" type="TextureRect" parent="Control/Podium_left" unique_id=1564325694]
-texture_filter = 1
+[node name="Podium" type="Control" parent="."]
 layout_mode = 0
-offset_left = 65.55556
-offset_top = -61.11111
-offset_right = 125.55555
-offset_bottom = -1.1111107
+offset_left = 126.0
+offset_top = 35.0
+offset_right = 662.0
+offset_bottom = 585.0
+mouse_filter = 2
+
+[node name="Grid" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 492.0
+offset_right = 528.0
+offset_bottom = 552.0
+mouse_filter = 2
+texture = ExtResource("podio_grade")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Spotlight" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 50.0
+offset_right = 452.0
+offset_bottom = 314.0
+mouse_filter = 2
+texture = ExtResource("podio_luz")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Podium_center" type="TextureRect" parent="Control" unique_id=1393930473]
+[node name="LeftBase" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 295.0
-offset_top = 398.0
-offset_right = 495.0
-offset_bottom = 588.0
-scale = Vector2(0.9, 0.9)
-texture = ExtResource("3_awt6l")
-
-[node name="TextureRect" type="TextureRect" parent="Control/Podium_center" unique_id=539687240]
-texture_filter = 1
-layout_mode = 0
-offset_left = 55.0
-offset_top = -90.0
-offset_right = 145.0
+offset_left = 28.0
+offset_top = 382.0
+offset_right = 148.0
+offset_bottom = 506.0
+mouse_filter = 2
+texture = ExtResource("podio_esquerdo")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="VBoxContainer" type="VBoxContainer" parent="Control/Podium_center" unique_id=209131501]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -64.44444
-offset_top = -31.666672
-offset_right = 65.55556
-offset_bottom = 60.555557
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 15
+[node name="CenterBase" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 156.0
+offset_top = 298.0
+offset_right = 380.0
+offset_bottom = 506.0
+mouse_filter = 2
+texture = ExtResource("podio_central")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Vel" type="HBoxContainer" parent="Control/Podium_center/VBoxContainer" unique_id=757434819]
-custom_minimum_size = Vector2(140, 0)
-layout_mode = 2
-size_flags_horizontal = 0
-theme_override_constants/separation = 8
+[node name="RightBase" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 388.0
+offset_top = 410.0
+offset_right = 508.0
+offset_bottom = 506.0
+mouse_filter = 2
+texture = ExtResource("podio_direito")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Label" type="Label" parent="Control/Podium_center/VBoxContainer/Vel" unique_id=1794251573]
-layout_mode = 2
+[node name="LeftShadow" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 56.0
+offset_top = 378.0
+offset_right = 120.0
+offset_bottom = 386.0
+mouse_filter = 2
+texture = ExtResource("podio_sombra")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CenterShadow" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 220.0
+offset_top = 292.0
+offset_right = 316.0
+offset_bottom = 304.0
+mouse_filter = 2
+texture = ExtResource("podio_sombra")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightShadow" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 416.0
+offset_top = 406.0
+offset_right = 480.0
+offset_bottom = 414.0
+mouse_filter = 2
+texture = ExtResource("podio_sombra")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LeftKart" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 302.0
+offset_right = 128.0
+offset_bottom = 382.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CenterKart" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 204.0
+offset_top = 170.0
+offset_right = 332.0
+offset_bottom = 298.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RightKart" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 408.0
+offset_top = 330.0
+offset_right = 488.0
+offset_bottom = 410.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="KartName" type="Label" parent="Podium"]
+layout_mode = 0
+offset_left = 190.0
+offset_top = 323.0
+offset_right = 346.0
+offset_bottom = 357.0
+mouse_filter = 2
 theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 20
-text = "Vel"
-
-[node name="BarVel" type="ProgressBar" parent="Control/Podium_center/VBoxContainer/Vel" unique_id=1495618011]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 12)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_styles/background = SubResource("StyleBoxFlat_pkvy1")
-theme_override_styles/fill = SubResource("StyleBoxFlat_7orsx")
-show_percentage = false
-
-[node name="Ace" type="HBoxContainer" parent="Control/Podium_center/VBoxContainer" unique_id=1314053216]
-custom_minimum_size = Vector2(140, 0)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Label" type="Label" parent="Control/Podium_center/VBoxContainer/Ace" unique_id=901070854]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 20
-text = "Ace"
-
-[node name="BarAce" type="ProgressBar" parent="Control/Podium_center/VBoxContainer/Ace" unique_id=982219938]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 12)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-theme_override_styles/background = SubResource("StyleBoxFlat_pkvy1")
-theme_override_styles/fill = SubResource("StyleBoxFlat_7orsx")
-show_percentage = false
-
-[node name="Ctr" type="HBoxContainer" parent="Control/Podium_center/VBoxContainer" unique_id=2013666263]
-custom_minimum_size = Vector2(140, 0)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Label" type="Label" parent="Control/Podium_center/VBoxContainer/Ctr" unique_id=83699945]
-layout_mode = 2
-theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 20
-text = "Ctr"
-
-[node name="BarCtr" type="ProgressBar" parent="Control/Podium_center/VBoxContainer/Ctr" unique_id=292644527]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 12)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-theme_override_styles/background = SubResource("StyleBoxFlat_pkvy1")
-theme_override_styles/fill = SubResource("StyleBoxFlat_7orsx")
-show_percentage = false
-
-[node name="KartName" type="Label" parent="Control/Podium_center" unique_id=852617365]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -41.111126
-offset_top = 22.222223
-offset_right = 42.88887
-offset_bottom = 45.22223
-grow_horizontal = 2
-theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 22
-text = "Kart_name"
+theme_override_font_sizes/font_size = 19
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Podium_right" type="TextureRect" parent="Control" unique_id=785766301]
+[node name="VelIcon" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 475.00006
-offset_top = 476.00003
-offset_right = 675.00006
-offset_bottom = 576.0
-scale = Vector2(0.9, 0.9)
-texture = ExtResource("4_m37p4")
-
-[node name="TextureRect" type="TextureRect" parent="Control/Podium_right" unique_id=1662124486]
-texture_filter = 1
-layout_mode = 0
-offset_left = 69.99994
-offset_top = -58.888924
-offset_right = 129.99994
-offset_bottom = 1.1110764
+offset_left = 174.0
+offset_top = 369.0
+offset_right = 194.0
+offset_bottom = 389.0
+mouse_filter = 2
+texture = ExtResource("podio_velocidade")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Holofote" type="TextureRect" parent="." unique_id=328909231]
+[node name="VelLabel" type="Label" parent="Podium"]
 layout_mode = 0
-offset_left = 213.0
-offset_right = 613.0
-offset_bottom = 500.0
-scale = Vector2(0.9, 0.9)
-texture = ExtResource("5_6r1ha")
+offset_left = 199.0
+offset_top = 367.0
+offset_right = 235.0
+offset_bottom = 391.0
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 15
+text = "VEL"
+vertical_alignment = 1
+
+[node name="BarVel" type="TextureProgressBar" parent="Podium"]
+layout_mode = 0
+offset_left = 242.0
+offset_top = 371.0
+offset_right = 362.0
+offset_bottom = 387.0
+mouse_filter = 2
+step = 0.0
+nine_patch_stretch = true
+texture_under = ExtResource("podio_barra_fundo")
+texture_progress = ExtResource("podio_barra_carga")
+
+[node name="AceIcon" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 174.0
+offset_top = 403.0
+offset_right = 194.0
+offset_bottom = 423.0
+mouse_filter = 2
+texture = ExtResource("podio_aceleracao")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AceLabel" type="Label" parent="Podium"]
+layout_mode = 0
+offset_left = 199.0
+offset_top = 401.0
+offset_right = 235.0
+offset_bottom = 425.0
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 15
+text = "ACE"
+vertical_alignment = 1
+
+[node name="BarAce" type="TextureProgressBar" parent="Podium"]
+layout_mode = 0
+offset_left = 242.0
+offset_top = 405.0
+offset_right = 362.0
+offset_bottom = 421.0
+mouse_filter = 2
+step = 0.0
+nine_patch_stretch = true
+texture_under = ExtResource("podio_barra_fundo")
+texture_progress = ExtResource("podio_barra_carga")
+
+[node name="CtrIcon" type="TextureRect" parent="Podium"]
+layout_mode = 0
+offset_left = 174.0
+offset_top = 437.0
+offset_right = 194.0
+offset_bottom = 457.0
+mouse_filter = 2
+texture = ExtResource("podio_controle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CtrLabel" type="Label" parent="Podium"]
+layout_mode = 0
+offset_left = 199.0
+offset_top = 435.0
+offset_right = 235.0
+offset_bottom = 459.0
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 15
+text = "CTR"
+vertical_alignment = 1
+
+[node name="BarCtr" type="TextureProgressBar" parent="Podium"]
+layout_mode = 0
+offset_left = 242.0
+offset_top = 439.0
+offset_right = 362.0
+offset_bottom = 455.0
+mouse_filter = 2
+step = 0.0
+nine_patch_stretch = true
+texture_under = ExtResource("podio_barra_fundo")
+texture_progress = ExtResource("podio_barra_carga")
 
 [node name="Tracks_panel" type="TextureRect" parent="." unique_id=1907461927]
 layout_mode = 1
@@ -230,6 +320,9 @@ offset_top = 253.0
 offset_right = 740.0
 offset_bottom = 353.0
 texture_normal = ExtResource("9_p5i3b")
+texture_hover = ExtResource("direitahover")
+texture_pressed = ExtResource("direitapressed")
+texture_disabled = ExtResource("direitadisabled")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -240,6 +333,9 @@ offset_top = 253.0
 offset_right = 88.0
 offset_bottom = 353.0
 texture_normal = ExtResource("10_5wqem")
+texture_hover = ExtResource("esquerdahover")
+texture_pressed = ExtResource("esquerdapressed")
+texture_disabled = ExtResource("esquerdadisabled")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -265,13 +361,17 @@ texture = ExtResource("11_rv2dv")
 [node name="StartButton" type="TextureButton" parent="." unique_id=1550665084]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 794.00006
+offset_left = 800.0
 offset_top = 513.0
-offset_right = 1130.0
+offset_right = 1088.0
 offset_bottom = 575.0
-scale = Vector2(0.9, 0.9)
+ignore_texture_size = true
+stretch_mode = 5
 focus_mode = 0
 texture_normal = ExtResource("12_tkd11")
+texture_hover = ExtResource("corridahover")
+texture_pressed = ExtResource("corridapressed")
+texture_disabled = ExtResource("corridadisabled")
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1106392156]
 bus = &"SFX"
@@ -300,59 +400,81 @@ texture = ExtResource("13_p5i3b")
 expand_mode = 1
 stretch_mode = 4
 
-[node name="Embreve" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=1689596657]
-custom_minimum_size = Vector2(100, 100)
+[node name="Deserto" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
 texture = ExtResource("14_hagc0")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CardSelect" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=1276413619]
-custom_minimum_size = Vector2(100, 100)
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 84.0
+offset_bottom = 82.0
+texture = ExtResource("16_5wqem")
+modulate = Color(0.6, 0.6, 0.7, 1)
+
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 96.0
+offset_top = 12.0
+offset_right = 276.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
+text = "DESERTO\nEM BREVE"
+vertical_alignment = 1
+
+[node name="CardSelect" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
 texture = ExtResource("13_kg04y")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Track_mini" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect" unique_id=210813314]
-layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 24.0
-offset_top = -29.0
-offset_right = 83.0
-offset_bottom = 29.0
-grow_vertical = 2
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 84.0
+offset_bottom = 82.0
 texture = ExtResource("15_p5i3b")
-expand_mode = 1
-stretch_mode = 5
 
-[node name="Info" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect" unique_id=493444048]
-texture_filter = 1
-custom_minimum_size = Vector2(40, 40)
-layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -175.0
-offset_top = -33.0
-offset_right = -49.0
-offset_bottom = 23.0
-grow_horizontal = 0
-grow_vertical = 2
-scale = Vector2(1.2, 1.2)
-texture = ExtResource("16_5wqem")
-expand_mode = 1
-stretch_mode = 5
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
+offset_left = 96.0
+offset_top = 12.0
+offset_right = 276.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(1, 0.83, 0.28, 1)
+text = "CIDADE NOTURNA\nSELECIONADA"
+vertical_alignment = 1
 
-[node name="Embreve2" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=1812590135]
-custom_minimum_size = Vector2(100, 100)
+[node name="Autodromo" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
-texture = ExtResource("17_hagc0")
+texture = ExtResource("14_hagc0")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 84.0
+offset_bottom = 82.0
+texture = ExtResource("17_hagc0")
+modulate = Color(0.6, 0.6, 0.7, 1)
+
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
+offset_left = 96.0
+offset_top = 12.0
+offset_right = 276.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
+text = "AUTÓDROMO\nEM BREVE"
+vertical_alignment = 1
 
 [connection signal="pressed" from="StartButton" to="." method="_on_start_button_pressed"]

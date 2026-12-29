@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/lan_race_controls.gd" id="1_controls"]
+[ext_resource type="PackedScene" path="res://scenes/ui/race_pause_menu.tscn" id="2_menu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/options_menu.tscn" id="3_options"]
+
+[node name="LanRaceControls" type="Node"]
+script = ExtResource("1_controls")
+
+[node name="RacePauseMenu" parent="." instance=ExtResource("2_menu")]
+
+[node name="Options" parent="RacePauseMenu" instance=ExtResource("3_options")]
+visible = false

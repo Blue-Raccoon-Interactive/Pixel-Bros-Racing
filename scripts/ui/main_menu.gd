@@ -9,7 +9,6 @@ enum Navigation { NONE, SINGLE_PLAYER, MULTIPLAYER, OPTIONS, EXIT }
 @onready var _navigation_timer := Timer.new()
 
 const SOUND_SELECT = preload("res://sound/sfx/menu/menu_select.wav")
-const SOUND_BACK = preload("res://sound/sfx/menu/menu_back.wav")
 const SOUND_RACE = preload("res://sound/sfx/menu/menu_startGame.wav")
 
 var _navigation := Navigation.NONE
@@ -24,6 +23,7 @@ func _ready() -> void:
 	_apply_palette()
 	MenuMusic.play_menu_music()
 	_show_main()
+	$MainButtons/StartButton.grab_focus()
 	options.closed.connect(_on_backoptions_pressed)
 	$MainButtons/MultiplayerButton.pressed.connect(_on_multiplayer_pressed)
 
@@ -31,10 +31,10 @@ func _exit_tree() -> void:
 	_reset_navigation(false)
 
 func _apply_palette() -> void:
-	UIPalette.primary_button($MainButtons/StartButton)
-	UIPalette.secondary_button($MainButtons/Options)
-	UIPalette.secondary_button($MainButtons/Exit)
-	UIPalette.secondary_button($MainButtons/MultiplayerButton)
+	UIPalette.sprite_button($MainButtons/StartButton, "play")
+	UIPalette.sprite_button($MainButtons/MultiplayerButton, "multiplayer")
+	UIPalette.sprite_button($MainButtons/Options, "opcoes")
+	UIPalette.sprite_button($MainButtons/Exit, "sair")
 
 func _show_main() -> void:
 	main_buttons.visible = true
@@ -107,5 +107,5 @@ func _on_exit_pressed() -> void:
 	_request_navigation(Navigation.EXIT, SOUND_SELECT, 0.38)
 
 func _on_backoptions_pressed() -> void:
-	play_ui_sound(SOUND_BACK)
 	_show_main()
+	$MainButtons/Options.grab_focus()

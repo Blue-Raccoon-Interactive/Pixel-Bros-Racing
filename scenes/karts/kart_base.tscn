@@ -7,10 +7,215 @@
 [ext_resource type="Script" uid="uid://wvjrkwxrmxmq" path="res://scripts/vehicles/kart/kart_drift_marks.gd" id="5_tiis4"]
 [ext_resource type="Script" uid="uid://dkf33ftnxkifq" path="res://scripts/vehicles/kart/kart_presentation.gd" id="6_tygid"]
 [ext_resource type="AudioStream" uid="uid://brycsw52blt27" path="res://sound/sfx/itens/turbo_ativar_01.wav" id="7_tiis4"]
+[ext_resource type="Texture2D" uid="uid://chknawy1lowt7" path="res://assets/sprites/items/shield/escudo_06_barreira_fim_spritesheet.png" id="7_tcswp"]
+[ext_resource type="Texture2D" uid="uid://bffqc20kb4w5x" path="res://assets/sprites/items/shield/escudo_05_barreira_loop_spritesheet.png" id="8_tm1lm"]
+[ext_resource type="Texture2D" uid="uid://dawmer1ui2up4" path="res://assets/sprites/items/shield/escudo_04_barreira_ativar_spritesheet.png" id="9_bsht3"]
+[ext_resource type="Script" uid="uid://b7w60f14jmdwx" path="res://scripts/items/shield_visual.gd" id="10_tm1lm"]
 
-[node name="Kart" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
+[sub_resource type="AtlasTexture" id="AtlasTexture_tp0fr"]
+atlas = ExtResource("7_tcswp")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fqsgc"]
+atlas = ExtResource("7_tcswp")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wb8xf"]
+atlas = ExtResource("7_tcswp")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kb7yi"]
+atlas = ExtResource("7_tcswp")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2cana"]
+atlas = ExtResource("7_tcswp")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5dyah"]
+atlas = ExtResource("7_tcswp")
+region = Rect2(160, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mlpsl"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v5cyh"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_55lci"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_63np4"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mw0hh"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vtlty"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(160, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ws8x1"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(192, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qwkgq"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(224, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uixpl"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(256, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2cly6"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(288, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_o530g"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(320, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kkg8k"]
+atlas = ExtResource("8_tm1lm")
+region = Rect2(352, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b1uj6"]
+atlas = ExtResource("9_bsht3")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ciomg"]
+atlas = ExtResource("9_bsht3")
+region = Rect2(32, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qgfbr"]
+atlas = ExtResource("9_bsht3")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_akgfn"]
+atlas = ExtResource("9_bsht3")
+region = Rect2(96, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_et6va"]
+atlas = ExtResource("9_bsht3")
+region = Rect2(128, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6alsq"]
+atlas = ExtResource("9_bsht3")
+region = Rect2(160, 0, 32, 32)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_cv07v"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tp0fr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fqsgc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wb8xf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kb7yi")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2cana")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5dyah")
+}],
+"loop": 0,
+"name": &"end",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mlpsl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v5cyh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_55lci")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_63np4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mw0hh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vtlty")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ws8x1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qwkgq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uixpl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2cly6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_o530g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kkg8k")
+}],
+"loop": 1,
+"name": &"loop",
+"speed": 15.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b1uj6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ciomg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qgfbr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_akgfn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_et6va")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6alsq")
+}],
+"loop": 0,
+"name": &"start",
+"speed": 20.0
+}]
+
+[node name="Kart2" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
 z_index = 1
 script = ExtResource("1_wuv3x")
+kart_name = null
+archetype = null
+max_speed = null
+acceleration = null
+brake_force = null
+reverse_max_speed = null
+rotation_speed = null
+friction = null
+grip = null
+steer_full_speed = null
+wall_speed_factor = null
+boost_steer_scale = null
+kart_bump_impulse = null
+kart_restitution = null
+kart_continuous_push = null
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1540636759]
 texture_filter = 1
@@ -55,3 +260,8 @@ position = Vector2(0, 14)
 stream = ExtResource("7_tiis4")
 max_distance = 1457.0
 bus = &"SFX"
+[node name="ShieldVisual" type="AnimatedSprite2D" parent="." unique_id=1087429511]
+scale = Vector2(1.4, 1.4)
+sprite_frames = SubResource("SpriteFrames_cv07v")
+animation = &"start"
+script = ExtResource("10_tm1lm")

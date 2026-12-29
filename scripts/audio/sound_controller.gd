@@ -1,19 +1,38 @@
 extends HSlider
 
-@export var audio_bus_name: String
-var audio_bus_id: int = -1
+@export var setting: StringName
+@onready var value_label: Label = $"../Value"
+@onready var _settings = get_node("/root/GameState").settings
 
 
 func _ready() -> void:
-	audio_bus_id = AudioServer.get_bus_index(audio_bus_name)
-	if audio_bus_id == -1:
-		push_warning("SoundController: bus '%s' não existe." % audio_bus_name)
-		return
-	# Lê o volume real do bus, sem disparar value_changed.
-	set_value_no_signal(db_to_linear(AudioServer.get_bus_volume_db(audio_bus_id)))
+	_style_slider()
+	set_value_no_signal(_settings.get_volume(setting))
+	_update_percent()
+	value_changed.connect(_on_value_changed)
 
 
-func _on_value_changed(value: float) -> void:
-	if audio_bus_id == -1:
-		return
-	AudioServer.set_bus_volume_db(audio_bus_id, linear_to_db(value))
+func _style_slider() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var track := StyleBoxTexture.new()
+	track.texture = preload("res://assets/interface/fundo_slider.png")
+	track.content_margin_top = 10
+	track.content_margin_bottom = 10
+	var fill := track.duplicate() as StyleBoxTexture
+	fill.texture = preload("res://assets/interface/barra_slider.png")
+	var highlight := fill.duplicate() as StyleBoxTexture
+	highlight.modulate_color = Color(1.2, 1.2, 1.2)
+	add_theme_stylebox_override("slider", track)
+	add_theme_stylebox_override("grabber_area", fill)
+	add_theme_stylebox_override("grabber_area_highlight", highlight)
+	add_theme_stylebox_override("focus", UIPalette.box(Color.TRANSPARENT, UIPalette.TEXT_LIGHT, 2))
+
+
+func _on_value_changed(volume: float) -> void:
+	_settings.set_volume(setting, volume)
+	_update_percent()
+
+
+func _update_percent() -> void:
+	value_label.text = "%d%%" % roundi(value * 100.0)
+	UIPalette.style_label(value_label, UIPalette.GOLD)

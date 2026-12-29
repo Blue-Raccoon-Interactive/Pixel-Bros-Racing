@@ -177,7 +177,6 @@ size = Vector2(20, 25)
 [node name="Kart" unique_id=645485632 instance=ExtResource("1_e6jf3")]
 kart_name = "Tanque"
 archetype = "Juggernaut"
-kart_sprite_texture = ExtResource("2_r47an")
 max_speed = 390.0
 acceleration = 440.0
 reverse_max_speed = 140.0
@@ -186,6 +185,7 @@ friction = 180.0
 grip = 900.0
 steer_full_speed = 100.0
 wall_speed_factor = 0.92
+kart_sprite_texture = ExtResource("2_r47an")
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_dguv5")
@@ -216,3 +216,6 @@ position = Vector2(10.755, -3.805)
 rotation = -0.16231562
 scale = Vector2(0.8, 0.8)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="12" unique_id=1087429511]
+position = Vector2(-0.34, 2.57)

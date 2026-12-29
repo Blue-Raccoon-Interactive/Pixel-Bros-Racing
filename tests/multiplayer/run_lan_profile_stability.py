@@ -77,7 +77,7 @@ def shutdown(host, clients, totals, block=None, port=None):
     if block is not None:
         block.add(port)
     try:
-        host.send("esc")
+        host.send("race_leave")
 
         def collect():
             if block is not None and monotonic() - started >= 0.45:

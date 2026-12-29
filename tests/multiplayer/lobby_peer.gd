@@ -23,6 +23,10 @@ var _motion_ms := -1.0
 var _frame_probe: Dictionary = {}
 var _contacts: Dictionary = {}
 var _held_snapshot: Array = []
+var _checkpoint_done := 0
+var _delay_grid_ack := false
+var _watch_menu := false
+var _capture_png := ""
 
 
 func _initialize() -> void:
@@ -99,6 +103,58 @@ func _poll_command() -> void:
 			_lobby.start_game()
 		"watch_race":
 			_watch_race = command.get("value", true)
+		"fill_ai":
+			_lobby.set_fill_with_ai(command.value)
+		"show_lobby_ui":
+			change_scene_to_file("res://scenes/ui/lobby.tscn")
+		"toggle_ai_ui":
+			current_scene._ai_button.pressed.emit()
+		"checkpoint":
+			await _visit_checkpoint(command)
+			_checkpoint_done = _sequence
+		"delay_grid_ack":
+			_delay_grid_ack = true
+		"local_fake_checkpoint":
+			var race := current_scene as LanRace
+			var manager := race._race_manager
+			manager._on_checkpoint_passed(manager.checkpoints[0], manager.kart)
+		"race_options":
+			var race := current_scene as LanRace
+			if command.value:
+				_tap_key(KEY_ESCAPE)
+				_press_menu_button(race._local_controls.menu.get_node("%OptionsButton"), "keyboard")
+			else:
+				_tap_key(KEY_ESCAPE)
+				_tap_key(KEY_ESCAPE)
+		"race_leave":
+			var race := current_scene as LanRace
+			var menu := race._local_controls.menu
+			if not menu.is_open():
+				_tap_key(KEY_ESCAPE)
+			_press_menu_button(menu.get_node("%Exit"), "keyboard")
+			_press_menu_button(menu.get_node("%Confirm"), "keyboard")
+		"race_exit":
+			var race := current_scene as LanRace
+			race._results._back.pressed.emit()
+		"watch_menu":
+			_watch_menu = true
+		"race_menu_input":
+			_race_menu_input(command)
+		"race_menu_button":
+			var race := current_scene as LanRace
+			var controls := race._local_controls
+			var button := controls.menu.get_node_or_null(command.path) as Button
+			if command.has("binding"):
+				button = controls.options_menu._binding_buttons[StringName(command.binding)]
+			_press_menu_button(button, command.get("method", "mouse"))
+		"race_menu_audio":
+			var options: OptionsMenu = current_scene._local_controls.options_menu
+			options.music.value = command.music
+			options.effects.value = command.effects
+		"mouse_hidden":
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		"capture_png":
+			_capture_png = command.name
 		"drive":
 			_drive(command)
 		"silence_inputs":
@@ -114,10 +170,7 @@ func _poll_command() -> void:
 		"frame_probe":
 			_frame_probe = {"pending": true}
 		"esc":
-			var key := InputEventKey.new()
-			key.keycode = KEY_ESCAPE
-			key.pressed = true
-			root.push_input(key)
+			_tap_key(KEY_ESCAPE)
 		"delay_phase":
 			_delay_phase = int(command.phase)
 		"shorten_enet_timeout":
@@ -171,6 +224,59 @@ func _poll_command() -> void:
 		"quit":
 			quit()
 	_queue_report()
+
+
+func _race_menu_input(command: Dictionary) -> void:
+	var event: InputEvent
+	match command.kind:
+		"key":
+			var key := InputEventKey.new()
+			key.keycode = OS.find_keycode_from_string(command.code)
+			key.pressed = command.pressed
+			key.echo = command.get("echo", false)
+			event = key
+		"button":
+			var button := InputEventJoypadButton.new()
+			button.button_index = JOY_BUTTON_A if command.code == "A" else JOY_BUTTON_B
+			button.pressed = command.pressed
+			event = button
+		"axis":
+			var motion := InputEventJoypadMotion.new()
+			motion.axis = int(command.axis) as JoyAxis
+			motion.axis_value = command.value
+			event = motion
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+## Teleporta exclusivamente no processo de teste autoridade e aguarda sinais
+## reais de body_entered do checkpoint. Não injeta progresso na produção.
+func _visit_checkpoint(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var racer: Kart
+	var manager: RaceManager
+	if race != null:
+		assert(race._local_peer == 1)
+		manager = race._race_manager
+		racer = race._karts[int(command.peer)]
+	else:
+		assert(current_scene.scene_file_path == SINGLE_RACE)
+		manager = current_scene.get_node("RaceManager") as RaceManager
+		racer = manager.kart
+	var checkpoint: Area2D = manager.checkpoints[int(command.index)]
+	var was_active := racer.is_physics_processing()
+	racer.set_physics_process(false)
+	racer.velocity = Vector2.ZERO
+	racer.set_controls(0.0, 0.0)
+	# Sai de todas as áreas antes de atravessar novamente um checkpoint.
+	racer.global_position = Vector2(100000, 100000)
+	for i in 3:
+		await physics_frame
+	racer.global_position = checkpoint.global_position
+	for i in 4:
+		await physics_frame
+	if not manager.uses_network_ids or not manager.is_racer_finished(racer):
+		racer.set_physics_process(was_active)
 
 
 func _drive(command: Dictionary) -> void:
@@ -267,6 +373,12 @@ func _measure_motion() -> void:
 
 func _after_draw() -> void:
 	_measure_motion()
+	if not _capture_png.is_empty():
+		var image := root.get_texture().get_image()
+		var path := _directory.path_join(_capture_png + ".png")
+		assert(image.save_png(path) == OK)
+		_capture_png = ""
+		_queue_report()
 	if _frame_probe.get("pending", false):
 		var image := root.get_texture().get_image()
 		var center := image.get_size() / 2
@@ -298,12 +410,92 @@ func _race_state(race: LanRace) -> Dictionary:
 			"samples": 0 if replica == null else replica._samples.size(),
 			"contacts": _contacts.get(peer, {}),
 			"impulse": kart.effects.external_velocity.length(),
+			"race_id": kart.race_id,
+			"ai": kart.find_children("*", "Node", false, false).any(func(child: Node) -> bool: return child is AiController),
 		}
+	var rules := {}
+	if is_instance_valid(race._race_manager) and race._room_id != 0:
+		var manager := race._race_manager
+		var hud := race._hud
+		var results := race._results
+		var rows: Array[String] = []
+		for row in results._rows.get_children():
+			rows.append(row.get_child(0).get_child(1).text)
+		rules = {
+			"state": manager.get_network_state(),
+			"lap": manager.get_current_lap(manager.kart),
+			"rank": manager.get_kart_placement(manager.kart),
+			"finished": manager.is_finished,
+			"countdown": hud.countdown_label.text,
+			"results": results._overlay.visible,
+			"rows": rows,
+			"hud_lap": hud.lap_label.text,
+			"hud_rank": hud.position_label.text,
+			"retry": results._retry.visible,
+			"paused": paused,
+			"options": race._local_controls.options_menu.visible,
+			"grid_acks": race._grid_acks.size(),
+			"checkpoint_done": _checkpoint_done,
+			"checkpoint_monitoring": manager.checkpoints[0].monitoring,
+			"checkpoints": manager.checkpoints.size(),
+			"total_laps": manager.total_laps,
+			"mirror": manager.is_mirror,
+		}
+		if _watch_menu:
+			rules["menu"] = _menu_state(race)
 	return {
+		"rules": rules,
 		"active": race._active, "local": str(race._local_peer), "karts": karts,
 		"revision": race._roster_revision, "snapshot_time": race._last_snapshot_at,
 		"motion_ms": _motion_ms, "frame": _frame_probe, "display": DisplayServer.get_name(),
 		"track": race.get_child(0).scene_file_path if not karts.is_empty() else "",
+	}
+
+
+func _menu_state(race: LanRace) -> Dictionary:
+	var menu := race._local_controls.menu
+	var options := race._local_controls.options_menu
+	var radar := race._hud.track_radar
+	var focus := root.gui_get_focus_owner()
+	var received := {}
+	for peer: int in race._remote_inputs:
+		var input = race._remote_inputs[peer]
+		received[str(peer)] = [input._controls.x, input._controls.y]
+	var markers := {}
+	for kart in radar._racers:
+		if is_instance_valid(kart) and kart.is_visible_in_tree():
+			var point := radar._world_to_radar(kart.global_position)
+			markers[str(kart.race_id)] = [point.x, point.y]
+	var local_rows := 0
+	for row in race._results._rows.get_children():
+		var columns := row.get_child(0)
+		if columns.get_child_count() == 3 and columns.get_child(2).text == "VOCÊ":
+			local_rows += 1
+	var content := menu._menu.get_node("Padding/Content")
+	return {
+		"open": menu.is_open(),
+		"main": menu._menu.is_visible_in_tree(),
+		"title": menu.get_node("%Title").text,
+		"content": content.get_children().map(func(child: Node) -> String: return String(child.name)),
+		"exit": menu._exit.text,
+		"restart": menu._restart.is_visible_in_tree(),
+		"confirmation": menu._confirmation.is_visible_in_tree(),
+		"question": menu._question.text,
+		"message": menu._message.text,
+		"focus": "" if focus == null else str(focus.name),
+		"cursor": Input.mouse_mode,
+		"options_tab": options._active_tab,
+		"dialog": options._dialog,
+		"dialog_title": options.dialog_title.text,
+		"music": options.music.value,
+		"effects": options.effects.value,
+		"fullscreen": options.fullscreen.button_pressed,
+		"accelerate": options._settings.keyboard.current[&"accelerate"],
+		"item_slot": race._hud.item_slot.is_visible_in_tree(),
+		"results_leave": race._results._back.text,
+		"local_rows": local_rows,
+		"markers": markers,
+		"received": received,
 	}
 
 
@@ -326,11 +518,7 @@ func _press_menu_sequence(command: Dictionary) -> void:
 func _press_menu_button(button: Button, input: String) -> void:
 	if input == "keyboard":
 		button.grab_focus()
-		for pressed in [true, false]:
-			var key := InputEventKey.new()
-			key.keycode = KEY_ENTER
-			key.pressed = pressed
-			root.push_input(key, true)
+		_tap_key(KEY_ENTER)
 		return
 	var position := button.get_global_transform_with_canvas() * (button.size / 2.0)
 	var motion := InputEventMouseMotion.new()
@@ -345,6 +533,14 @@ func _press_menu_button(button: Button, input: String) -> void:
 		click.global_position = position
 		click.pressed = pressed
 		root.push_input(click, true)
+
+
+func _tap_key(code: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = pressed
+		root.push_input(key, true)
 
 
 func _fail_menu_scene() -> void:
@@ -374,6 +570,9 @@ func _on_snapshot_changed() -> void:
 		_delay_phase = -1
 		# Suspende apenas esta instância antes do ACK para simular um participante sem resposta.
 		OS.delay_msec(1500)
+	if _delay_grid_ack and _lobby.phase == _lobby.Phase.RACING:
+		_delay_grid_ack = false
+		OS.delay_msec(1300)
 	_queue_report()
 
 
@@ -432,11 +631,38 @@ func _report() -> void:
 	if scene_path == MENU and current_scene._join_form.panel.visible:
 		var form: Dictionary = current_scene._join_form
 		state["join_form"] = {"address": form.address.text, "port": form.port.text, "status": form.status.text}
+	if scene_path == "res://scenes/ui/lobby.tscn" and not _lobby.get_snapshot().is_empty():
+		var scene := current_scene
+		var ai_button: Button = scene._ai_button
+		var ai_status: Label = scene._ai_status
+		var preview_count := 0
+		for row: Dictionary in scene._slots:
+			if row.role.text == "IA prevista":
+				preview_count += 1
+		state["lobby_ai_ui"] = {
+			"host_control": ai_button != null,
+			"text": ai_button.text if ai_button != null else ai_status.text,
+			"disabled": ai_button.disabled if ai_button != null else true,
+			"preview_count": preview_count,
+			"start_disabled": scene._start_button.disabled if scene._start_button != null else true,
+			"fits": ai_button == null or ai_button.get_rect().end.y <= scene._status.get_rect().position.y + 0.1,
+		}
 	if current_scene is LanRace:
 		state["race"] = _race_state(current_scene)
 	if scene_path == SINGLE_RACE:
-		var kart: Kart = current_scene.get_node("RaceManager").kart
+		var manager := current_scene.get_node("RaceManager") as RaceManager
+		var results := current_scene.get_node("RaceResultsPanel") as RaceResultsPanel
+		var kart := manager.kart
 		state["single_race"] = {
+			"checkpoint_done": _checkpoint_done,
+			"active": manager.has_started,
+			"checkpoints": manager.checkpoints.size(),
+			"progress": manager._progress_by_kart.get(kart.get_instance_id(), 0),
+			"lap": manager.get_current_lap(kart),
+			"finished": manager.is_finished,
+			"results": results._overlay.visible,
+			"retry": results._retry.visible,
+			"local_id": kart.race_id,
 			"x": kart.global_position.x, "speed": kart.velocity.length(),
 			"controller": kart.has_node("PlayerController"),
 			"camera": root.get_camera_2d() == kart.get_node("Camera2D"),

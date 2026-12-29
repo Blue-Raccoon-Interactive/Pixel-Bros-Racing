@@ -6,6 +6,7 @@
 [ext_resource type="Resource" uid="uid://c8i8n782wkyxi" path="res://data/items/oil_slick.tres" id="4_fuy1v"]
 [ext_resource type="Texture2D" uid="uid://mvfa760cqvbu" path="res://assets/sprites/items/caixa_de_itens.png" id="4_sfxuy"]
 [ext_resource type="Resource" uid="uid://dwxxr7yhubsqp" path="res://data/items/raccoon_bag.tres" id="5_3qx17"]
+[ext_resource type="Resource" uid="uid://bcxocrwryxf8l" path="res://data/items/shield.tres" id="6_chpyu"]
 [ext_resource type="AudioStream" uid="uid://bib4lkdamahss" path="res://sound/sfx/itens/item_caixa_coletada_01.wav" id="7_tn1hm"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_item"]
@@ -14,7 +15,7 @@ radius = 44.0
 [node name="ItemBox" type="Area2D" unique_id=91130158]
 collision_layer = 0
 script = ExtResource("1_8sdir")
-item_pool = Array[ExtResource("2_fuy1v")]([ExtResource("3_3qx17"), ExtResource("4_fuy1v"), ExtResource("5_3qx17")])
+item_pool = Array[ExtResource("2_fuy1v")]([ExtResource("3_3qx17"), ExtResource("4_fuy1v"), ExtResource("5_3qx17"), ExtResource("6_chpyu")])
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=531949646]
 shape = SubResource("CircleShape2D_item")

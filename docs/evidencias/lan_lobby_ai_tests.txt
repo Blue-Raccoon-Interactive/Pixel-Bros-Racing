@@ -1,0 +1,35 @@
+Pixel Bros Racing — configuração de IA no lobby
+Data: 2026-12-29
+Ambiente: Linux, ENet loopback, Godot 4.8.stable.official.6b1d9928d
+
+1. Suite da corrida completa e do controle de IA no lobby
+python -B tests/multiplayer/run_full_lan_race_tests.py --godot godot
+  Ordem de chegada (IDs de rede): [1, 203787462]; checkpoints validados: {'1': 19, '203787462': 19}; HUD: HOST, PILOTO 1
+OK - barreira, largada, 3 voltas, ordem/HUD/resultados iguais, saída antes/depois da chegada
+OK - lobby: opção host, clientes somente leitura, revisão/prontidão e vagas livres
+  IDs replicados: ['-1', '-2', '-3', '-4', '1', '2047036128']; IA somente no host: -1, -2, -3, -4
+OK - grade preenchida, IDs e modelos iguais, IA e física exclusivamente no host
+OK - single-player: largada, controlador/camera, 3 voltas e resultados com repetir
+
+2. Regressão do lobby (inclusive sala de seis humanos com IA habilitada)
+python -B tests/multiplayer/run_lobby_tests.py --godot godot
+OK - 2–6 participantes, lotação, RPCs, prontidão, karts e início com seis
+OK - validação e timeout de admissão em ambos os lados
+OK - timeout de preparação, autorização e confirmação
+OK - queda do host, reuso, início com dois e bloqueio de entrada
+OK - menu principal, Multiplayer, Options, seleção e início single-player
+OK - formulário de entrada, colagem de IPv4 e validação ao conectar
+OK - prioridade do primeiro comando do menu, entradas concorrentes e recuperação
+7 cenários passaram.
+
+3. Regressão do movimento e rede headless
+python -B tests/multiplayer/run_lan_race_tests.py --godot godot --suite headless
+HEADLESS
+OK - dois a seis karts, barreira, controles simultâneos, saídas, perda de cliente, snapshots antigos e reutilização
+  Impulso do kart atingido no primeiro contato inverso: 0.00 px/s
+  host: n=7, mediana=32.7 ms, mín./máx.=7.8/34.6 ms
+  client: n=7, mediana=101.1 ms, mín./máx.=99.6/129.1 ms
+  Perda abrupta do host com prazo padrão do ENet: 10.5 s
+OK - duas instâncias, física, apresentação e responsividade
+
+Validação: os controles da cena real de lobby foram exercitados por instâncias headless; a conferência visual no editor e a pilotagem manual em computadores distintos permanecem pendentes.
