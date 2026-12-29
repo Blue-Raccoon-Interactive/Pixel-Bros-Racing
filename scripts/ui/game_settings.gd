@@ -7,7 +7,11 @@ const AUDIO_BUSES := {&"music": &"Music", &"sfx": &"SFX"}
 const SAVE_DELAY := 0.6
 const LOCK_SUFFIX := ".write-lock"
 const PROCESS_ABSENT := "absent"
+const KeyboardBindings := preload("res://scripts/ui/race_keyboard_bindings.gd")
+const KEY_HELD := -1
 
+var keyboard := KeyboardBindings.new()
+var _blocked_keys: Dictionary[Key, int] = {}
 var _path: String
 var _volumes := {}
 var _pending := ConfigFile.new()
@@ -27,6 +31,8 @@ func _init(path := SETTINGS_PATH) -> void:
 
 
 func _ready() -> void:
+	set_process_input(false)
+	set_physics_process(false)
 	_save_timer.one_shot = true
 	_save_timer.timeout.connect(flush)
 	add_child(_save_timer)
@@ -35,6 +41,10 @@ func _ready() -> void:
 	var error := _load(config)
 	if error != OK and error != ERR_FILE_NOT_FOUND:
 		push_warning("Opções: erro ao ler o arquivo de preferências (%s)." % error_string(error))
+
+	var bindings := keyboard.resolve(config)
+	for action in bindings:
+		keyboard.apply(action, bindings[action])
 
 	for key in AUDIO_BUSES:
 		var index := AudioServer.get_bus_index(AUDIO_BUSES[key])
@@ -59,6 +69,73 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_sync_fullscreen()
 	_remember_window()
+
+
+func _physics_process(_delta: float) -> void:
+	var frame := Engine.get_physics_frames()
+	for code in _blocked_keys.keys():
+		var released_at := _blocked_keys[code]
+		if released_at == KEY_HELD:
+			# O Godot também pode limpar o estado da tecla ao perder o foco da janela.
+			if not Input.is_key_pressed(code):
+				_blocked_keys[code] = frame
+		elif frame > released_at + 1:
+			_blocked_keys.erase(code)
+	if _blocked_keys.is_empty():
+		set_process_input(false)
+		set_physics_process(false)
+
+
+func _input(event: InputEvent) -> void:
+	if get_tree().paused or event is not InputEventKey or event.echo:
+		return
+	var code: Key = event.keycode
+	if not _blocked_keys.has(code):
+		return
+	if event.pressed:
+		if _blocked_keys[code] != KEY_HELD:
+			_blocked_keys.erase(code)
+	else:
+		# Mantém o bloqueio por um quadro se a pressão no menu ainda estiver
+		# registrada por is_action_just_pressed(), mas aceita uma nova pressão.
+		_blocked_keys[code] = Engine.get_physics_frames()
+
+
+func suppress_gameplay_key(code: Key) -> void:
+	_blocked_keys[code] = KEY_HELD
+	set_process_input(true)
+	set_physics_process(true)
+
+
+func suppress_held_gameplay_keys() -> void:
+	var frame := Engine.get_physics_frames()
+	for code in _blocked_keys:
+		if not Input.is_key_pressed(code):
+			_blocked_keys[code] = frame
+	for action in KeyboardBindings.ACTIONS:
+		for event in InputMap.action_get_events(action):
+			if event is InputEventKey and Input.is_key_pressed(event.keycode):
+				suppress_gameplay_key(event.keycode)
+
+
+func is_keyboard_action_suppressed(action: StringName) -> bool:
+	if _blocked_keys.is_empty():
+		return false
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey and _blocked_keys.has(event.keycode):
+			return true
+	return false
+
+
+func set_primary_key(action: StringName, code: Key) -> void:
+	if keyboard.current[action] != code:
+		keyboard.apply(action, code)
+		_queue_save(KeyboardBindings.SECTION, action, code)
+
+
+func restore_primary_keys() -> void:
+	for action in keyboard.defaults:
+		set_primary_key(action, keyboard.defaults[action])
 
 
 func _notification(what: int) -> void:
@@ -295,6 +372,9 @@ func _save_pending() -> Error:
 
 	# Cada instância grava apenas o que alterou, sobre a última versão em disco.
 	for section in _pending.get_sections():
+		if section == KeyboardBindings.SECTION:
+			keyboard.merge_saved(config, _pending)
+			continue
 		for key in _pending.get_section_keys(section):
 			config.set_value(section, key, _pending.get_value(section, key))
 

@@ -5,17 +5,9 @@ signal closed
 
 const SOUND_SELECT := preload("res://sound/sfx/menu/menu_select.wav")
 const SOUND_BACK := preload("res://sound/sfx/menu/menu_back.wav")
-const DRIVING_ACTIONS := {
-	&"accelerate": "ACELERAR",
-	&"brake": "FREAR / RÉ",
-	&"steer_left": "VIRAR À ESQUERDA",
-	&"steer_right": "VIRAR À DIREITA",
-	&"use_item": "USAR ITEM",
-}
-const KEY_NAMES := {
-	KEY_UP: "CIMA", KEY_DOWN: "BAIXO",
-	KEY_LEFT: "ESQ.", KEY_RIGHT: "DIR.", KEY_SPACE: "ESPAÇO",
-}
+const KeyboardBindings := preload("res://scripts/ui/race_keyboard_bindings.gd")
+
+enum ControlsDialog { NONE, CAPTURE, RESTORE }
 
 @onready var back_button: Button = $Exit
 @onready var tabs: Array[Button] = [$Tabs/Audio, $Tabs/Video, $Tabs/Controls]
@@ -23,12 +15,22 @@ const KEY_NAMES := {
 @onready var music: HSlider = $Pages/Audio/Music/Slider
 @onready var effects: HSlider = $Pages/Audio/SFX/Slider
 @onready var fullscreen: CheckButton = $Pages/Video/Row/Fullscreen
-@onready var controls_grid: GridContainer = $Pages/Controls
+@onready var controls_grid: GridContainer = $Pages/Controls/Bindings
+@onready var restore_button: Button = $Pages/Controls/Restore
+@onready var controls_dialog: ColorRect = $ControlsDialog
+@onready var dialog_title: Label = $ControlsDialog/Card/Content/Title
+@onready var dialog_message: Label = $ControlsDialog/Card/Content/Message
+@onready var dialog_confirm: Button = $ControlsDialog/Card/Content/Buttons/Confirm
+@onready var dialog_cancel: Button = $ControlsDialog/Card/Content/Buttons/Cancel
 @onready var interface_sound: AudioStreamPlayer = $InterfaceSound
 @onready var _settings = get_node("/root/GameState").settings
 
 var _active_tab := 0
 var _appearance: Tween
+var _binding_buttons: Dictionary[StringName, Button] = {}
+var _dialog := ControlsDialog.NONE
+var _capture_action: StringName
+var _return_focus: Control
 
 
 func _ready() -> void:
@@ -43,6 +45,16 @@ func _ready() -> void:
 		tabs[index].focus_neighbor_left = tabs[index].get_path_to(tabs[posmod(index - 1, tabs.size())])
 		tabs[index].focus_neighbor_right = tabs[index].get_path_to(tabs[(index + 1) % tabs.size()])
 	_add_binding_rows()
+	_style_button(restore_button, false)
+	restore_button.pressed.connect(_confirm_restore)
+	controls_dialog.color = Color(UIPalette.TEXT_DARK, 0.8)
+	UIPalette.style_panel($ControlsDialog/Card)
+	UIPalette.style_label(dialog_title, UIPalette.GOLD)
+	UIPalette.style_label(dialog_message)
+	_style_button(dialog_confirm, true)
+	_style_button(dialog_cancel, false)
+	dialog_confirm.pressed.connect(_restore_defaults)
+	dialog_cancel.pressed.connect(_end_dialog.bind(SOUND_BACK))
 	back_button.pressed.connect(_on_back_pressed)
 	visibility_changed.connect(_on_visibility_changed)
 	_show_tab(0)
@@ -53,7 +65,10 @@ func _on_visibility_changed() -> void:
 	if _appearance:
 		_appearance.kill()
 	if not is_visible_in_tree():
+		controls_dialog.hide()
+		_dialog = ControlsDialog.NONE
 		return
+	_refresh_binding_buttons()
 	_show_tab(0)
 	tabs[0].grab_focus()
 	modulate.a = 0.0
@@ -85,6 +100,9 @@ func _show_tab(index: int) -> void:
 		1:
 			first = fullscreen
 			last = fullscreen
+		2:
+			first = _binding_buttons.values()[0]
+			last = restore_button
 	for tab in tabs:
 		tab.focus_neighbor_bottom = tab.get_path_to(first)
 		tab.focus_neighbor_top = tab.get_path_to(back_button)
@@ -119,22 +137,61 @@ func _style_fullscreen() -> void:
 
 func _add_binding_rows() -> void:
 	_add_binding_cell("AÇÃO", 185, true)
-	_add_binding_cell("TECLADO", 129, true)
+	_add_binding_cell("TECLADO", 148, true)
 	_add_binding_cell("GAMEPAD", 0, true)
-	for action in DRIVING_ACTIONS:
-		var keys := PackedStringArray()
+	var previous: Button
+	for action: StringName in KeyboardBindings.ACTIONS:
+		var alternatives := PackedStringArray()
 		var pad := PackedStringArray()
 		for event in InputMap.action_get_events(action):
 			if event is InputEventKey:
-				var code: Key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
-				keys.append(KEY_NAMES.get(code, OS.get_keycode_string(code).to_upper()))
+				if event.keycode != _settings.keyboard.current[action]:
+					alternatives.append(_settings.keyboard.key_name(event.keycode))
 			elif event is InputEventJoypadButton:
 				pad.append("A" if event.button_index == JOY_BUTTON_A else "BOTÃO %d" % event.button_index)
 			elif event is InputEventJoypadMotion:
 				pad.append(_axis_label(event))
-		_add_binding_cell(DRIVING_ACTIONS[action])
-		_add_binding_cell(" / ".join(keys))
+		_add_binding_cell(KeyboardBindings.ACTIONS[action])
+		var keyboard_cell := HBoxContainer.new()
+		keyboard_cell.add_theme_constant_override("separation", 8)
+		controls_grid.add_child(keyboard_cell)
+		var button := Button.new()
+		button.name = action
+		button.custom_minimum_size = Vector2(93, 22)
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.add_theme_font_size_override("font_size", 13)
+		_style_button(button, false)
+		for state in ["normal", "hover", "pressed"]:
+			var style := button.get_theme_stylebox(state)
+			style.content_margin_left = 5
+			style.content_margin_right = 5
+			style.content_margin_top = 2
+			style.content_margin_bottom = 2
+		keyboard_cell.add_child(button)
+		_binding_buttons[action] = button
+		button.pressed.connect(_begin_capture.bind(action))
+		if previous != null:
+			_link_focus(previous, button)
+		previous = button
+		var alternatives_label := Label.new()
+		alternatives_label.text = " / ".join(alternatives)
+		alternatives_label.add_theme_font_size_override("font_size", 13)
+		UIPalette.style_label(alternatives_label, UIPalette.TEXT_MUTED)
+		keyboard_cell.add_child(alternatives_label)
 		_add_binding_cell(" / ".join(pad))
+	_link_focus(previous, restore_button)
+
+
+func _link_focus(upper: Control, lower: Control) -> void:
+	upper.focus_neighbor_bottom = upper.get_path_to(lower)
+	lower.focus_neighbor_top = lower.get_path_to(upper)
+
+
+func _refresh_binding_buttons() -> void:
+	for action in _binding_buttons:
+		var button := _binding_buttons[action]
+		button.text = _settings.keyboard.key_name(_settings.keyboard.current[action])
+		button.tooltip_text = button.text
 
 
 func _axis_label(event: InputEventJoypadMotion) -> String:
@@ -152,14 +209,95 @@ func _axis_label(event: InputEventJoypadMotion) -> String:
 func _add_binding_cell(caption: String, min_width := 0.0, heading := false) -> void:
 	var label := Label.new()
 	label.text = caption
-	label.custom_minimum_size = Vector2(min_width, 24)
+	label.custom_minimum_size = Vector2(min_width, 17 if heading else 22)
 	label.add_theme_font_size_override("font_size", 14)
 	UIPalette.style_label(label, UIPalette.TEXT_MUTED if heading else UIPalette.TEXT_LIGHT)
 	controls_grid.add_child(label)
 
 
+func _begin_capture(action: StringName) -> void:
+	_capture_action = action
+	dialog_title.text = "ALTERAR CONTROLE"
+	dialog_message.text = "%s\n\nPRESSIONE A NOVA TECLA" % KeyboardBindings.ACTIONS[action]
+	_open_dialog(ControlsDialog.CAPTURE, _binding_buttons[action])
+
+
+func _confirm_restore() -> void:
+	dialog_title.text = "RESTAURAR PADRÕES"
+	dialog_message.text = "RESTAURAR OS CONTROLES PADRÃO?"
+	_open_dialog(ControlsDialog.RESTORE, restore_button)
+
+
+func _open_dialog(dialog: ControlsDialog, source: Control) -> void:
+	_dialog = dialog
+	_return_focus = source
+	var restoring := dialog == ControlsDialog.RESTORE
+	dialog_confirm.visible = restoring
+	dialog_cancel.text = "NÃO" if restoring else "CANCELAR  (ESC)"
+	controls_dialog.show()
+	dialog_cancel.grab_focus()
+	_play_sound(SOUND_SELECT)
+
+
+func _end_dialog(sound: AudioStream) -> void:
+	_dialog = ControlsDialog.NONE
+	controls_dialog.hide()
+	_return_focus.grab_focus()
+	_play_sound(sound)
+
+
+func _restore_defaults() -> void:
+	_settings.restore_primary_keys()
+	_refresh_binding_buttons()
+	_end_dialog(SOUND_SELECT)
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if get_tree().paused and event is InputEventKey and event.pressed and event.keycode != KEY_NONE:
+		_settings.suppress_gameplay_key(event.keycode)
+	if _dialog == ControlsDialog.NONE:
+		return
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B:
+		get_viewport().set_input_as_handled()
+		if not event.pressed:
+			_end_dialog(SOUND_BACK)
+	elif event is InputEventKey and event.is_action_pressed(&"ui_cancel", true):
+		get_viewport().set_input_as_handled()
+		if not event.echo:
+			_end_dialog(SOUND_BACK)
+	elif _dialog == ControlsDialog.CAPTURE and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		get_viewport().set_input_as_handled()
+		if event is InputEventKey and event.pressed and not event.echo:
+			_capture_key(event)
+
+
+func _capture_key(event: InputEventKey) -> void:
+	var code := event.keycode
+	if code == KEY_NONE or code in KeyboardBindings.MODIFIERS or event.get_modifiers_mask() != 0:
+		return
+	if code != _settings.keyboard.current[_capture_action]:
+		var conflict: String = _settings.keyboard.conflict(_capture_action, code)
+		if not conflict.is_empty():
+			dialog_title.text = "TECLA EM USO"
+			dialog_message.text = "%s / %s\n\nESCOLHA OUTRA TECLA OU CANCELE" % [
+				_settings.keyboard.key_name(code), conflict,
+			]
+			_play_sound(SOUND_BACK)
+			return
+		_settings.set_primary_key(_capture_action, code)
+		_refresh_binding_buttons()
+	_end_dialog(SOUND_SELECT)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
+		return
+	if _dialog == ControlsDialog.RESTORE:
+		if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A and not event.pressed:
+			_accept_gamepad_focus()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -174,6 +312,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _accept_gamepad_focus() -> void:
 	var focused := get_viewport().gui_get_focus_owner()
+	if _dialog == ControlsDialog.RESTORE:
+		if focused == dialog_confirm:
+			_restore_defaults()
+		elif focused == dialog_cancel:
+			_end_dialog(SOUND_BACK)
+		return
 	var tab := tabs.find(focused)
 	if tab >= 0:
 		_select_tab(tab)
@@ -181,6 +325,8 @@ func _accept_gamepad_focus() -> void:
 		fullscreen.button_pressed = not fullscreen.button_pressed
 	elif focused == back_button:
 		_on_back_pressed()
+	elif focused == restore_button or focused in _binding_buttons.values():
+		(focused as Button).pressed.emit()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -192,6 +338,8 @@ func _play_sound(sound: AudioStream) -> void:
 
 
 func _on_back_pressed() -> void:
+	if get_tree().paused:
+		_settings.suppress_held_gameplay_keys()
 	_settings.flush()
 	_play_sound(SOUND_BACK)
 	closed.emit()

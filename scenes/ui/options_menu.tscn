@@ -175,17 +175,31 @@ action_mode = 0
 text = "DESLIGADA"
 script = ExtResource("7")
 
-[node name="Controls" type="GridContainer" parent="Pages"]
+[node name="Controls" type="VBoxContainer" parent="Pages"]
 visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_bottom = 10.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/separation = 6
+mouse_filter = 2
+
+[node name="Bindings" type="GridContainer" parent="Pages/Controls"]
+layout_mode = 2
 theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 3
+theme_override_constants/v_separation = 2
 columns = 3
+mouse_filter = 2
+
+[node name="Restore" type="Button" parent="Pages/Controls"]
+custom_minimum_size = Vector2(224, 28)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 13
+text = "RESTAURAR PADRÕES"
 
 [node name="Exit" type="Button" parent="." unique_id=869305776]
 offset_left = 151.0
@@ -196,3 +210,72 @@ text = "VOLTAR"
 
 [node name="InterfaceSound" type="AudioStreamPlayer" parent="."]
 bus = &"SFX"
+
+[node name="ControlsDialog" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="ControlsDialog"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -236.0
+offset_top = -113.0
+offset_right = 236.0
+offset_bottom = 113.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="ControlsDialog/Card"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="ControlsDialog/Card/Content"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Message" type="Label" parent="ControlsDialog/Card/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="ControlsDialog/Card/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Confirm" type="Button" parent="ControlsDialog/Card/Content/Buttons"]
+custom_minimum_size = Vector2(139, 40)
+layout_mode = 2
+focus_neighbor_left = NodePath("../Cancel")
+focus_neighbor_top = NodePath("../Cancel")
+focus_neighbor_right = NodePath("../Cancel")
+focus_neighbor_bottom = NodePath("../Cancel")
+focus_next = NodePath("../Cancel")
+focus_previous = NodePath("../Cancel")
+text = "SIM"
+
+[node name="Cancel" type="Button" parent="ControlsDialog/Card/Content/Buttons"]
+custom_minimum_size = Vector2(166, 40)
+layout_mode = 2
+focus_neighbor_left = NodePath("../Confirm")
+focus_neighbor_top = NodePath("../Confirm")
+focus_neighbor_right = NodePath("../Confirm")
+focus_neighbor_bottom = NodePath("../Confirm")
+focus_next = NodePath("../Confirm")
+focus_previous = NodePath("../Confirm")
+text = "NÃO"

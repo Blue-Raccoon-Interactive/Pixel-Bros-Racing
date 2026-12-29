@@ -59,9 +59,17 @@ func _ready() -> void:
 	_build_players()
 	_build_karts()
 	_build_track_and_actions()
-	var shortcuts := "A/D KART   •   TAB NAVEGAR   •   ENTER CONFIRMAR   •   ESC SAIR"
+	var keyboard := GameState.settings.keyboard
+	var shortcuts := "%s/%s KART" % [
+		keyboard.key_name(keyboard.current[&"steer_left"]),
+		keyboard.key_name(keyboard.current[&"steer_right"]),
+	]
 	if not _track_arrows.is_empty():
-		shortcuts = "A/D KART   •   W/S PISTA   •   TAB NAVEGAR   •   ENTER CONFIRMAR   •   ESC SAIR"
+		shortcuts += "   •   %s/%s PISTA" % [
+			keyboard.key_name(keyboard.current[&"accelerate"]),
+			keyboard.key_name(keyboard.current[&"brake"]),
+		]
+	shortcuts += "   •   TAB NAVEGAR   •   ENTER CONFIRMAR   •   ESC SAIR"
 	var hints := label(layout, shortcuts, Rect2(24, 675, 1232, 30), 15, UIPalette.TEXT_MUTED)
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	LobbyManager.snapshot_changed.connect(_refresh)
