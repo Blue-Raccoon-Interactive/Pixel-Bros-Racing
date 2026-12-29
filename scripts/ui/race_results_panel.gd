@@ -39,8 +39,8 @@ func _ready() -> void:
 	UIPalette.style_label(_error, UIPalette.GOLD)
 	%PositionCaption.custom_minimum_size.x = POSITION_WIDTH
 	%Divider.color = UIPalette.CARD_BORDER
-	UIPalette.secondary_button(_back)
-	UIPalette.primary_button(_retry)
+	UIPalette.sprite_button(_back, "base")
+	UIPalette.sprite_button(_retry, "reiniciar")
 	_set_button_focus(_back, _retry)
 	_set_button_focus(_retry, _back)
 	_back.pressed.connect(navigation_requested.emit.bind(false))
