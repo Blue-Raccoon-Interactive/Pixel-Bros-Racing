@@ -178,11 +178,11 @@ height = 26.0
 [node name="Kart" unique_id=645485632 instance=ExtResource("1_t2gjn")]
 kart_name = "Sapo Cururu"
 archetype = "All-Rounder"
-kart_sprite_texture = ExtResource("2_os7ju")
 max_speed = 430.0
 acceleration = 390.0
 rotation_speed = 2.5
 grip = 850.0
+kart_sprite_texture = ExtResource("2_os7ju")
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_t2gjn")
@@ -204,3 +204,6 @@ exhaust_anchors = [NodePath("../ExhaustAnchor")]
 [node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
 position = Vector2(-0.52, 14.7)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="11" unique_id=1087429511]
+position = Vector2(-0.57, 1.39)

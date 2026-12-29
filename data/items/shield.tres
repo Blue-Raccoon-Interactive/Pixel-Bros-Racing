@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShieldItemData" format=3 uid="uid://bcxocrwryxf8l"]
+
+[ext_resource type="Script" uid="uid://vx1058bos6y" path="res://scripts/items/data/shield_item_data.gd" id="1_1srv3"]
+[ext_resource type="Texture2D" uid="uid://cg7smbc3647ys" path="res://assets/sprites/items/shield/escudo_03_slot_spritesheet.png" id="1_ntlcx"]
+
+[resource]
+script = ExtResource("1_1srv3")
+max_hits = 2
+duration = 4.0
+id = &"shiled"
+display_name = "Shied"
+icon = ExtResource("1_ntlcx")
+metadata/_custom_type_script = "uid://vx1058bos6y"

@@ -177,7 +177,6 @@ size = Vector2(21, 23)
 [node name="Kart" unique_id=645485632 instance=ExtResource("1_pc2b6")]
 kart_name = "Tronco"
 archetype = "Drifter"
-kart_sprite_texture = ExtResource("2_bykxg")
 max_speed = 440.0
 acceleration = 330.0
 brake_force = 350.0
@@ -187,6 +186,7 @@ friction = 100.0
 grip = 470.0
 steer_full_speed = 130.0
 wall_speed_factor = 0.78
+kart_sprite_texture = ExtResource("2_bykxg")
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_bh4pj")
@@ -209,3 +209,6 @@ exhaust_anchors = [NodePath("../ExhaustAnchor")]
 [node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
 position = Vector2(-0.485, 15.845)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="11" unique_id=1087429511]
+position = Vector2(-0.8, 2.32)
