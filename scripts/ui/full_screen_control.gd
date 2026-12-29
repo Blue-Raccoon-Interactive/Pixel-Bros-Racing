@@ -25,9 +25,9 @@ func _show_state(enabled: bool) -> void:
 
 
 func _make_switch_icon(enabled: bool, mirrored: bool) -> ImageTexture:
-	var track := Image.create_empty(52, 24, false, Image.FORMAT_RGBA8)
-	track.fill(UIPalette.GOLD_SHADOW if enabled else UIPalette.CARD_BORDER)
-	track.fill_rect(Rect2i(2, 2, 48, 20), UIPalette.GOLD if enabled else UIPalette.CARD_BG)
-	var thumb_x := 33 if enabled != mirrored else 5
-	track.fill_rect(Rect2i(thumb_x, 5, 14, 14), UIPalette.TEXT_DARK if enabled else UIPalette.SILVER)
-	return ImageTexture.create_from_image(track)
+	var on := preload("res://assets/interface/alternador_on.png")
+	var off := preload("res://assets/interface/alternador_off.png")
+	var image := (on if enabled else off).get_image()
+	if mirrored:
+		image.flip_x()
+	return ImageTexture.create_from_image(image)

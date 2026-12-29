@@ -37,7 +37,7 @@ func _ready() -> void:
 	UIPalette.style_panel(self)
 	UIPalette.style_label($Title, UIPalette.GOLD)
 	$Divider.color = UIPalette.CARD_BORDER
-	_style_button(back_button, false)
+	UIPalette.sprite_button(back_button, "voltar")
 	_style_fullscreen()
 	fullscreen.toggled.connect(func(_enabled: bool): _play_sound(SOUND_SELECT))
 	for index in tabs.size():
