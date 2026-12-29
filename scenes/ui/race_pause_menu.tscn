@@ -89,14 +89,6 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 text = "VOLTAR AO MENU"
 
-[node name="RaceContinues" type="Label" parent="Overlay/Center/Menu/Padding/Content"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "A CORRIDA CONTINUA"
-horizontal_alignment = 1
-
 [node name="Confirmation" type="PanelContainer" parent="Overlay/Center"]
 unique_name_in_owner = true
 visible = false

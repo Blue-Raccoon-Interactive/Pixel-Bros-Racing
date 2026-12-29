@@ -36,7 +36,6 @@ func _ready() -> void:
 	UIPalette.style_label(%Title, UIPalette.GOLD)
 	UIPalette.style_label(_question, UIPalette.GOLD)
 	UIPalette.style_label(_message)
-	UIPalette.style_label(%RaceContinues, UIPalette.TEXT_MUTED)
 	%Divider.color = UIPalette.CARD_BORDER
 
 	_set_menu_focus([_continue, _restart, _options, _exit])
@@ -62,7 +61,6 @@ func configure_lan(is_host: bool) -> void:
 	%Title.text = "MENU DA CORRIDA"
 	_exit.text = "ENCERRAR SALA" if is_host else "SAIR DA PARTIDA"
 	_restart.hide()
-	%RaceContinues.show()
 	_set_menu_focus([_continue, _options, _exit])
 
 

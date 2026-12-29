@@ -471,11 +471,12 @@ func _menu_state(race: LanRace) -> Dictionary:
 		var columns := row.get_child(0)
 		if columns.get_child_count() == 3 and columns.get_child(2).text == "VOCÊ":
 			local_rows += 1
+	var content := menu._menu.get_node("Padding/Content")
 	return {
 		"open": menu.is_open(),
 		"main": menu._menu.is_visible_in_tree(),
 		"title": menu.get_node("%Title").text,
-		"warning": menu.get_node("%RaceContinues").text,
+		"content": content.get_children().map(func(child: Node) -> String: return String(child.name)),
 		"exit": menu._exit.text,
 		"restart": menu._restart.is_visible_in_tree(),
 		"confirmation": menu._confirmation.is_visible_in_tree(),

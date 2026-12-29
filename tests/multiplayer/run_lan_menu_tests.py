@@ -64,7 +64,8 @@ def start_menu_pair(host, client, ai=False):
 
 def verify_role(peer, is_host):
     state = read_menu(peer)
-    assert state["title"] == "MENU DA CORRIDA" and state["warning"] == "A CORRIDA CONTINUA"
+    assert state["title"] == "MENU DA CORRIDA"
+    assert state["content"] == ["Title", "Divider", "Buttons"]
     assert state["exit"] == ("ENCERRAR SALA" if is_host else "SAIR DA PARTIDA")
     assert state["main"] and not state["restart"] and state["focus"] == "Continue"
     assert state["cursor"] == 0 and not state["item_slot"]
