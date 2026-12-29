@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="RaccoonBagItemData" format=3 uid="uid://dwxxr7yhubsqp"]
 
-[ext_resource type="PackedScene" uid="uid://c0rrg1l6fytx5" path="res://scenes/items/raccoon_bag.tscn" id="1_5idk0"]
+[ext_resource type="PackedScene" uid="uid://c0rrg1l6fytx5" path="res://scenes/itens/raccoon_bag.tscn" id="1_5idk0"]
 [ext_resource type="Texture2D" uid="uid://bs32v4cmu5wei" path="res://assets/sprites/items/raccoon-bag/guanxim_03_slot_spritesheet.png" id="1_l7e76"]
 [ext_resource type="Script" uid="uid://btwjl22uoagvt" path="res://scripts/items/data/raccoon_bag_item_data.gd" id="1_vym0m"]
 

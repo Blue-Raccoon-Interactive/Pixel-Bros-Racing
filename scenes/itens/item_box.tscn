@@ -6,6 +6,7 @@
 [ext_resource type="Resource" uid="uid://c8i8n782wkyxi" path="res://data/items/oil_slick.tres" id="4_fuy1v"]
 [ext_resource type="Texture2D" uid="uid://mvfa760cqvbu" path="res://assets/sprites/items/caixa_de_itens.png" id="4_sfxuy"]
 [ext_resource type="Resource" uid="uid://dwxxr7yhubsqp" path="res://data/items/raccoon_bag.tres" id="5_3qx17"]
+[ext_resource type="AudioStream" uid="uid://bib4lkdamahss" path="res://sound/sfx/itens/item_caixa_coletada_01.wav" id="7_tn1hm"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_item"]
 radius = 44.0
@@ -21,3 +22,7 @@ shape = SubResource("CircleShape2D_item")
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1526386247]
 texture = ExtResource("4_sfxuy")
 vframes = 8
+
+[node name="AudioColeta" type="AudioStreamPlayer2D" parent="." unique_id=610163966]
+stream = ExtResource("7_tn1hm")
+volume_db = 6.976

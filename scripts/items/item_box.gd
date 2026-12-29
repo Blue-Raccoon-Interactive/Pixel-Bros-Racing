@@ -21,6 +21,9 @@ signal item_collected(item: ItemBox, kart: Node2D)
 
 @onready var sprite: Sprite2D = $Sprite2D
 
+##Audio de Coleta da Caixa
+@onready var audio_coleta: AudioStreamPlayer2D = $AudioColeta
+
 var _is_available: bool = true
 var _respawn_timer: float = 0.0
 var _base_position: Vector2 = Vector2.ZERO
@@ -79,6 +82,7 @@ func _on_body_entered(body: Node2D) -> void:
 		equipped = kart.equip_item(fallback_item_type, effect_duration_override)
 
 	if equipped:
+		audio_coleta.play()
 		_set_available(false)
 		item_collected.emit(self, kart)
 
