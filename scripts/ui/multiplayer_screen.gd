@@ -83,10 +83,8 @@ func button(parent: Control, title: String, bounds: Rect2, action: Callable,
 	control.add_theme_font_size_override("font_size", points)
 	if primary:
 		UIPalette.primary_button(control)
-		control.add_theme_stylebox_override("disabled", UIPalette.box(UIPalette.BG_DARK, UIPalette.CARD_BORDER, 2))
-		control.add_theme_color_override("font_disabled_color", UIPalette.TEXT_MUTED)
 	else:
-		UIPalette.sprite_button(control, "base")
+		UIPalette.secondary_button(control)
 	control.add_theme_stylebox_override("focus", focus_outline())
 	place(parent, control, bounds)
 	control.pressed.connect(action)
@@ -103,3 +101,13 @@ func focus_outline() -> StyleBoxFlat:
 func play_sound(stream: AudioStream) -> void:
 	_sound.stream = stream
 	_sound.play()
+
+
+func style_field(field: LineEdit) -> void:
+	field.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var style := UIPalette.frame(preload("res://assets/interface/campo_texto.png"), 10)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	field.add_theme_stylebox_override("normal", style)
+	field.add_theme_stylebox_override("read_only", style)
+	field.add_theme_stylebox_override("focus", focus_outline())

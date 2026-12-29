@@ -179,12 +179,8 @@ func _build_endpoints(parent: Control) -> void:
 	field.add_theme_color_override("font_uneditable_color", UIPalette.TEXT_LIGHT)
 	field.add_theme_color_override("selection_color", UIPalette.CARD_BORDER)
 	field.add_theme_color_override("font_selected_color", UIPalette.TEXT_LIGHT)
-	var field_box := UIPalette.box(UIPalette.TEXT_DARK, UIPalette.CARD_BORDER, 2)
-	field_box.content_margin_top = 4.0
-	field_box.content_margin_bottom = 4.0
-	field.add_theme_stylebox_override("read_only", field_box)
-	field.add_theme_stylebox_override("focus", focus_outline())
-	place(parent, field, Rect2(18, 273, 219, 34))
+	style_field(field)
+	place(parent, field, Rect2(18, 273, 214, 34))
 	var feedback := label(parent, "", Rect2(208, 311, 130, 35), 11, UIPalette.TEXT_MUTED)
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var show_endpoint := func(index: int) -> void:
@@ -197,7 +193,8 @@ func _build_endpoints(parent: Control) -> void:
 		DisplayServer.clipboard_set(field.text)
 		play_sound(SOUND_SELECT)
 		feedback.text = "IP e porta copiados."
-	button(parent, "COPIAR", Rect2(246, 273, 92, 34), copy_endpoint, false, 13)
+	var copy := button(parent, "COPIAR", Rect2(240, 273, 98, 34), copy_endpoint, false, 13)
+	copy.icon = preload("res://assets/interface/icone_copiar.png")
 	if endpoints.size() > 1:
 		var choices := MenuButton.new()
 		choices.name = "HostEndpointChoices"
@@ -343,7 +340,7 @@ func _refresh_status(snapshot: Dictionary) -> void:
 
 func _refresh_players(players: Dictionary, local_id: int, fill_with_ai: bool) -> void:
 	for row in _slots:
-		row.panel.add_theme_stylebox_override("panel", UIPalette.box(UIPalette.BG_DARK, UIPalette.CARD_BORDER, 1))
+		row.panel.add_theme_stylebox_override("panel", UIPalette.frame(preload("res://assets/interface/linha_vazia.png"), 8))
 		row.icon.texture = null
 		row.name_text.text = "VAGA LIVRE"
 		row.role.text = "IA prevista" if fill_with_ai else "Aguardando..."
@@ -356,8 +353,8 @@ func _refresh_players(players: Dictionary, local_id: int, fill_with_ai: bool) ->
 		var row := _slots[player.slot]
 		var local := peer == local_id
 		var kart: Dictionary = _karts[player.kart_id]
-		row.panel.add_theme_stylebox_override("panel", UIPalette.box(
-			UIPalette.CARD_BG, UIPalette.GOLD if local else UIPalette.CARD_BORDER, 2))
+		var art := preload("res://assets/interface/linha_local.png") if local else preload("res://assets/interface/linha_piloto.png")
+		row.panel.add_theme_stylebox_override("panel", UIPalette.frame(art, 8))
 		row.icon.texture = kart.texture
 		row.name_text.text = player.name
 		var host := peer == LobbyManager.HOST_ID
