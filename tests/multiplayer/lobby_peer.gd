@@ -25,6 +25,8 @@ var _contacts: Dictionary = {}
 var _held_snapshot: Array = []
 var _checkpoint_done := 0
 var _delay_grid_ack := false
+var _watch_menu := false
+var _capture_png := ""
 
 
 func _initialize() -> void:
@@ -119,12 +121,40 @@ func _poll_command() -> void:
 		"race_options":
 			var race := current_scene as LanRace
 			if command.value:
-				race._local_controls.options_button.pressed.emit()
+				_tap_key(KEY_ESCAPE)
+				_press_menu_button(race._local_controls.menu.get_node("%OptionsButton"), "keyboard")
 			else:
-				race._local_controls.options_menu.closed.emit()
+				_tap_key(KEY_ESCAPE)
+				_tap_key(KEY_ESCAPE)
+		"race_leave":
+			var race := current_scene as LanRace
+			var menu := race._local_controls.menu
+			if not menu.is_open():
+				_tap_key(KEY_ESCAPE)
+			_press_menu_button(menu.get_node("%Exit"), "keyboard")
+			_press_menu_button(menu.get_node("%Confirm"), "keyboard")
 		"race_exit":
 			var race := current_scene as LanRace
 			race._results._back.pressed.emit()
+		"watch_menu":
+			_watch_menu = true
+		"race_menu_input":
+			_race_menu_input(command)
+		"race_menu_button":
+			var race := current_scene as LanRace
+			var controls := race._local_controls
+			var button := controls.menu.get_node_or_null(command.path) as Button
+			if command.has("binding"):
+				button = controls.options_menu._binding_buttons[StringName(command.binding)]
+			_press_menu_button(button, command.get("method", "mouse"))
+		"race_menu_audio":
+			var options: OptionsMenu = current_scene._local_controls.options_menu
+			options.music.value = command.music
+			options.effects.value = command.effects
+		"mouse_hidden":
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		"capture_png":
+			_capture_png = command.name
 		"drive":
 			_drive(command)
 		"silence_inputs":
@@ -140,10 +170,7 @@ func _poll_command() -> void:
 		"frame_probe":
 			_frame_probe = {"pending": true}
 		"esc":
-			var key := InputEventKey.new()
-			key.keycode = KEY_ESCAPE
-			key.pressed = true
-			root.push_input(key)
+			_tap_key(KEY_ESCAPE)
 		"delay_phase":
 			_delay_phase = int(command.phase)
 		"shorten_enet_timeout":
@@ -197,6 +224,29 @@ func _poll_command() -> void:
 		"quit":
 			quit()
 	_queue_report()
+
+
+func _race_menu_input(command: Dictionary) -> void:
+	var event: InputEvent
+	match command.kind:
+		"key":
+			var key := InputEventKey.new()
+			key.keycode = OS.find_keycode_from_string(command.code)
+			key.pressed = command.pressed
+			key.echo = command.get("echo", false)
+			event = key
+		"button":
+			var button := InputEventJoypadButton.new()
+			button.button_index = JOY_BUTTON_A if command.code == "A" else JOY_BUTTON_B
+			button.pressed = command.pressed
+			event = button
+		"axis":
+			var motion := InputEventJoypadMotion.new()
+			motion.axis = int(command.axis) as JoyAxis
+			motion.axis_value = command.value
+			event = motion
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 ## Teleporta exclusivamente no processo de teste autoridade e aguarda sinais
@@ -323,6 +373,12 @@ func _measure_motion() -> void:
 
 func _after_draw() -> void:
 	_measure_motion()
+	if not _capture_png.is_empty():
+		var image := root.get_texture().get_image()
+		var path := _directory.path_join(_capture_png + ".png")
+		assert(image.save_png(path) == OK)
+		_capture_png = ""
+		_queue_report()
 	if _frame_probe.get("pending", false):
 		var image := root.get_texture().get_image()
 		var center := image.get_size() / 2
@@ -385,12 +441,60 @@ func _race_state(race: LanRace) -> Dictionary:
 			"total_laps": manager.total_laps,
 			"mirror": manager.is_mirror,
 		}
+		if _watch_menu:
+			rules["menu"] = _menu_state(race)
 	return {
 		"rules": rules,
 		"active": race._active, "local": str(race._local_peer), "karts": karts,
 		"revision": race._roster_revision, "snapshot_time": race._last_snapshot_at,
 		"motion_ms": _motion_ms, "frame": _frame_probe, "display": DisplayServer.get_name(),
 		"track": race.get_child(0).scene_file_path if not karts.is_empty() else "",
+	}
+
+
+func _menu_state(race: LanRace) -> Dictionary:
+	var menu := race._local_controls.menu
+	var options := race._local_controls.options_menu
+	var radar := race._hud.track_radar
+	var focus := root.gui_get_focus_owner()
+	var received := {}
+	for peer: int in race._remote_inputs:
+		var input = race._remote_inputs[peer]
+		received[str(peer)] = [input._controls.x, input._controls.y]
+	var markers := {}
+	for kart in radar._racers:
+		if is_instance_valid(kart) and kart.is_visible_in_tree():
+			var point := radar._world_to_radar(kart.global_position)
+			markers[str(kart.race_id)] = [point.x, point.y]
+	var local_rows := 0
+	for row in race._results._rows.get_children():
+		var columns := row.get_child(0)
+		if columns.get_child_count() == 3 and columns.get_child(2).text == "VOCÊ":
+			local_rows += 1
+	return {
+		"open": menu.is_open(),
+		"main": menu._menu.is_visible_in_tree(),
+		"title": menu.get_node("%Title").text,
+		"warning": menu.get_node("%RaceContinues").text,
+		"exit": menu._exit.text,
+		"restart": menu._restart.is_visible_in_tree(),
+		"confirmation": menu._confirmation.is_visible_in_tree(),
+		"question": menu._question.text,
+		"message": menu._message.text,
+		"focus": "" if focus == null else str(focus.name),
+		"cursor": Input.mouse_mode,
+		"options_tab": options._active_tab,
+		"dialog": options._dialog,
+		"dialog_title": options.dialog_title.text,
+		"music": options.music.value,
+		"effects": options.effects.value,
+		"fullscreen": options.fullscreen.button_pressed,
+		"accelerate": options._settings.keyboard.current[&"accelerate"],
+		"item_slot": race._hud.item_slot.is_visible_in_tree(),
+		"results_leave": race._results._back.text,
+		"local_rows": local_rows,
+		"markers": markers,
+		"received": received,
 	}
 
 
@@ -413,11 +517,7 @@ func _press_menu_sequence(command: Dictionary) -> void:
 func _press_menu_button(button: Button, input: String) -> void:
 	if input == "keyboard":
 		button.grab_focus()
-		for pressed in [true, false]:
-			var key := InputEventKey.new()
-			key.keycode = KEY_ENTER
-			key.pressed = pressed
-			root.push_input(key, true)
+		_tap_key(KEY_ENTER)
 		return
 	var position := button.get_global_transform_with_canvas() * (button.size / 2.0)
 	var motion := InputEventMouseMotion.new()
@@ -432,6 +532,14 @@ func _press_menu_button(button: Button, input: String) -> void:
 		click.global_position = position
 		click.pressed = pressed
 		root.push_input(click, true)
+
+
+func _tap_key(code: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = pressed
+		root.push_input(key, true)
 
 
 func _fail_menu_scene() -> void:

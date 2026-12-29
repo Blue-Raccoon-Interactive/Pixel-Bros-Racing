@@ -31,7 +31,6 @@ const GRID_ACK_TIMEOUT := 8.0
 @export_range(0, 500, 1) var local_buffer_ms := 33
 
 @onready var _grid: Node2D = $Karts
-@onready var _settings = get_node("/root/GameState").settings
 
 # Jogadores usam o peer id (> 0). Karts de IA usam IDs negativos (-1, -2...), iguais em todas as máquinas.
 var _karts: Dictionary[int, Kart] = {}
@@ -61,6 +60,7 @@ var _ai_received := false
 var _grid_acks: Dictionary = {}
 var _grid_timer: Timer
 var _countdown_started := false
+var _leaving := false
 var _last_race_state: Dictionary = {}
 var _state_cooldown := 0.0
 
@@ -130,9 +130,7 @@ func _setup_presentation() -> void:
 	_hud = HudScene.instantiate() as Hud
 	add_child(_hud)
 	_hud.set_local_kart(_race_manager.kart)
-	_hud.set_equipped_item(_race_manager.get_kart_item(_race_manager.kart))
-	# Mantém o slot abaixo dos botões da #53, na posição vertical usada na LAN.
-	_hud.item_slot.position.y = 66.0
+	_hud.item_slot.hide()
 	_race_manager.countdown_changed.connect(_hud.set_countdown)
 	_race_manager.lap_changed.connect(_hud.set_lap)
 	_race_manager.placement_changed.connect(_hud.set_position.unbind(1))
@@ -141,7 +139,8 @@ func _setup_presentation() -> void:
 
 	_local_controls = ControlsScene.instantiate() as LanRaceControls
 	add_child(_local_controls)
-	_local_controls.leave_requested.connect(leave_requested.emit)
+	_local_controls.configure(_local_peer == HOST_ID)
+	_local_controls.leave_requested.connect(_request_leave)
 
 	_results = ResultsScene.instantiate() as RaceResultsPanel
 	add_child(_results)
@@ -156,7 +155,7 @@ func _on_track_waypoints_ready(waypoints: TrackWaypoints) -> void:
 
 
 func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
-	_local_controls.hide_for_results()
+	_local_controls.dismiss()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_results.open(finished_karts, _race_manager.kart, _race_manager.get_standings().size())
 
@@ -167,7 +166,14 @@ func _on_finish_results_updated(finished_karts: Array[Kart]) -> void:
 
 func _on_results_navigation(restart: bool) -> void:
 	if not restart:
-		leave_requested.emit()
+		_request_leave()
+
+
+func _request_leave() -> void:
+	if _leaving or _room_id == 0:
+		return
+	_leaving = true
+	leave_requested.emit()
 
 
 func apply_roster(snapshot: Dictionary) -> void:
@@ -199,7 +205,7 @@ func stop() -> void:
 	if is_instance_valid(_hud):
 		_hud.hide()
 	if is_instance_valid(_local_controls):
-		_local_controls.hide_for_results()
+		_local_controls.dismiss()
 	if is_instance_valid(_results):
 		_results.hide()
 	for kart: Node in _grid.get_children():
@@ -276,7 +282,7 @@ func _maybe_start_countdown() -> void:
 func _on_grid_timeout() -> void:
 	if _begun and not _countdown_started:
 		push_warning("LanRace: tempo limite aguardando a grade de IA.")
-		leave_requested.emit()
+		_request_leave()
 
 
 func _on_race_started() -> void:
@@ -296,9 +302,10 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if _room_id != 0 and not _leaving and not _race_manager.is_finished \
+			and not _local_controls.blocks_driving() and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
-		leave_requested.emit()
+		_local_controls.open()
 
 
 func _physics_process(delta: float) -> void:
@@ -341,13 +348,11 @@ func _process(delta: float) -> void:
 func _read_controls() -> Vector2:
 	if _race_manager.is_finished or _local_controls.blocks_driving():
 		return Vector2.ZERO
-	var left := Input.get_action_strength(&"steer_left") if not _settings.is_keyboard_action_suppressed(&"steer_left") else 0.0
-	var right := Input.get_action_strength(&"steer_right") if not _settings.is_keyboard_action_suppressed(&"steer_right") else 0.0
-	var throttle := 0.0
-	if Input.is_action_pressed(&"accelerate") and not _settings.is_keyboard_action_suppressed(&"accelerate"):
-		throttle = 1.0
-	elif Input.is_action_pressed(&"brake") and not _settings.is_keyboard_action_suppressed(&"brake"):
-		throttle = -1.0
+	var left := _local_controls.driving_strength(&"steer_left")
+	var right := _local_controls.driving_strength(&"steer_right")
+	var accelerate := _local_controls.driving_strength(&"accelerate") > 0.0
+	var brake := _local_controls.driving_strength(&"brake") > 0.0
+	var throttle := 1.0 if accelerate else (-1.0 if brake else 0.0)
 	return Vector2(right - left, throttle)
 
 
@@ -422,7 +427,7 @@ func _receive_ai_roster(room_id: Variant, start_id: Variant, roster: Variant) ->
 		return
 	if not _apply_ai_roster(roster):
 		push_warning("LanRace: não foi possível carregar a grade de IA.")
-		leave_requested.emit()
+		_request_leave()
 		return
 	_ai_received = true
 	_ack_grid.rpc_id(HOST_ID, _room_id, _start_id)

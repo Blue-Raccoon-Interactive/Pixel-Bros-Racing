@@ -67,6 +67,8 @@ func _on_visibility_changed() -> void:
 	if not is_visible_in_tree():
 		controls_dialog.hide()
 		_dialog = ControlsDialog.NONE
+		_capture_action = &""
+		_return_focus = null
 		return
 	_refresh_binding_buttons()
 	_show_tab(0)
@@ -299,15 +301,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_accept_gamepad_focus()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed(&"ui_cancel"):
-		get_viewport().set_input_as_handled()
-		_on_back_pressed()
-	elif event is InputEventJoypadButton and not event.pressed:
+	if event is InputEventJoypadButton:
 		if event.button_index == JOY_BUTTON_B:
 			get_viewport().set_input_as_handled()
-			_on_back_pressed()
-		elif event.button_index == JOY_BUTTON_A:
+			if not event.pressed:
+				_on_back_pressed()
+		elif event.button_index == JOY_BUTTON_A and not event.pressed:
 			_accept_gamepad_focus()
+	elif event.is_action_pressed(&"ui_cancel", true):
+		get_viewport().set_input_as_handled()
+		if not event.is_echo():
+			_on_back_pressed()
 
 
 func _accept_gamepad_focus() -> void:

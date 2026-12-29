@@ -184,6 +184,9 @@ func _fit_panel() -> void:
 func _input(event: InputEvent) -> void:
 	if not _overlay.is_visible_in_tree():
 		return
+	if not _accept_ready and event is InputEventMouseButton:
+		get_viewport().set_input_as_handled()
+		return
 	var joy_button := event as InputEventJoypadButton
 	var gamepad_accept := joy_button != null and joy_button.button_index == JOY_BUTTON_A
 	if event.is_action(&"ui_accept") or gamepad_accept:

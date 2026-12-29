@@ -190,9 +190,9 @@ def test_six(godot):
         test_snapshot_rejection(host, survivor, survivor_id)
         drive(survivor, "accelerate")
         host.send("hold_snapshot")
-        departing.send("esc")
+        departing.send("race_leave")
         assert_offline(departing)
-        departing.await_state(lambda state: state["scene"] == MENU, "retorno pelo ESC")
+        departing.await_state(lambda state: state["scene"] == MENU, "retorno pela confirmação de saída")
         remaining = roster(host, clients)
         assert remaining["phase"] == RACING and remaining["start_id"] == match["start_id"]
         assert remaining["players"] == {key: value for key, value in match["players"].items() if key != gone_id}
@@ -211,7 +211,7 @@ def test_six(godot):
                 host.await_state(lambda state: leaving_id not in state["snapshot"]["players"],
                                  "remoção do cliente encerrado abruptamente", timeout=65)
             else:
-                leaving.send("esc")
+                leaving.send("race_leave")
                 assert_offline(leaving)
             remaining = roster(host, clients)
             assert remaining["phase"] == RACING and remaining["start_id"] == match["start_id"]
@@ -220,7 +220,7 @@ def test_six(godot):
                         f"corrida com {len(clients) + 1} karts restantes")
         drive(survivor, "brake")
         observe(host, lambda state: state["karts"][survivor_id]["throttle"] == -1, "controle dos sobreviventes")
-        host.send("esc")
+        host.send("race_leave")
         for peer in (host, *clients):
             assert_offline(peer)
             peer.await_state(lambda state: state["scene"] == MENU, "retorno após encerramento do host")

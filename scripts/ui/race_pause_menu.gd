@@ -36,17 +36,11 @@ func _ready() -> void:
 	UIPalette.style_label(%Title, UIPalette.GOLD)
 	UIPalette.style_label(_question, UIPalette.GOLD)
 	UIPalette.style_label(_message)
+	UIPalette.style_label(%RaceContinues, UIPalette.TEXT_MUTED)
 	%Divider.color = UIPalette.CARD_BORDER
 
-	var menu_buttons: Array[Button] = [_continue, _restart, _options, _exit]
-	for index in menu_buttons.size():
-		var button := menu_buttons[index]
-		var previous := button.get_path_to(menu_buttons[posmod(index - 1, menu_buttons.size())])
-		var next := button.get_path_to(menu_buttons[(index + 1) % menu_buttons.size()])
-		button.focus_neighbor_top = previous
-		button.focus_neighbor_bottom = next
-		button.focus_previous = previous
-		button.focus_next = next
+	_set_menu_focus([_continue, _restart, _options, _exit])
+	for button in [_continue, _restart, _options, _exit]:
 		_style_button(button, button == _continue)
 	for button in [_confirm, _cancel]:
 		var other: NodePath = button.get_path_to(_cancel if button == _confirm else _confirm)
@@ -62,6 +56,25 @@ func _ready() -> void:
 	_exit.pressed.connect(exit_requested.emit)
 	_confirm.pressed.connect(confirmed.emit)
 	_cancel.pressed.connect(back_requested.emit)
+
+
+func configure_lan(is_host: bool) -> void:
+	%Title.text = "MENU DA CORRIDA"
+	_exit.text = "ENCERRAR SALA" if is_host else "SAIR DA PARTIDA"
+	_restart.hide()
+	%RaceContinues.show()
+	_set_menu_focus([_continue, _options, _exit])
+
+
+func _set_menu_focus(buttons: Array[Button]) -> void:
+	for index in buttons.size():
+		var button := buttons[index]
+		var previous := button.get_path_to(buttons[posmod(index - 1, buttons.size())])
+		var next := button.get_path_to(buttons[(index + 1) % buttons.size()])
+		button.focus_neighbor_top = previous
+		button.focus_neighbor_bottom = next
+		button.focus_previous = previous
+		button.focus_next = next
 
 
 func _style_button(button: Button, primary: bool) -> void:
@@ -84,15 +97,18 @@ func open() -> void:
 	_play_sound(SOUND_SELECT)
 
 
-func close() -> void:
+func close(play_sound := true) -> void:
 	_overlay.hide()
-	_play_sound(SOUND_BACK)
+	if play_sound:
+		_play_sound(SOUND_BACK)
+	else:
+		_sound.stop()
 
 
-func show_confirmation(restart: bool) -> void:
+func show_confirmation(restart: bool, title := "", message := "O PROGRESSO DESTA CORRIDA\nSERÁ PERDIDO.") -> void:
 	_return_focus = _restart if restart else _exit
-	_question.text = "%s?" % _return_focus.text
-	_message.text = "O PROGRESSO DESTA CORRIDA\nSERÁ PERDIDO."
+	_question.text = "%s?" % _return_focus.text if title.is_empty() else title
+	_message.text = message
 	_menu.hide()
 	_confirmation.show()
 	set_confirmation_busy(false)
@@ -151,15 +167,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (_menu.is_visible_in_tree() or _confirmation.is_visible_in_tree()):
 		return
 	if event is InputEventJoypadButton:
-		if event.button_index == JOY_BUTTON_B and not event.pressed:
+		if event.button_index == JOY_BUTTON_B:
 			get_viewport().set_input_as_handled()
-			back_requested.emit()
+			if not event.pressed:
+				back_requested.emit()
 		elif event.button_index == JOY_BUTTON_A and not event.pressed:
 			# Mesmo fallback de aceitação do menu de opções.
 			var button := get_viewport().gui_get_focus_owner() as Button
 			if button != null and _overlay.is_ancestor_of(button) and not button.disabled:
 				get_viewport().set_input_as_handled()
 				button.pressed.emit()
-	elif event.is_action_pressed(&"ui_cancel"):
+	elif event.is_action_pressed(&"ui_cancel", true):
 		get_viewport().set_input_as_handled()
-		back_requested.emit()
+		if not event.is_echo():
+			back_requested.emit()
