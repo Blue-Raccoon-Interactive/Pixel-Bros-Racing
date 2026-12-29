@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://fgiich262jpd" path="res://scenes/items/item_box.tscn" id="6_item_sc"]
 [ext_resource type="PackedScene" path="res://scenes/ui/race_pause_menu.tscn" id="7_pause"]
 [ext_resource type="PackedScene" uid="uid://dg6dmdmfequqc" path="res://scenes/ui/options_menu.tscn" id="8_options"]
+[ext_resource type="PackedScene" path="res://scenes/ui/race_results_panel.tscn" id="9_results"]
 
 [node name="Race" type="Node2D" unique_id=459071553]
 script = ExtResource("1_klov7")
@@ -47,6 +48,8 @@ position = Vector2(653, -614)
 position = Vector2(-968, 295)
 
 [node name="Hud" parent="." unique_id=1128216421 instance=ExtResource("4_coa1d")]
+
+[node name="RaceResultsPanel" parent="." instance=ExtResource("9_results")]
 
 [node name="RacePauseMenu" parent="." instance=ExtResource("7_pause")]
 

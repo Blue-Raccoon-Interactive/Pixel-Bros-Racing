@@ -7,7 +7,7 @@ extends Node2D
 
 enum PauseAction { NONE, RESTART, EXIT }
 
-const MAIN_MENU_SCENE := "res://scenes/main/main_menu.tscn"
+@export_file("*.tscn") var main_menu_scene := "res://scenes/main/main_menu.tscn"
 
 ## Pista da corrida (uma cena herdada de track_base).
 @export var track_scene: PackedScene
@@ -18,6 +18,7 @@ const MAIN_MENU_SCENE := "res://scenes/main/main_menu.tscn"
 
 @onready var _race_manager: RaceManager = $RaceManager
 @onready var _hud: Hud = get_node_or_null("Hud") as Hud
+@onready var _results: RaceResultsPanel = get_node_or_null("RaceResultsPanel") as RaceResultsPanel
 @onready var _pause_menu: RacePauseMenu = get_node_or_null("RacePauseMenu") as RacePauseMenu
 @onready var _pause_options: OptionsMenu = get_node_or_null("RacePauseMenu/Options") as OptionsMenu
 
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_race_manager.track = track
 	_spawn_ai_karts()
 	_connect_hud()
+	_connect_results()
 	_connect_pause_menu()
 
 
@@ -129,7 +131,13 @@ func _confirm_pause_action() -> void:
 	_pause_menu.set_confirmation_busy(true)
 	var restart := _pause_action == PauseAction.RESTART
 	await _pause_menu.play_navigation_sound(restart)
+	var error := _change_race_scene(restart)
+	if error != OK:
+		get_tree().paused = true
+		_pause_menu.show_navigation_error()
 
+
+func _change_race_scene(restart: bool) -> Error:
 	var tree := get_tree()
 	GameState.settings.suppress_held_gameplay_keys()
 	tree.paused = false
@@ -137,13 +145,33 @@ func _confirm_pause_action() -> void:
 	if restart:
 		error = tree.reload_current_scene()
 	else:
-		var target := _hud.main_menu_scene if _hud != null else ""
-		error = tree.change_scene_to_file(target if not target.is_empty() else MAIN_MENU_SCENE)
+		error = tree.change_scene_to_file(main_menu_scene)
 	if error != OK:
-		tree.paused = true
 		_changing_scene = false
-		_pause_menu.show_navigation_error()
 		push_error("Race: falha na troca de cena (%s)." % error_string(error))
+	return error
+
+
+func _connect_results() -> void:
+	if _results == null:
+		return
+	_race_manager.finish_results_opened.connect(_open_results)
+	_race_manager.finish_results_updated.connect(_results.update_standings)
+	_results.navigation_requested.connect(_navigate_from_results)
+
+
+func _open_results(finished_karts: Array[Kart]) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_results.open(finished_karts, _race_manager.kart, _race_manager.get_racers().size())
+
+
+func _navigate_from_results(restart: bool) -> void:
+	if _changing_scene:
+		return
+	_changing_scene = true
+	await _results.play_navigation_sound(restart)
+	if _change_race_scene(restart) != OK:
+		_results.show_navigation_error()
 
 
 func _connect_hud() -> void:
@@ -158,8 +186,6 @@ func _connect_hud() -> void:
 	_race_manager.track_waypoints_ready.connect(_on_track_waypoints_ready)
 	_race_manager.item_state_changed.connect(_on_item_state_changed)
 	_race_manager.race_finished.connect(_hud.finish_race)
-	_race_manager.finish_results_opened.connect(_hud.open_finish_results)
-	_race_manager.finish_results_updated.connect(_hud.update_finish_results)
 
 
 func _on_track_waypoints_ready(waypoints: TrackWaypoints) -> void:

@@ -3,73 +3,20 @@
 [ext_resource type="Script" uid="uid://dmk7t5tpg0fpf" path="res://scripts/ui/hud.gd" id="1_0mwgc"]
 [ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="2_hqnrr"]
 [ext_resource type="Texture2D" uid="uid://mvfa760cqvbu" path="res://assets/sprites/items/caixa_de_itens.png" id="3_0h1do"]
-[ext_resource type="AudioStream" uid="uid://c4mk7ejuw1n7m" path="res://sound/sfx/menu/menu_startGame.wav" id="3_136eg"]
-[ext_resource type="AudioStream" uid="uid://bbdnglrmugaw0" path="res://sound/sfx/menu/menu_select.wav" id="3_bo48s"]
 [ext_resource type="Texture2D" uid="uid://c2b1gn3p2ciqe" path="res://assets/sprites/items/itens_caixa_Chupeta_com_Mel.png" id="4_4d46k"]
-[ext_resource type="AudioStream" uid="uid://r57qitilmyb4" path="res://sound/sfx/menu/menu_back.wav" id="4_oj5la"]
 [ext_resource type="Texture2D" uid="uid://7s0xuyumlgcc" path="res://assets/sprites/items/slot_com_Item_Chupeta_com_Mel.png" id="5_erw67"]
 [ext_resource type="Texture2D" uid="uid://3jorfn08fnox" path="res://assets/sprites/items/itens_caixa_Chupeta_Caixa_Abrindo.png" id="6_gonto"]
 [ext_resource type="Script" uid="uid://2si3tisxfba1" path="res://scripts/ui/track_radar_minimap.gd" id="7_gss2c"]
 [ext_resource type="Texture2D" uid="uid://dt6uste6hsx5x" path="res://assets/sprites/items/slot_vazio.png" id="8_slotv"]
 [ext_resource type="PackedScene" uid="uid://ycenn55cmboe" path="res://scenes/items/raccoon_hud_overlay.tscn" id="13_erw67"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lcy7t"]
-bg_color = Color(0.050980393, 0.06666667, 0.09019608, 0.5529412)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.9607843, 0.77254903, 0.25882354, 1)
-
-[sub_resource type="LabelSettings" id="LabelSettings_fyl8e"]
-line_spacing = 5.0
-font = ExtResource("2_hqnrr")
-font_size = 40
-font_color = Color(0.9607843, 0.77254903, 0.25882354, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bo48s"]
-bg_color = Color(0.17254902, 0.2, 0.3882353, 1)
-border_width_bottom = 2
-border_color = Color(0.28235295, 0.32156864, 0.54901963, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oj5la"]
-bg_color = Color(0.28235295, 0.32156864, 0.54901963, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8qguk"]
-bg_color = Color(0.17254902, 0.2, 0.3882353, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hqnrr"]
-bg_color = Color(0.96862745, 0.80784315, 0.24313726, 1)
-border_width_bottom = 4
-border_color = Color(0.76862746, 0.6039216, 0.11372549, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gss2c"]
-bg_color = Color(0.76862746, 0.6039216, 0.11372549, 1)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_136eg"]
-bg_color = Color(0.96862745, 0.80784315, 0.24313726, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 1, 1, 1)
-
 [node name="Hud" type="CanvasLayer" unique_id=1128216421]
 script = ExtResource("1_0mwgc")
-main_menu_scene = "uid://b536ric75d64t"
-pixel_font = ExtResource("2_hqnrr")
 item_box_texture = ExtResource("3_0h1do")
 item_powerup_texture = ExtResource("4_4d46k")
 item_case_texture = ExtResource("5_erw67")
 item_crate_texture = ExtResource("6_gonto")
 item_slot_empty_texture = ExtResource("8_slotv")
-retry_sound = ExtResource("3_136eg")
-back_sound = ExtResource("4_oj5la")
 
 [node name="HudLayout" type="Control" parent="."]
 layout_mode = 3
@@ -199,68 +146,5 @@ grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 
-[node name="ResultsPanel" type="PanelContainer" parent="." unique_id=218526171]
-offset_left = 47.0
-offset_top = 16.0
-offset_right = 502.0
-offset_bottom = 635.0
-theme_override_styles/panel = SubResource("StyleBoxFlat_lcy7t")
-
-[node name="MarginContainer" type="MarginContainer" parent="ResultsPanel" unique_id=1404424019]
-layout_mode = 2
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 24
-
-[node name="MainVBox" type="VBoxContainer" parent="ResultsPanel/MarginContainer" unique_id=870040180]
-layout_mode = 2
-
-[node name="TitleLabel" type="Label" parent="ResultsPanel/MarginContainer/MainVBox" unique_id=2033561852]
-layout_mode = 2
-text = "CLASSIFICAÇÃO"
-label_settings = SubResource("LabelSettings_fyl8e")
-horizontal_alignment = 1
-
-[node name="HSeparator" type="HSeparator" parent="ResultsPanel/MarginContainer/MainVBox" unique_id=1067097019]
-layout_mode = 2
-
-[node name="StandingsList" type="VBoxContainer" parent="ResultsPanel/MarginContainer/MainVBox" unique_id=179651928]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="ButtonsRow" type="HBoxContainer" parent="ResultsPanel/MarginContainer/MainVBox" unique_id=958274451]
-layout_mode = 2
-
-[node name="MenuButtom" type="Button" parent="ResultsPanel/MarginContainer/MainVBox/ButtonsRow" unique_id=1231585289]
-custom_minimum_size = Vector2(0, 45)
-layout_mode = 2
-theme_override_fonts/font = ExtResource("2_hqnrr")
-theme_override_font_sizes/font_size = 24
-theme_override_styles/normal = SubResource("StyleBoxFlat_bo48s")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_oj5la")
-theme_override_styles/hover = SubResource("StyleBoxFlat_8qguk")
-text = " VOLTAR "
-
-[node name="ButtonSpace" type="Control" parent="ResultsPanel/MarginContainer/MainVBox/ButtonsRow" unique_id=1117346101]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="RetrayButton" type="Button" parent="ResultsPanel/MarginContainer/MainVBox/ButtonsRow" unique_id=931037773]
-custom_minimum_size = Vector2(0, 45)
-layout_mode = 2
-theme_override_colors/font_color = Color(0.078431375, 0.09019608, 0.16862746, 1)
-theme_override_colors/font_pressed_color = Color(0.078431375, 0.09019608, 0.16862746, 1)
-theme_override_colors/font_hover_color = Color(0.078431375, 0.09019608, 0.16862746, 1)
-theme_override_fonts/font = ExtResource("2_hqnrr")
-theme_override_font_sizes/font_size = 24
-theme_override_styles/normal = SubResource("StyleBoxFlat_hqnrr")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_gss2c")
-theme_override_styles/hover = SubResource("StyleBoxFlat_136eg")
-text = " JOGAR DE NOVO "
-
 [node name="RaccoonHudOverlay" parent="." unique_id=1328100528 instance=ExtResource("13_erw67")]
 visible = false
-
-[node name="UiClickAudio" type="AudioStreamPlayer" parent="." unique_id=138446077]
-stream = ExtResource("3_bo48s")

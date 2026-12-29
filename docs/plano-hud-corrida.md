@@ -31,3 +31,25 @@ No Windows, a aba Controles foi verificada no jogo com interface gráfica. Os te
 Os testes de persistência usaram arquivos isolados em instâncias sem interface gráfica. A corrida LAN foi verificada no Windows em loopback, com preferências diferentes no host e no cliente. As suítes de lobby e corrida LAN também exercitaram múltiplas instâncias e, na corrida, atraso e perda de pacotes simulados. Web, Linux, macOS e uma rede entre computadores físicos ficaram fora desta rodada.
 
 A suíte de estabilidade do perfil A registrou uma desconexão na primeira execução. Na segunda, a sessão principal completou 302,9 s e 25 janelas de movimento com seis instâncias, mas o cenário de controle com buffer local de 50 ms expirou antes da largada. O cenário de 50 ms passou em execução isolada, com 24 janelas e retorno ao menu, tanto no commit `07a74f1` quanto com o remapeamento.
+
+## Etapa 6 da issue #64 — Classificação final single-player
+
+A cena de corrida abre o `RaceResultsPanel` quando o `RaceManager` emite `finish_results_opened`. O sinal `finish_results_updated` atualiza a lista conforme os outros pilotos cruzam a linha de chegada. O painel usa a ordem oficial, identifica o jogador pela instância de `Kart` e mostra quantos pilotos finalizaram entre os inscritos. A pista fica visível sob o fundo escurecido e a simulação continua ativa.
+
+O painel reaproveita a fonte pixel art, a `UIPalette` e os sons de navegação dos menus. Os indicadores usam ouro, prata e bronze para o pódio e a linha local traz a marca **VOCÊ**. As linhas usam texto para manter os nomes legíveis no painel compacto. Quando a altura disponível exige rolagem, o cabeçalho e os botões ficam fora da área rolável. O foco inicial é **Jogar de novo** e a confirmação exige um novo acionamento após a abertura.
+
+**Jogar de novo** reinicia a cena com o kart, a pista e as preferências selecionados. **Voltar** retorna ao menu principal. As duas ações usam o mesmo fluxo de troca de cena da pausa e bloqueiam solicitações simultâneas. Se a troca falhar, o painel exibe uma mensagem, reativa os botões e devolve o foco à ação escolhida.
+
+### Validação no Windows
+
+- A suíte gráfica do Godot passou em 207 verificações. Ela exercitou a seleção de kart e pista, a HUD, o minimapa, o uso de item, a contagem regressiva, a pausa, a retomada, o reinício pela pausa, as opções compartilhadas e o remapeamento.
+- Eventos de checkpoint controlados testaram os títulos de 1º, 2º, 3º e 5º lugar. Um painel sem instância de kart local testou o título defensivo. As listas parciais e completas foram comparadas com a ordem do `RaceManager`, os nomes reais, a contagem, a identificação do jogador e as cores do pódio.
+- Corridas automatizadas com a IA do jogo passaram fisicamente pelos checkpoints e produziram 1º, 2º e 5º lugares nas capturas. A corrida da vitória usou um grid fixo de seis karts, configurado na cena pelo teste. A sequência da vitória foi registrada com 1, 3 e 6 chegadas, com a árvore de cena ativa.
+- Eventos Godot de mouse, teclado e gamepad testaram o foco inicial, a navegação, a retenção do foco após novas chegadas, Esc e a proteção contra confirmação mantida. O teste reiniciou após a vitória e fora do pódio, retornou ao menu, iniciou uma nova corrida e induziu uma falha de troca de cena para verificar a recuperação. Uma segunda instância do Godot confirmou a leitura das preferências de áudio, vídeo e controles do arquivo de teste isolado.
+- O layout foi verificado a 960 × 540, 1280 × 720, 640 × 360, 1920 × 1080 em tela cheia e em janela 1000 × 750 com a proporção 16:9 do projeto. A janela de 640 × 360 usa a escala padrão e comporta os seis pilotos. A rolagem foi exercitada também em 640 × 360 sem a escala interna, ajustada somente no teste. A lista manteve a posição de rolagem e o rodapé manteve o foco após a atualização.
+
+As capturas vieram da janela real do jogo. Os testes usaram corridas conduzidas pela IA e eventos simulados, incluindo os de gamepad. A rodada de validação foi feita no Windows e na pista Cidade Noturna, a única disponível no seletor. Corridas conduzidas manualmente e controle físico ficaram fora da validação. O Godot registrou um erro de leitura do repositório de certificados do Windows, e as verificações locais concluíram.
+
+### Dependências da etapa multiplayer
+
+A etapa 5 de menu local e minimapa LAN foi temporariamente adiada enquanto as issues #53 e #54 tratam das regras competitivas e dos itens multiplayer. A futura classificação LAN depende da ordem oficial de chegada da sessão, de uma identidade estável para identificar o kart local e de eventos de abertura e atualização compatíveis com as regras e o perfil de corrida acordados nessas issues. A etapa 6 integra o painel exclusivamente à cena single-player.
