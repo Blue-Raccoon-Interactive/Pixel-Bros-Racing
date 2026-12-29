@@ -5,6 +5,10 @@ extends Node2D
 ##
 ## Estrutura esperada: Kart, RaceManager e Hud como filhos desta cena.
 
+enum PauseAction { NONE, RESTART, EXIT }
+
+const MAIN_MENU_SCENE := "res://scenes/main/main_menu.tscn"
+
 ## Pista da corrida (uma cena herdada de track_base).
 @export var track_scene: PackedScene
 ## Quantidade de karts de IA, sorteados entre os karts do jogo. 0 = sem IA.
@@ -14,9 +18,14 @@ extends Node2D
 
 @onready var _race_manager: RaceManager = $RaceManager
 @onready var _hud: Hud = get_node_or_null("Hud") as Hud
+@onready var _pause_menu: RacePauseMenu = get_node_or_null("RacePauseMenu") as RacePauseMenu
+@onready var _pause_options: OptionsMenu = get_node_or_null("RacePauseMenu/Options") as OptionsMenu
 
 ## Pista instanciada (disponível depois do _ready).
 var track: RaceTrack
+var _pause_action := PauseAction.NONE
+var _changing_scene := false
+var _previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
 
 
 func _ready() -> void:
@@ -49,6 +58,92 @@ func _ready() -> void:
 	_race_manager.track = track
 	_spawn_ai_karts()
 	_connect_hud()
+	_connect_pause_menu()
+
+
+func _connect_pause_menu() -> void:
+	if _pause_menu == null:
+		return
+	_pause_menu.continue_requested.connect(_resume_race)
+	_pause_menu.restart_requested.connect(_request_pause_action.bind(PauseAction.RESTART))
+	_pause_menu.exit_requested.connect(_request_pause_action.bind(PauseAction.EXIT))
+	_pause_menu.options_requested.connect(_open_pause_options)
+	_pause_menu.confirmed.connect(_confirm_pause_action)
+	_pause_menu.back_requested.connect(_back_from_pause)
+	_pause_menu.menu_key_pressed.connect(GameState.settings.suppress_gameplay_key)
+	_pause_options.closed.connect(_close_pause_options)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _pause_menu == null or _race_manager.is_finished or get_tree().paused:
+		return
+	if event is InputEventKey and event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_previous_mouse_mode = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().paused = true
+		_pause_menu.open()
+
+
+func _resume_race() -> void:
+	var tree := get_tree()
+	_pause_menu.close()
+	Input.mouse_mode = _previous_mouse_mode
+	if Input.is_action_just_pressed(&"use_item"):
+		# O botão A também usa o item. Deixa o quadro de física consumir a
+		# pressão da interface enquanto o controle do kart ainda está pausado.
+		await tree.create_timer(0.0, true, true).timeout
+	GameState.settings.suppress_held_gameplay_keys()
+	tree.paused = false
+
+
+func _request_pause_action(action: PauseAction) -> void:
+	_pause_action = action
+	_pause_menu.show_confirmation(action == PauseAction.RESTART)
+
+
+func _back_from_pause() -> void:
+	if _changing_scene:
+		return
+	if _pause_action == PauseAction.NONE:
+		_resume_race()
+	else:
+		_pause_action = PauseAction.NONE
+		_pause_menu.cancel_confirmation()
+
+
+func _open_pause_options() -> void:
+	_pause_menu.suspend_for_options()
+	_pause_options.show()
+
+
+func _close_pause_options() -> void:
+	_pause_options.hide()
+	_pause_menu.return_from_options()
+
+
+func _confirm_pause_action() -> void:
+	if _changing_scene or _pause_action == PauseAction.NONE:
+		return
+	_changing_scene = true
+	_pause_menu.set_confirmation_busy(true)
+	var restart := _pause_action == PauseAction.RESTART
+	await _pause_menu.play_navigation_sound(restart)
+
+	var tree := get_tree()
+	GameState.settings.suppress_held_gameplay_keys()
+	tree.paused = false
+	var error: Error
+	if restart:
+		error = tree.reload_current_scene()
+	else:
+		var target := _hud.main_menu_scene if _hud != null else ""
+		error = tree.change_scene_to_file(target if not target.is_empty() else MAIN_MENU_SCENE)
+	if error != OK:
+		tree.paused = true
+		_changing_scene = false
+		_pause_menu.show_navigation_error()
+		push_error("Race: falha na troca de cena (%s)." % error_string(error))
 
 
 func _connect_hud() -> void:
