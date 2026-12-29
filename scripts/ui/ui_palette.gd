@@ -75,9 +75,17 @@ static func sprite_button(button: Button, action: String) -> void:
 		style.texture = load(paths[state] % action)
 		button.add_theme_stylebox_override(state, style)
 	button.add_theme_stylebox_override("hover_pressed", button.get_theme_stylebox("pressed"))
-	for color in ["font_color", "font_hover_color", "font_pressed_color",
-			"font_disabled_color", "font_focus_color", "font_hover_pressed_color"]:
-		button.add_theme_color_override(color, Color.TRANSPARENT)
+	if action == "base":
+		button.add_theme_color_override("font_color", TEXT_LIGHT)
+		button.add_theme_color_override("font_hover_color", TEXT_DARK)
+		button.add_theme_color_override("font_pressed_color", TEXT_LIGHT)
+		button.add_theme_color_override("font_hover_pressed_color", TEXT_LIGHT)
+		button.add_theme_color_override("font_focus_color", TEXT_LIGHT)
+		button.add_theme_color_override("font_disabled_color", TEXT_MUTED)
+	else:
+		for color in ["font_color", "font_hover_color", "font_pressed_color",
+				"font_disabled_color", "font_focus_color", "font_hover_pressed_color"]:
+			button.add_theme_color_override(color, Color.TRANSPARENT)
 	var focus := box(Color.TRANSPARENT, TEXT_LIGHT, 2)
 	focus.set_expand_margin_all(1)
 	button.add_theme_stylebox_override("focus", focus)

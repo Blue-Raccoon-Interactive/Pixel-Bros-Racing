@@ -83,10 +83,10 @@ func button(parent: Control, title: String, bounds: Rect2, action: Callable,
 	control.add_theme_font_size_override("font_size", points)
 	if primary:
 		UIPalette.primary_button(control)
+		control.add_theme_stylebox_override("disabled", UIPalette.box(UIPalette.BG_DARK, UIPalette.CARD_BORDER, 2))
+		control.add_theme_color_override("font_disabled_color", UIPalette.TEXT_MUTED)
 	else:
-		UIPalette.secondary_button(control)
-	control.add_theme_stylebox_override("disabled", UIPalette.box(UIPalette.BG_DARK, UIPalette.CARD_BORDER, 2))
-	control.add_theme_color_override("font_disabled_color", UIPalette.TEXT_MUTED)
+		UIPalette.sprite_button(control, "base")
 	control.add_theme_stylebox_override("focus", focus_outline())
 	place(parent, control, bounds)
 	control.pressed.connect(action)

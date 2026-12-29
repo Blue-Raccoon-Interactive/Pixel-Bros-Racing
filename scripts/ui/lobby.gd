@@ -7,9 +7,8 @@ const SPOTLIGHT := preload("res://assets/sprites/ui/Holofote.png")
 const PODIUM_LEFT := preload("res://assets/sprites/ui/podium_left.png")
 const PODIUM_CENTER := preload("res://assets/sprites/ui/podium_center.png")
 const PODIUM_RIGHT := preload("res://assets/sprites/ui/podium_right.png")
-const ARROW_LEFT := preload("res://assets/sprites/ui/left.png")
-const ARROW_RIGHT := preload("res://assets/sprites/ui/right.png")
-const AUTODROMO_INFO := preload("res://assets/sprites/ui/menu/Info.png")
+const ARROW_LEFT := "esquerda"
+const ARROW_RIGHT := "direita"
 const ATTRIBUTE_NAMES := {"speed": "VEL", "accel": "ACE", "handling": "CTR"}
 const READY_COLOR := Color("#8bd5a2")
 const VIRTUAL_ADAPTER_MARKERS := [
@@ -39,7 +38,6 @@ var _arrows: Array[Button] = []
 var _track_arrows: Array[Button] = []
 var _track_image: TextureRect
 var _track_name: Label
-var _track_info: TextureRect
 var _ready_button: Button
 var _start_button: Button
 var _ai_button: Button
@@ -126,15 +124,11 @@ func _build_karts() -> void:
 	_arrows.append(_arrow(center, ARROW_RIGHT, Rect2(453, 209, 58, 62), _move_kart.bind(1), "Próximo kart"))
 
 
-func _arrow(parent: Control, image: Texture2D, bounds: Rect2, action: Callable, title: String) -> Button:
+func _arrow(parent: Control, direction: String, bounds: Rect2, action: Callable, title: String) -> Button:
 	var arrow := button(parent, "", bounds, action)
-	arrow.icon = image
-	arrow.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIPalette.sprite_button(arrow, direction)
 	arrow.tooltip_text = title
 	arrow.accessibility_name = title
-	arrow.add_theme_constant_override("icon_max_width", 25)
-	for state in ["normal", "hover", "pressed"]:
-		arrow.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	return arrow
 
 
@@ -142,10 +136,12 @@ func _build_track_and_actions() -> void:
 	var right := panel(layout, Rect2(900, 90, 356, 577))
 	label(right, "PISTA", Rect2(18, 11, 318, 42), 26, UIPalette.GOLD)
 	var track := panel(right, Rect2(18, 58, 320, 151))
-	track.add_theme_stylebox_override("panel", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.GOLD, 3))
+	var card := StyleBoxTexture.new()
+	card.texture = preload("res://assets/interface/card_selecionado.png")
+	track.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	track.add_theme_stylebox_override("panel", card)
 	_track_image = texture_rect(track, null, Rect2(13, 13, 122, 124))
-	_track_name = label(track, "", Rect2(146, 48, 166, 33), 21)
-	_track_info = texture_rect(track, AUTODROMO_INFO, Rect2(146, 46, 126, 56))
+	_track_name = label(track, "", Rect2(146, 58, 166, 33), 19, UIPalette.GOLD)
 	var host := NetworkManager.is_host()
 	if host and _tracks.size() > 1:
 		_track_arrows.append(_arrow(right, ARROW_LEFT, Rect2(27, 216, 47, 36), _move_track.bind(-1), "Pista anterior"))
@@ -301,8 +297,6 @@ func _refresh() -> void:
 	var track: Dictionary = _tracks[snapshot.track_id]
 	_track_image.texture = track.thumbnail
 	_track_name.text = track.name
-	_track_info.visible = snapshot.track_id == "track_01"
-	_track_name.visible = not _track_info.visible
 	var ready_label := "CANCELAR PRONTIDÃO" if local_player.ready else "ESTOU PRONTO"
 	if _ready_button.text != ready_label:
 		_ready_button.text = ready_label
