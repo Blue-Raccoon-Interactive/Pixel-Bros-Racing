@@ -31,12 +31,10 @@ signal item_state_changed(kart: Node2D, item: ItemData)
 @export var total_laps: int = 3
 
 @export_group("Referências")
-## Kart do jogador (o HUD acompanha este).
+## Kart do jogador.
 @export var kart: Kart
 ## Pista da corrida. Se definida, checkpoints, largada e voltas vêm dela.
 @export var track: RaceTrack
-## HUD da corrida (opcional; se vazio, será buscado automaticamente na cena).
-@export var hud: Hud
 ## Usado só quando NÃO há pista: checkpoints na ordem da corrida.
 @export var checkpoints: Array[Area2D] = []
 
@@ -124,6 +122,11 @@ func _all_karts() -> Array[Kart]:
 		if not _withdrawn_ids.has(_racer_id(racer)) or _finished_karts.has(racer):
 			result.append(racer)
 	return result
+
+
+## Participantes da corrida, incluindo chegadas preservadas após desconexão.
+func get_racers() -> Array[Kart]:
+	return _all_karts()
 
 
 func _racer_id(racer: Kart) -> int:
@@ -299,10 +302,6 @@ func _setup_from_track() -> void:
 	var waypoints := _find_track_waypoints(track)
 	if waypoints != null:
 		track_waypoints_ready.emit(waypoints)
-		if hud == null:
-			hud = _find_hud_in_tree(get_tree().current_scene)
-		if hud != null:
-			hud.set_track_waypoints(waypoints)
 
 	if place_karts_at_start:
 		_place_karts_at_start()
@@ -316,20 +315,6 @@ func _find_track_waypoints(root: Node) -> TrackWaypoints:
 
 	for child in root.get_children():
 		var found := _find_track_waypoints(child)
-		if found != null:
-			return found
-
-	return null
-
-
-func _find_hud_in_tree(root: Node) -> Hud:
-	if root == null:
-		return null
-	if root is Hud:
-		return root as Hud
-
-	for child in root.get_children():
-		var found := _find_hud_in_tree(child)
 		if found != null:
 			return found
 

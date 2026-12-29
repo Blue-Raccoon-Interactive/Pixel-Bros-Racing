@@ -9,7 +9,6 @@ enum Navigation { NONE, SINGLE_PLAYER, MULTIPLAYER, OPTIONS, EXIT }
 @onready var _navigation_timer := Timer.new()
 
 const SOUND_SELECT = preload("res://sound/sfx/menu/menu_select.wav")
-const SOUND_BACK = preload("res://sound/sfx/menu/menu_back.wav")
 const SOUND_RACE = preload("res://sound/sfx/menu/menu_startGame.wav")
 
 var _navigation := Navigation.NONE
@@ -107,5 +106,5 @@ func _on_exit_pressed() -> void:
 	_request_navigation(Navigation.EXIT, SOUND_SELECT, 0.38)
 
 func _on_backoptions_pressed() -> void:
-	play_ui_sound(SOUND_BACK)
 	_show_main()
+	$MainButtons/Options.grab_focus()

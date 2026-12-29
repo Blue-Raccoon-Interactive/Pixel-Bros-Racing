@@ -1,0 +1,140 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dvyv1vxvc86bp" path="res://scripts/ui/race_pause_menu.gd" id="1"]
+[ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="2"]
+
+[sub_resource type="Theme" id="Theme_pause"]
+default_font = ExtResource("2")
+default_font_size = 16
+
+[node name="RacePauseMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 10
+script = ExtResource("1")
+
+[node name="Overlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("Theme_pause")
+
+[node name="Center" type="CenterContainer" parent="Overlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Menu" type="PanelContainer" parent="Overlay/Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+
+[node name="Padding" type="MarginContainer" parent="Overlay/Center/Menu"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="Content" type="VBoxContainer" parent="Overlay/Center/Menu/Padding"]
+layout_mode = 2
+theme_override_constants/separation = 11
+
+[node name="Title" type="Label" parent="Overlay/Center/Menu/Padding/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 27
+text = "PAUSADO"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Divider" type="ColorRect" parent="Overlay/Center/Menu/Padding/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Overlay/Center/Menu/Padding/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Continue" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "CONTINUAR"
+
+[node name="Restart" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "REINICIAR CORRIDA"
+
+[node name="OptionsButton" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "OPÇÕES"
+
+[node name="Exit" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "VOLTAR AO MENU"
+
+[node name="Confirmation" type="PanelContainer" parent="Overlay/Center"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(410, 0)
+layout_mode = 2
+
+[node name="Padding" type="MarginContainer" parent="Overlay/Center/Confirmation"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="Content" type="VBoxContainer" parent="Overlay/Center/Confirmation/Padding"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Question" type="Label" parent="Overlay/Center/Confirmation/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="Overlay/Center/Confirmation/Padding/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Overlay/Center/Confirmation/Padding/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Confirm" type="Button" parent="Overlay/Center/Confirmation/Padding/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "CONFIRMAR"
+
+[node name="Cancel" type="Button" parent="Overlay/Center/Confirmation/Padding/Content/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "CANCELAR"
+
+[node name="InterfaceSound" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"

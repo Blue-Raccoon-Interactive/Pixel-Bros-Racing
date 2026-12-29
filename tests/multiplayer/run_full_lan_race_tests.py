@@ -26,7 +26,7 @@ def sync_rules(host, clients, predicate, description):
     for client in clients:
         mirror = observe(client, lambda r: r["rules"]["state"] == expected, description)
         assert mirror["rules"]["mirror"]
-        assert mirror["rules"]["hud_rank"] == f'{mirror["rules"]["rank"]} th'
+        assert mirror["rules"]["hud_rank"] == f'{mirror["rules"]["rank"]}º'
     return expected
 
 
@@ -156,7 +156,7 @@ def test_full(godot):
         assert host.read()["race"]["rules"]["state"]["progress"]["1"] == 0
         # Remove an unfinished racer in the middle of the match.
         checkpoint(host, gone_id, 0)
-        departing.send("leave")
+        departing.send("race_leave")
         assert_offline(departing)
         roster(host, [client])
         sync_rules(host, [client], lambda s: gone_id not in s["standing"], "saída sem chegada")
@@ -218,7 +218,7 @@ def test_ai(godot):
         host.send("race_options", value=True)
         assert not host.read()["race"]["rules"]["paused"]
         host.send("race_options", value=False)
-        host.send("leave")
+        host.send("race_leave")
         assert_offline(client)
         assert_offline(host)
         host.await_state(lambda s: s["scene"] == MENU, "retorno do host")

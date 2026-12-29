@@ -212,7 +212,7 @@ func _schedule_cleanup(node: Node, delay: float) -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
-	var timer := tree.create_timer(delay)
+	var timer := tree.create_timer(delay, false)
 	timer.timeout.connect(func() -> void:
 		if is_instance_valid(node):
 			node.queue_free()

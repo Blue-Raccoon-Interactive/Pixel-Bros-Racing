@@ -284,13 +284,13 @@ def stability(host, clients, blackout, profile, degraded):
         assert valid["karts"][client_id]["sequence"] <= seq + profile.settings()["input_burst"] + 5
         sleep(0.1)
         assert host.read()["race"]["karts"][client_id]["sequence"] < seq + 48
-    client.send("esc")
+    client.send("race_leave")
     assert_offline(client)
     host.await_state(lambda state: state["phase"] == RACING and client_id not in state["snapshot"]["players"], "saída sem interromper o host")
     for survivor in clients[1:]:
         survivor.await_state(lambda state: state["phase"] == RACING and client_id not in state["race"]["karts"], "remoção do kart")
     started = monotonic()
-    host.send("esc")
+    host.send("race_leave")
     for survivor in clients[1:]:
         assert_offline(survivor, timeout=65)
         survivor.await_state(lambda state: state["scene"] == MENU, "retorno ao menu LAN")
@@ -310,7 +310,11 @@ def race_session(godot, profile, graphical, client_count, degraded, seed, blocke
                 client.send("join", name=f"Jogador {i}", port=proxy_port, admission_timeout=10)
                 roster(host, clients[:i])
             ready_all(host, clients)
+            for peer in (host, *clients):
+                peer.send("watch_race")
             begin(host, clients)
+            for peer in (host, *clients):
+                peer.send("watch_race", value=False)
             yield host, clients, ports, totals, blackout
 
 

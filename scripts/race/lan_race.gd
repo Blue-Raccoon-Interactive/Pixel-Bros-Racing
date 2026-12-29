@@ -10,6 +10,8 @@ const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const RaceInput := preload("res://scripts/network/lan_race_input.gd")
 const KartReplica := preload("res://scripts/race/lan_kart_replica.gd")
 const HudScene := preload("res://scenes/ui/hud.tscn")
+const ControlsScene := preload("res://scenes/ui/lan_race_controls.tscn")
+const ResultsScene := preload("res://scenes/ui/race_results_panel.tscn")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 const MAX_RACERS := 6
 const COUNTDOWN_STEPS: Array[String] = ["3", "2", "1", "VAI!", ""]
@@ -49,6 +51,8 @@ var _last_snapshot_at := 0
 var _track: RaceTrack
 var _race_manager: RaceManager
 var _hud: Hud
+var _local_controls: LanRaceControls
+var _results: RaceResultsPanel
 var _human_slots: Array[int] = []
 var _fill_with_ai := false
 var _ai_info: Array[Dictionary] = []
@@ -56,6 +60,7 @@ var _ai_received := false
 var _grid_acks: Dictionary = {}
 var _grid_timer: Timer
 var _countdown_started := false
+var _leaving := false
 var _last_race_state: Dictionary = {}
 var _state_cooldown := 0.0
 
@@ -106,26 +111,69 @@ func _setup_race() -> bool:
 		if peer != _local_peer:
 			_race_manager.register_kart(_karts[peer])
 
-	_hud = HudScene.instantiate() as Hud
-	_hud.race_manager = _race_manager
-	_hud.lan_mode = true
-	_hud.leave_requested.connect(func(): leave_requested.emit())
-	_race_manager.hud = _hud
-
 	if _local_peer == HOST_ID:
 		_race_manager.countdown_changed.connect(_on_host_countdown)
 
 	_race_manager.race_started.connect(_on_race_started)
 	add_child(_race_manager)
-	add_child(_hud)
+	_setup_presentation()
 	# Inclui a configuração de checkpoints e HUD no ACK original do lobby.
 	if not _race_manager.initialize_race():
 		return false
 	if _race_manager.is_mirror:
-		_hud.position_label.text = "-"
-	_hud.countdown_label.text = "AGUARDANDO..."
-	_hud.countdown_label.show()
+		_hud.set_position(0)
+	_hud.set_countdown("AGUARDANDO...")
 	return true
+
+
+func _setup_presentation() -> void:
+	_hud = HudScene.instantiate() as Hud
+	add_child(_hud)
+	_hud.set_local_kart(_race_manager.kart)
+	_hud.item_slot.hide()
+	_race_manager.countdown_changed.connect(_hud.set_countdown)
+	_race_manager.lap_changed.connect(_hud.set_lap)
+	_race_manager.placement_changed.connect(_hud.set_position.unbind(1))
+	_race_manager.track_waypoints_ready.connect(_on_track_waypoints_ready)
+	_race_manager.race_finished.connect(_hud.finish_race)
+
+	_local_controls = ControlsScene.instantiate() as LanRaceControls
+	add_child(_local_controls)
+	_local_controls.configure(_local_peer == HOST_ID)
+	_local_controls.leave_requested.connect(_request_leave)
+
+	_results = ResultsScene.instantiate() as RaceResultsPanel
+	add_child(_results)
+	_results.configure_lan(_local_peer == HOST_ID)
+	_results.navigation_requested.connect(_on_results_navigation)
+	_race_manager.finish_results_opened.connect(_on_finish_results_opened)
+	_race_manager.finish_results_updated.connect(_on_finish_results_updated)
+
+
+func _on_track_waypoints_ready(waypoints: TrackWaypoints) -> void:
+	_hud.set_minimap(waypoints.get_waypoint_positions(), _race_manager.get_racers())
+
+
+func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
+	_local_controls.dismiss()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_results.open(finished_karts, _race_manager.kart, _race_manager.get_standings().size())
+
+
+func _on_finish_results_updated(finished_karts: Array[Kart]) -> void:
+	_results.update_standings(finished_karts, _race_manager.get_standings().size())
+
+
+func _on_results_navigation(restart: bool) -> void:
+	if not restart:
+		_request_leave()
+
+
+func _request_leave() -> void:
+	if _leaving or _room_id == 0:
+		return
+	_leaving = true
+	leave_requested.emit()
 
 
 func apply_roster(snapshot: Dictionary) -> void:
@@ -156,6 +204,10 @@ func stop() -> void:
 		_race_manager.stop_race()
 	if is_instance_valid(_hud):
 		_hud.hide()
+	if is_instance_valid(_local_controls):
+		_local_controls.dismiss()
+	if is_instance_valid(_results):
+		_results.hide()
 	for kart: Node in _grid.get_children():
 		kart.set_physics_process(false)
 		kart.hide()
@@ -230,7 +282,7 @@ func _maybe_start_countdown() -> void:
 func _on_grid_timeout() -> void:
 	if _begun and not _countdown_started:
 		push_warning("LanRace: tempo limite aguardando a grade de IA.")
-		leave_requested.emit()
+		_request_leave()
 
 
 func _on_race_started() -> void:
@@ -250,9 +302,10 @@ func _ready() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if _room_id != 0 and not _leaving and not _race_manager.is_finished \
+			and not _local_controls.blocks_driving() and event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
-		leave_requested.emit()
+		_local_controls.open()
 
 
 func _physics_process(delta: float) -> void:
@@ -293,15 +346,14 @@ func _process(delta: float) -> void:
 
 
 func _read_controls() -> Vector2:
-	if is_instance_valid(_hud) and _hud.lan_controls_blocked():
+	if _race_manager.is_finished or _local_controls.blocks_driving():
 		return Vector2.ZERO
-	var steering := Input.get_axis("steer_left", "steer_right")
-	var throttle := 0.0
-	if Input.is_action_pressed("accelerate"):
-		throttle = 1.0
-	elif Input.is_action_pressed("brake"):
-		throttle = -1.0
-	return Vector2(steering, throttle)
+	var left := _local_controls.driving_strength(&"steer_left")
+	var right := _local_controls.driving_strength(&"steer_right")
+	var accelerate := _local_controls.driving_strength(&"accelerate") > 0.0
+	var brake := _local_controls.driving_strength(&"brake") > 0.0
+	var throttle := 1.0 if accelerate else (-1.0 if brake else 0.0)
+	return Vector2(right - left, throttle)
 
 
 func _valid_race(room_id: Variant, start_id: Variant) -> bool:
@@ -361,6 +413,7 @@ func _spawn_ai_karts() -> void:
 		_race_manager.register_kart(ai_kart)
 		_race_manager.race_started.connect(ai.pick_start_target)
 		_ai_info.append({"id": ai_id, "kart_id": kart_id, "slot": free_slots[i], "name": ai_name})
+	_hud.set_minimap_racers(_race_manager.get_racers())
 
 
 func _send_ai_roster() -> void:
@@ -374,7 +427,7 @@ func _receive_ai_roster(room_id: Variant, start_id: Variant, roster: Variant) ->
 		return
 	if not _apply_ai_roster(roster):
 		push_warning("LanRace: não foi possível carregar a grade de IA.")
-		leave_requested.emit()
+		_request_leave()
 		return
 	_ai_received = true
 	_ack_grid.rpc_id(HOST_ID, _room_id, _start_id)
@@ -406,6 +459,7 @@ func _apply_ai_roster(roster: Variant) -> bool:
 		if not _spawn_kart(entry.id, entry.kart_id, positions[entry.slot], entry.name.left(16)):
 			return false
 		_race_manager.register_kart(_karts[entry.id])
+	_hud.set_minimap_racers(_race_manager.get_racers())
 	return true
 
 
