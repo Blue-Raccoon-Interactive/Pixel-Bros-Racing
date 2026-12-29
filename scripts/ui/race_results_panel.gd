@@ -169,8 +169,9 @@ func _create_row(rank: int, driver_name: String, is_local: bool) -> PanelContain
 		medal.texture = MEDALS[rank - 1]
 		medal.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		columns.add_child(medal)
-		position.custom_minimum_size.x -= medal.texture.get_width() + columns.get_theme_constant("separation")
+		position.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		position.add_child(medal)
+		medal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	UIPalette.style_label(position, UIPalette.place_color(rank))
 	columns.add_child(position)
 
