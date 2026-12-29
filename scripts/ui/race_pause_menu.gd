@@ -42,7 +42,9 @@ func _ready() -> void:
 	UIPalette.sprite_button(_continue, "continuar")
 	UIPalette.sprite_button(_restart, "reiniciar")
 	UIPalette.sprite_button(_options, "opcoes")
-	UIPalette.sprite_button(_exit, "base")
+	UIPalette.secondary_button(_exit)
+	_confirm.icon = preload("res://assets/interface/icone_confirmar.png")
+	_cancel.icon = preload("res://assets/interface/icone_cancelar.png")
 	for button in [_confirm, _cancel]:
 		var other: NodePath = button.get_path_to(_cancel if button == _confirm else _confirm)
 		button.focus_neighbor_left = other
