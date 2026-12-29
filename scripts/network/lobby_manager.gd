@@ -12,7 +12,7 @@ const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const Network := preload("res://scripts/network/network_manager.gd")
 const RaceScene := preload("res://scripts/race/lan_race.gd")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
-const PROTOCOL_VERSION := 2
+const PROTOCOL_VERSION := 4
 const MAX_NAME_LENGTH := 16
 const REJECTION_GRACE_MSEC := 500
 const RACE_PATH := "res://scenes/race/lan_race.tscn"
@@ -35,6 +35,7 @@ var _next_id := 0
 var _revision := 0
 var _config_revision := 0
 var _track_id := ""
+var _fill_with_ai := false
 var _players := {}
 var _pending_peers := {}
 var _rejected_peers := {}
@@ -87,6 +88,7 @@ func create_room(player_name: String, port: int = Network.DEFAULT_PORT) -> void:
 	host_port = port
 	_room_id = _new_id()
 	_track_id = _tracks.keys()[0]
+	_fill_with_ai = false
 	_players[HOST_ID] = _new_player(_name, 0)
 	_config_revision = 1
 	_publish()
@@ -113,6 +115,7 @@ func get_snapshot() -> Dictionary:
 		"config_revision": _config_revision,
 		"phase": phase,
 		"track_id": _track_id,
+		"fill_with_ai": _fill_with_ai,
 		"start_id": _start_id,
 		"notice": _notice,
 		"players": _players.duplicate(true),
@@ -155,6 +158,16 @@ func choose_track(track_id: String) -> void:
 		_track_id = track_id
 		_reset_readiness()
 		_publish()
+
+
+## Somente o host pode configurar a grade, enquanto a sala está aberta.
+## A escolha é publicada junto com a pista e invalida os ACKs de prontidão.
+func set_fill_with_ai(enabled: bool) -> void:
+	if not NetworkManager.is_host() or phase != Phase.OPEN or enabled == _fill_with_ai:
+		return
+	_fill_with_ai = enabled
+	_reset_readiness()
+	_publish()
 
 
 func set_ready(ready: bool) -> void:
@@ -387,6 +400,7 @@ func _clear() -> void:
 	_revision = 0
 	_config_revision = 0
 	_track_id = ""
+	_fill_with_ai = false
 	_players.clear()
 	_pending_peers.clear()
 	_rejected_peers.clear()
@@ -495,12 +509,13 @@ func _valid_request(peer: int, room_id: Variant) -> bool:
 
 
 func _valid_snapshot(data: Variant) -> bool:
-	if not data is Dictionary or data.size() != 8:
+	if not data is Dictionary or data.size() != 9:
 		return false
 	if not _positive_int(data.get("room_id")) or not _positive_int(data.get("revision")) \
 			or not _positive_int(data.get("config_revision")) or not data.get("phase") is int \
 			or data.phase < Phase.OPEN or data.phase > Phase.RACING or not data.get("track_id") is String \
-			or data.track_id not in _tracks or not data.get("players") is Dictionary:
+			or data.track_id not in _tracks or not data.get("fill_with_ai") is bool \
+			or not data.get("players") is Dictionary:
 		return false
 	if not data.get("start_id") is int or not data.get("notice") is String or data.notice.length() > 120:
 		return false
@@ -537,6 +552,7 @@ func _apply_snapshot(data: Dictionary) -> void:
 	_revision = data.revision
 	_config_revision = data.config_revision
 	_track_id = data.track_id
+	_fill_with_ai = data.fill_with_ai
 	_players = data.players
 	phase = data.phase
 	if phase == Phase.OPEN:
@@ -601,7 +617,11 @@ func _receive_snapshot(snapshot: Variant) -> void:
 
 func _valid_phase_change(snapshot: Dictionary) -> bool:
 	if phase == Phase.OPEN:
-		return snapshot.phase in [Phase.OPEN, Phase.PREPARING]
+		if snapshot.phase == Phase.OPEN:
+			return snapshot.fill_with_ai == _fill_with_ai or snapshot.config_revision > _config_revision
+		return snapshot.phase == Phase.PREPARING and snapshot.fill_with_ai == _fill_with_ai
+	if snapshot.fill_with_ai != _fill_with_ai:
+		return false
 	if snapshot.phase == Phase.OPEN:
 		return phase in [Phase.PREPARING, Phase.AUTHORIZING]
 	if snapshot.start_id != _start_id or snapshot.track_id != _track_id or snapshot.config_revision != _config_revision:

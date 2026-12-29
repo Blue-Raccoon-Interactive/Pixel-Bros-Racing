@@ -1,13 +1,21 @@
 class_name LanRace
 extends Node2D
 ## Corrida LAN montada a partir da pista e da grade confirmadas pelo lobby.
+## O host executa o RaceManager (largada, checkpoints, voltas, classificação) e a IA.
+## Os clientes recebem o estado por RPC e o RaceManager local só espelha esse estado.
 
 signal leave_requested
 
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const RaceInput := preload("res://scripts/network/lan_race_input.gd")
 const KartReplica := preload("res://scripts/race/lan_kart_replica.gd")
+const HudScene := preload("res://scenes/ui/hud.tscn")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
+const MAX_RACERS := 6
+const COUNTDOWN_STEPS: Array[String] = ["3", "2", "1", "VAI!", ""]
+## Intervalo mínimo entre envios do estado da corrida (HUD e resultados).
+const STATE_INTERVAL := 0.1
+const GRID_ACK_TIMEOUT := 8.0
 
 @export_group("Inputs LAN")
 @export_range(1.0, 60.0, 1.0) var input_hz := 60.0
@@ -22,11 +30,14 @@ const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 
 @onready var _grid: Node2D = $Karts
 
+# Jogadores usam o peer id (> 0). Karts de IA usam IDs negativos (-1, -2...), iguais em todas as máquinas.
 var _karts: Dictionary[int, Kart] = {}
 var _room_id := 0
 var _start_id := 0
 var _roster_revision := 0
 var _local_peer := 0
+# _begun = lobby liberou a cena; _active = host anunciou VAI.
+var _begun := false
 var _active := false
 var _remote_inputs: Dictionary[int, RaceInput] = {}
 var _send_input_in := 0.0
@@ -35,10 +46,25 @@ var _replicas: Dictionary[int, KartReplica] = {}
 var _snapshot_timer: Timer
 var _last_snapshot_at := 0
 
+var _track: RaceTrack
+var _race_manager: RaceManager
+var _hud: Hud
+var _human_slots: Array[int] = []
+var _fill_with_ai := false
+var _ai_info: Array[Dictionary] = []
+var _ai_received := false
+var _grid_acks: Dictionary = {}
+var _grid_timer: Timer
+var _countdown_started := false
+var _last_race_state: Dictionary = {}
+var _state_cooldown := 0.0
+
 
 func configure(snapshot: Dictionary, track_scene: PackedScene) -> bool:
-	if _room_id != 0 or track_scene == null:
+	if _room_id != 0 or track_scene == null or not snapshot.get("fill_with_ai") is bool:
 		return false
+	# Configuração congelada no lobby, não mais uma propriedade do Inspector.
+	_fill_with_ai = snapshot.fill_with_ai
 	var track_node := track_scene.instantiate()
 	if not track_node is RaceTrack:
 		track_node.free()
@@ -46,6 +72,7 @@ func configure(snapshot: Dictionary, track_scene: PackedScene) -> bool:
 	var track := track_node as RaceTrack
 	add_child(track)
 	move_child(track, 0)
+	_track = track
 	var positions := track.get_start_positions()
 	var players: Dictionary = snapshot.players
 	var peers := players.keys()
@@ -53,12 +80,52 @@ func configure(snapshot: Dictionary, track_scene: PackedScene) -> bool:
 	_local_peer = multiplayer.get_unique_id()
 	for peer: int in peers:
 		var player: Dictionary = players[peer]
-		if player.slot >= positions.size() or not _spawn_kart(peer, player.kart_id, positions[player.slot]):
+		if player.slot >= positions.size() or not _spawn_kart(peer, player.kart_id, positions[player.slot], player.name):
 			return false
+		_human_slots.append(player.slot)
+	if not _karts.has(_local_peer):
+		return false
 	_room_id = snapshot.room_id
 	_start_id = snapshot.start_id
 	_roster_revision = snapshot.revision
-	return _karts.has(_local_peer)
+	return _setup_race()
+
+
+# RaceManager e HUD existem nos dois lados. No host o RaceManager decide tudo;
+# no cliente ele é um espelho (is_mirror) que só emite os sinais para o HUD.
+func _setup_race() -> bool:
+	_race_manager = RaceManager.new()
+	_race_manager.name = "RaceManager"
+	_race_manager.is_mirror = _local_peer != HOST_ID
+	_race_manager.auto_begin = false
+	_race_manager.uses_network_ids = true
+	_race_manager.place_karts_at_start = false
+	_race_manager.track = _track
+	_race_manager.kart = _karts[_local_peer]
+	for peer: int in _karts:
+		if peer != _local_peer:
+			_race_manager.register_kart(_karts[peer])
+
+	_hud = HudScene.instantiate() as Hud
+	_hud.race_manager = _race_manager
+	_hud.lan_mode = true
+	_hud.leave_requested.connect(func(): leave_requested.emit())
+	_race_manager.hud = _hud
+
+	if _local_peer == HOST_ID:
+		_race_manager.countdown_changed.connect(_on_host_countdown)
+
+	_race_manager.race_started.connect(_on_race_started)
+	add_child(_race_manager)
+	add_child(_hud)
+	# Inclui a configuração de checkpoints e HUD no ACK original do lobby.
+	if not _race_manager.initialize_race():
+		return false
+	if _race_manager.is_mirror:
+		_hud.position_label.text = "-"
+	_hud.countdown_label.text = "AGUARDANDO..."
+	_hud.countdown_label.show()
+	return true
 
 
 func apply_roster(snapshot: Dictionary) -> void:
@@ -66,47 +133,109 @@ func apply_roster(snapshot: Dictionary) -> void:
 		return
 	_roster_revision = snapshot.revision
 	for peer: int in _karts.keys():
-		if not snapshot.players.has(peer):
+		# IDs <= 0 são karts de IA: não fazem parte do lobby.
+		if peer > 0 and not snapshot.players.has(peer):
 			_remove_kart(peer)
+	if _local_peer == HOST_ID:
+		# Força publicação para a nova revisão (inclusive saídas sem mudança de ordem).
+		_last_race_state.clear()
 	_begin()
+	if _local_peer == HOST_ID:
+		_maybe_start_countdown()
 
 
 func stop() -> void:
 	_active = false
+	_begun = false
+	_countdown_started = false
 	if is_instance_valid(_snapshot_timer):
 		_snapshot_timer.stop()
-	for peer: int in _karts.keys():
-		_remove_kart(peer)
+	if is_instance_valid(_grid_timer):
+		_grid_timer.stop()
+	if is_instance_valid(_race_manager):
+		_race_manager.stop_race()
+	if is_instance_valid(_hud):
+		_hud.hide()
+	for kart: Node in _grid.get_children():
+		kart.set_physics_process(false)
+		kart.hide()
+		kart.queue_free()
+	_karts.clear()
+	_remote_inputs.clear()
+	_replicas.clear()
 	_room_id = 0
 	_start_id = 0
 	_roster_revision = 0
 	_last_snapshot_at = 0
 	_input_sequence = 0
 	_send_input_in = 0.0
+	_ai_info.clear()
+	_ai_received = false
+	_grid_acks.clear()
+	_last_race_state.clear()
 
 
 func _remove_kart(peer: int) -> void:
 	var kart: Kart = _karts[peer]
 	kart.set_physics_process(false)
-	kart.collision_layer = 0
-	kart.collision_mask = 0
+	kart.set_deferred("collision_layer", 0)
+	kart.set_deferred("collision_mask", 0)
+	kart.remove_from_group("race_kart")
+	kart.engine_audio.stop()
+	kart.brake_audio.stop()
 	kart.hide()
-	kart.queue_free()
+	# Mantém o nó somente como registro de classificação, inclusive se o pacote
+	# da última chegada ainda estiver a caminho do cliente.
+	_race_manager.remove_racer(peer)
 	_karts.erase(peer)
 	_remote_inputs.erase(peer)
 	_replicas.erase(peer)
+	_grid_acks.erase(peer)
 
 
+# RACING só é publicado após todos confirmarem o carregamento da cena.
+# A grade opcional de IA tem seu próprio ACK antes da contagem regressiva.
 func _begin() -> void:
-	if _active or _room_id == 0:
+	if _begun or _room_id == 0:
 		return
+	_begun = true
+	if _local_peer != HOST_ID:
+		return
+	var now := Time.get_ticks_msec()
+	for peer: int in _karts:
+		if peer != HOST_ID:
+			_remote_inputs[peer] = RaceInput.new(now, input_burst)
+	_spawn_ai_karts()
+	_grid_timer = Timer.new()
+	_grid_timer.one_shot = true
+	_grid_timer.timeout.connect(_on_grid_timeout)
+	add_child(_grid_timer)
+	_grid_timer.start(GRID_ACK_TIMEOUT)
+	_send_ai_roster()
+	_maybe_start_countdown()
+
+
+func _maybe_start_countdown() -> void:
+	if not _begun or _local_peer != HOST_ID or _countdown_started:
+		return
+	for peer: int in _remote_inputs:
+		if not _grid_acks.has(peer):
+			return
+	_countdown_started = true
+	_grid_timer.stop()
+	_send_race_state()
+	_race_manager.begin_race()
+
+
+func _on_grid_timeout() -> void:
+	if _begun and not _countdown_started:
+		push_warning("LanRace: tempo limite aguardando a grade de IA.")
+		leave_requested.emit()
+
+
+func _on_race_started() -> void:
 	_active = true
 	if _local_peer == HOST_ID:
-		var now := Time.get_ticks_msec()
-		for peer: int in _karts:
-			_karts[peer].set_physics_process(true)
-			if peer != HOST_ID:
-				_remote_inputs[peer] = RaceInput.new(now, input_burst)
 		_snapshot_timer = Timer.new()
 		_snapshot_timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
 		_snapshot_timer.process_physics_priority = 1
@@ -127,15 +256,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _active:
+	if not _begun:
 		return
 	if _local_peer == HOST_ID:
-		var local := _read_controls()
-		_karts[HOST_ID].set_controls(local.x, local.y)
-		var now := Time.get_ticks_msec()
-		for peer: int in _remote_inputs:
-			var controls := _remote_inputs[peer].controls(now, input_expiry_ms)
-			_karts[peer].set_controls(controls.x, controls.y)
+		if _active:
+			var local := _read_controls()
+			if not _race_manager.is_racer_finished(_karts[HOST_ID]):
+				_karts[HOST_ID].set_controls(local.x, local.y)
+			var now := Time.get_ticks_msec()
+			for peer: int in _remote_inputs:
+				if not _race_manager.is_racer_finished(_karts[peer]):
+					var controls := _remote_inputs[peer].controls(now, input_expiry_ms)
+					_karts[peer].set_controls(controls.x, controls.y)
+		if _countdown_started:
+			_state_cooldown -= delta
+			if _state_cooldown <= 0.0:
+				_state_cooldown = STATE_INTERVAL
+				_send_race_state()
+		return
+	if not _active or _race_manager.is_finished:
 		return
 	_send_input_in -= delta
 	if _send_input_in <= 0.000001:
@@ -154,6 +293,8 @@ func _process(delta: float) -> void:
 
 
 func _read_controls() -> Vector2:
+	if is_instance_valid(_hud) and _hud.lan_controls_blocked():
+		return Vector2.ZERO
 	var steering := Input.get_axis("steer_left", "steer_right")
 	var throttle := 0.0
 	if Input.is_action_pressed("accelerate"):
@@ -163,12 +304,162 @@ func _read_controls() -> Vector2:
 	return Vector2(steering, throttle)
 
 
+func _valid_race(room_id: Variant, start_id: Variant) -> bool:
+	return _room_id != 0 and room_id is int and room_id == _room_id \
+			and start_id is int and start_id == _start_id
+
+
+# Clientes ainda conectados que participam da corrida.
+func _client_peers() -> PackedInt32Array:
+	var result := PackedInt32Array()
+	var connected := multiplayer.get_peers()
+	for peer: int in _remote_inputs:
+		if peer in connected:
+			result.append(peer)
+	return result
+
+
+# ---------- IA (somente o host simula) ----------
+
+func _spawn_ai_karts() -> void:
+	if not _fill_with_ai:
+		return
+	var wanted := MAX_RACERS - _human_slots.size()
+	if wanted <= 0 or _track == null:
+		return
+
+	var waypoints: Array[Marker2D] = _track.get_waypoints()
+	if waypoints.size() < 3:
+		push_warning("LanRace: a pista tem %d waypoints (mínimo 3); IA não criada." % waypoints.size())
+		return
+
+	var positions := _track.get_start_positions()
+	var free_slots: Array[int] = []
+	for slot in positions.size():
+		if not _human_slots.has(slot):
+			free_slots.append(slot)
+
+	var kart_ids: Array[String] = Catalog.kart_ids()
+	if kart_ids.is_empty():
+		return
+	kart_ids.shuffle()
+
+	var count := mini(wanted, free_slots.size())
+	for i in count:
+		var ai_id := -(i + 1)
+		var kart_id: String = kart_ids[i % kart_ids.size()]
+		var ai_name := "IA %d" % (i + 1)
+		if not _spawn_kart(ai_id, kart_id, positions[free_slots[i]], ai_name):
+			continue
+
+		var ai_kart: Kart = _karts[ai_id]
+		var ai := AiController.new()
+		ai.kart = ai_kart
+		ai.waypoints = waypoints
+		ai_kart.add_child(ai)
+
+		_race_manager.register_kart(ai_kart)
+		_race_manager.race_started.connect(ai.pick_start_target)
+		_ai_info.append({"id": ai_id, "kart_id": kart_id, "slot": free_slots[i], "name": ai_name})
+
+
+func _send_ai_roster() -> void:
+	for peer in _client_peers():
+		_receive_ai_roster.rpc_id(peer, _room_id, _start_id, _ai_info)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_ai_roster(room_id: Variant, start_id: Variant, roster: Variant) -> void:
+	if _local_peer == HOST_ID or not _begun or _ai_received or _track == null or not _valid_race(room_id, start_id):
+		return
+	if not _apply_ai_roster(roster):
+		push_warning("LanRace: não foi possível carregar a grade de IA.")
+		leave_requested.emit()
+		return
+	_ai_received = true
+	_ack_grid.rpc_id(HOST_ID, _room_id, _start_id)
+
+
+func _apply_ai_roster(roster: Variant) -> bool:
+	if not roster is Array or roster.size() + _human_slots.size() > MAX_RACERS \
+			or (not _fill_with_ai and not roster.is_empty()):
+		return false
+	var positions := _track.get_start_positions()
+	var used_slots := _human_slots.duplicate()
+	var used_ids: Array[int] = []
+	for entry: Variant in roster:
+		if not entry is Dictionary:
+			return false
+		var id: Variant = entry.get("id")
+		var kart_id: Variant = entry.get("kart_id")
+		var slot: Variant = entry.get("slot")
+		var ai_name: Variant = entry.get("name")
+		if not id is int or id >= 0 or id < -MAX_RACERS or _karts.has(id) or used_ids.has(id):
+			return false
+		if not kart_id is String or Catalog.kart_scene(kart_id) == null or not ai_name is String:
+			return false
+		if not slot is int or slot < 0 or slot >= positions.size() or used_slots.has(slot):
+			return false
+		used_ids.append(id)
+		used_slots.append(slot)
+	for entry: Dictionary in roster:
+		if not _spawn_kart(entry.id, entry.kart_id, positions[entry.slot], entry.name.left(16)):
+			return false
+		_race_manager.register_kart(_karts[entry.id])
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ack_grid(room_id: Variant, start_id: Variant) -> void:
+	if _local_peer != HOST_ID or not _begun or _countdown_started or not _valid_race(room_id, start_id):
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if _remote_inputs.has(sender):
+		_grid_acks[sender] = true
+		_maybe_start_countdown()
+
+
+# ---------- Largada e estado da corrida (host -> clientes) ----------
+
+func _on_host_countdown(text: String) -> void:
+	for peer in _client_peers():
+		_receive_countdown.rpc_id(peer, _room_id, _start_id, text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_countdown(room_id: Variant, start_id: Variant, text: Variant) -> void:
+	if _local_peer == HOST_ID or not _begun or not _ai_received or not _valid_race(room_id, start_id):
+		return
+	if text is String and COUNTDOWN_STEPS.has(text):
+		_race_manager.mirror_countdown(text)
+
+
+func _send_race_state() -> void:
+	var state := _race_manager.get_network_state()
+	if state == _last_race_state:
+		return
+	_last_race_state = state
+	for peer in _client_peers():
+		_receive_race_state.rpc_id(peer, _room_id, _start_id, _roster_revision, state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_race_state(room_id: Variant, start_id: Variant, revision: Variant, state: Variant) -> void:
+	if _local_peer == HOST_ID or not _begun or not _ai_received or not _valid_race(room_id, start_id):
+		return
+	if revision is int and revision == _roster_revision and state is Dictionary:
+		_race_manager.apply_network_state(state)
+
+
+# ---------- Controles e snapshots de movimento ----------
+
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _receive_input(room_id: Variant, start_id: Variant, sequence: Variant, steering: Variant, throttle: Variant) -> void:
 	if not _active or _local_peer != HOST_ID:
 		return
-	var input: RaceInput = _remote_inputs.get(multiplayer.get_remote_sender_id())
-	if input == null:
+	var sender := multiplayer.get_remote_sender_id()
+	var input: RaceInput = _remote_inputs.get(sender)
+	if input == null or _race_manager.is_racer_finished(_karts[sender]):
 		return
 	var now := Time.get_ticks_msec()
 	if input.allow_message(now, input_messages_per_second, input_burst) \
@@ -188,7 +479,7 @@ func _send_snapshot() -> void:
 			kart.velocity.x, kart.velocity.y, kart.steer_input, kart.throttle_input,
 		])
 	var now := Time.get_ticks_usec()
-	for peer: int in _remote_inputs:
+	for peer in _client_peers():
 		_receive_snapshot.rpc_id(peer, _room_id, _start_id, _roster_revision, now, states)
 
 
@@ -208,7 +499,7 @@ func _receive_snapshot(room_id: Variant, start_id: Variant, revision: Variant, t
 		_replicas[peer].push(time, arrival, states[peer])
 
 
-func _spawn_kart(peer: int, kart_id: String, marker: Marker2D) -> bool:
+func _spawn_kart(peer: int, kart_id: String, marker: Marker2D, display_name: String) -> bool:
 	var scene := Catalog.kart_scene(kart_id)
 	if scene == null:
 		return false
@@ -217,7 +508,10 @@ func _spawn_kart(peer: int, kart_id: String, marker: Marker2D) -> bool:
 		node.free()
 		return false
 	var kart := node as Kart
-	kart.name = "Kart_%d" % peer
+	kart.name = "Kart_%d" % peer if peer > 0 else "Kart_IA_%d" % -peer
+	# ID de rede: igual em todas as máquinas (nunca o instance_id).
+	kart.race_id = peer
+	kart.kart_name = display_name
 	kart.transform = _grid.global_transform.affine_inverse() * marker.global_transform
 	var controller := kart.get_node_or_null("PlayerController")
 	if controller != null:
