@@ -44,8 +44,7 @@ position = Vector2(653, -614)
 [node name="Item10" parent="." unique_id=-84129691 instance=ExtResource("6_item_sc")]
 position = Vector2(-968, 295)
 
-[node name="Hud" parent="." unique_id=1128216421 node_paths=PackedStringArray("race_manager") instance=ExtResource("4_coa1d")]
-race_manager = NodePath("../RaceManager")
+[node name="Hud" parent="." unique_id=1128216421 instance=ExtResource("4_coa1d")]
 
 [node name="RaceManager" type="Node" parent="." unique_id=2064843915 node_paths=PackedStringArray("kart")]
 script = ExtResource("5_asmxe")

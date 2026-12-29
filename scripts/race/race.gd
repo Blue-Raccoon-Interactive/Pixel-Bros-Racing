@@ -13,6 +13,7 @@ extends Node2D
 @export var ai_kart_scenes: Array[PackedScene] = []
 
 @onready var _race_manager: RaceManager = $RaceManager
+@onready var _hud: Hud = get_node_or_null("Hud") as Hud
 
 ## Pista instanciada (disponível depois do _ready).
 var track: RaceTrack
@@ -47,6 +48,32 @@ func _ready() -> void:
 
 	_race_manager.track = track
 	_spawn_ai_karts()
+	_connect_hud()
+
+
+func _connect_hud() -> void:
+	if _hud == null:
+		return
+
+	_hud.set_local_kart(_race_manager.kart)
+	_hud.set_equipped_item(_race_manager.get_kart_item(_race_manager.kart))
+	_race_manager.countdown_changed.connect(_hud.set_countdown)
+	_race_manager.lap_changed.connect(_hud.set_lap)
+	_race_manager.placement_changed.connect(_hud.set_position.unbind(1))
+	_race_manager.track_waypoints_ready.connect(_on_track_waypoints_ready)
+	_race_manager.item_state_changed.connect(_on_item_state_changed)
+	_race_manager.race_finished.connect(_hud.finish_race)
+	_race_manager.finish_results_opened.connect(_hud.open_finish_results)
+	_race_manager.finish_results_updated.connect(_hud.update_finish_results)
+
+
+func _on_track_waypoints_ready(waypoints: TrackWaypoints) -> void:
+	_hud.set_minimap(waypoints.get_waypoint_positions(), _race_manager.get_racers())
+
+
+func _on_item_state_changed(kart: Node2D, item: ItemData) -> void:
+	if kart == _race_manager.kart:
+		_hud.set_equipped_item(item)
 
 
 ## Encaixa os itens já presentes na cena no traçado da pista carregada.

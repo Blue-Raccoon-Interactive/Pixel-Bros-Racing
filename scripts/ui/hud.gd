@@ -1,12 +1,6 @@
 class_name Hud
 extends CanvasLayer
 
-## Gerenciador da corrida que este HUD acompanha.
-@export var race_manager: RaceManager
-
-## Waypoints da pista para desenhar o radar do traçado (opcional se chamado via código).
-@export var track_waypoints: TrackWaypoints
-
 ## Caminho da cena do menu principal ao clicar em "Voltar".
 @export_file("*.tscn") var main_menu_scene: String = ""
 
@@ -44,10 +38,11 @@ const COLOR_TEXT_DARK := Color("#14172b")
 const COLOR_TEXT_LIGHT := Color("#ffffff")
 const COLOR_TEXT_MUTED := Color("#b8c0e0")
 
-@onready var lap_label: Label = $LapLabel
-@onready var countdown_label: Label = $CountdownLabel
-@onready var position_label: Label = $PositionLabel
-@onready var track_radar: TrackRadarMinimap = get_node_or_null("TrackRadar") as TrackRadarMinimap
+@onready var progress_panel: PanelContainer = %ProgressPanel
+@onready var lap_label: Label = %LapLabel
+@onready var countdown_label: Label = %CountdownLabel
+@onready var position_label: Label = %PositionLabel
+@onready var track_radar: TrackRadarMinimap = %TrackRadar
 @onready var results_panel: PanelContainer = $ResultsPanel
 @onready var title_label: Label = $ResultsPanel/MarginContainer/MainVBox/TitleLabel
 @onready var standings_list: VBoxContainer = $ResultsPanel/MarginContainer/MainVBox/StandingsList
@@ -55,8 +50,8 @@ const COLOR_TEXT_MUTED := Color("#b8c0e0")
 @onready var menu_button: Button = $ResultsPanel/MarginContainer/MainVBox/ButtonsRow/MenuButtom
 @onready var ui_click_audio: AudioStreamPlayer = $UiClickAudio
 
-@onready var item_slot: TextureRect = get_node_or_null("ItemSlot")
-@onready var item_icon: TextureRect = $ItemIcon
+@onready var item_slot: TextureRect = %ItemSlot
+@onready var item_icon: TextureRect = %ItemIcon
 @onready var raccoon_overlay: RaccoonHudOverlay = _find_raccoon_overlay()
 
 ## Índice do quadro atual das animações de item.
@@ -65,8 +60,8 @@ var _item_frame: int = 0
 var _item_frame_time: float = 0.0
 ## Textura do item equipado (tira completa); o quadro atual é aplicado em _process.
 var _equipped_item_texture: Texture2D = null
-## Último kart local vinculado ao RaccoonHudOverlay.
-var _bound_kart: Kart = null
+var _local_kart: Kart
+var _race_finished := false
 
 @onready var options_button: Button = $OptionsButton
 @onready var options_menu: OptionsMenu = $OptionsMenu
@@ -80,8 +75,10 @@ var _previous_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 
 func _ready() -> void:
 	_apply_pixel_design()
-	_setup_options() # antes do return de baixo, senão não roda sem race_manager
+	_setup_options()
 	_setup_item_slot()
+	_style_progress_panel()
+	UIPalette.style_label(countdown_label, UIPalette.TEXT_LIGHT, true)
 
 	if ui_click_audio != null:
 		ui_click_audio.bus = "SFX"
@@ -96,32 +93,23 @@ func _ready() -> void:
 	if menu_button != null:
 		menu_button.pressed.connect(_on_menu_pressed)
 
-	if track_radar != null:
-		track_radar.setup(race_manager, track_waypoints)
-		track_radar.visible = track_waypoints != null
 
-	if race_manager == null:
-		push_error("Hud: race_manager não foi configurado!")
-		return
+func _style_progress_panel() -> void:
+	var background := Color(UIPalette.BG_DARK, 0.72)
+	var border := Color(UIPalette.CARD_BORDER, 0.65)
+	var panel_style := UIPalette.box(background, border, 1)
+	panel_style.set_corner_radius_all(4)
+	panel_style.corner_detail = 2
+	progress_panel.add_theme_stylebox_override("panel", panel_style)
 
-	race_manager.countdown_changed.connect(_on_countdown_changed)
-	race_manager.lap_changed.connect(_on_lap_changed)
-	race_manager.placement_changed.connect(_on_placement_changed)
-	race_manager.race_finished.connect(_on_race_finished)
-	race_manager.finish_results_opened.connect(_on_finish_results_opened)
-	race_manager.finish_results_updated.connect(_on_finish_results_updated)
-	race_manager.item_state_changed.connect(_on_item_state_changed)
+	UIPalette.style_label(%PositionCaption, UIPalette.SILVER)
+	UIPalette.style_label(%LapCaption, UIPalette.SILVER)
+	UIPalette.style_label(position_label, UIPalette.GOLD)
+	UIPalette.style_label(lap_label, UIPalette.TEXT_LIGHT)
 
-	# Vínculo inicial seguro caso o kart já exista no RaceManager.
-	if race_manager.kart != null:
-		setup_for_kart(race_manager.kart)
-	else:
-		call_deferred("_deferred_bind_race_kart")
-
-
-func _deferred_bind_race_kart() -> void:
-	if race_manager != null and race_manager.kart != null:
-		setup_for_kart(race_manager.kart)
+	for label: Label in [%PositionCaption, %LapCaption, position_label, lap_label]:
+		label.add_theme_color_override("font_outline_color", UIPalette.TEXT_DARK)
+		label.add_theme_constant_override("outline_size", 2)
 
 
 func _find_raccoon_overlay() -> RaccoonHudOverlay:
@@ -143,31 +131,19 @@ func _is_font_valid(font: Font) -> bool:
 	return not font.get_rids().is_empty()
 
 
-## Exibe o slot vazio (animado) permanentemente no canto superior direito.
-## O ícone do item equipado fica por cima dele quando há item.
 func _setup_item_slot() -> void:
-	if item_slot != null:
-		item_slot.visible = true
-		item_slot.texture = _frame_texture(item_slot_empty_texture, 0)
-	if item_icon != null:
-		item_icon.visible = false
-		item_icon.texture = null
+	item_slot.texture = _frame_texture(item_slot_empty_texture, 0)
 
 
-func setup_for_kart(local_kart: Kart) -> void:
-	if local_kart == null or not is_instance_valid(local_kart):
-		return
-	if raccoon_overlay == null:
-		raccoon_overlay = _find_raccoon_overlay()
-	_bound_kart = local_kart
-	if raccoon_overlay != null:
+func set_local_kart(local_kart: Kart) -> void:
+	_local_kart = local_kart
+	if raccoon_overlay != null and is_instance_valid(local_kart):
 		raccoon_overlay.bind_kart(local_kart)
 
 
 func _process(delta: float) -> void:
-	# Re-sincroniza se o kart do jogador for spawnado ou substituído após o _ready().
-	if race_manager != null and race_manager.kart != null and race_manager.kart != _bound_kart:
-		setup_for_kart(race_manager.kart)
+	if not item_slot.visible:
+		return
 
 	_item_frame_time += delta
 	var interval: float = 1.0 / maxf(item_animation_fps, 1.0)
@@ -182,17 +158,8 @@ func _process(delta: float) -> void:
 		item_icon.texture = _frame_texture(_equipped_item_texture, _item_frame)
 
 
-func set_track_waypoints(waypoints: TrackWaypoints) -> void:
-	track_waypoints = waypoints
-	if track_radar != null:
-		track_radar.set_track_from_waypoints(waypoints)
-		track_radar.visible = waypoints != null
-
-
-## Define publicamente o item equipado do jogador na HUD.
-## Aceita ItemData (novo fluxo) ou String (compatibilidade legada).
-func set_equipped_item(item: Variant) -> void:
-	_on_item_state_changed(race_manager.kart if race_manager != null else null, item)
+func set_minimap(points: PackedVector2Array, racers: Array[Kart]) -> void:
+	track_radar.setup(points, _local_kart, racers)
 
 
 func _setup_options() -> void:
@@ -299,7 +266,8 @@ func _style_action_button(btn: Button, is_primary: bool) -> void:
 	btn.custom_minimum_size.y = 44
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.add_theme_font_size_override("font_size", 16)
-	if _is_font_valid(pixel_font):
+	# O símbolo de opções usa a fonte definida na cena.
+	if btn != options_button and _is_font_valid(pixel_font):
 		btn.add_theme_font_override("font", pixel_font)
 
 	var normal := StyleBoxFlat.new()
@@ -342,26 +310,28 @@ func _style_action_button(btn: Button, is_primary: bool) -> void:
 	btn.add_theme_stylebox_override("focus", hover)
 
 
-func _on_countdown_changed(text: String) -> void:
+func set_countdown(text: String) -> void:
 	countdown_label.text = text
 	countdown_label.visible = text != ""
 
 
-func _on_lap_changed(current_lap: int, total_laps: int) -> void:
+func set_lap(current_lap: int, total_laps: int) -> void:
 	lap_label.text = "%d/%d" % [current_lap, total_laps]
+	_update_progress_visibility()
 
 
-func _on_placement_changed(rank: int, total_racers: int) -> void:
-	position_label.text = "%d th" % [rank]
+func set_position(rank: int) -> void:
+	position_label.text = "%dº" % rank
+	_update_progress_visibility()
 
 
-func _on_item_state_changed(kart: Node2D, item_data: Variant) -> void:
-	# Exibe o ícone apenas para o kart do jogador.
-	if race_manager == null or kart != race_manager.kart:
-		return
+func _update_progress_visibility() -> void:
+	progress_panel.visible = not _race_finished and not lap_label.text.is_empty() and not position_label.text.is_empty()
 
-	if item_icon == null:
-		return
+
+## Aceita ItemData ou String (compatibilidade legada). Null representa o slot vazio.
+func set_equipped_item(item_data: Variant) -> void:
+	item_slot.show()
 
 	if item_data == null:
 		_hide_equipped_item_display()
@@ -433,16 +403,11 @@ func _frame_texture(texture: Texture2D, frame: int) -> Texture2D:
 	return atlas
 
 
-func _on_race_finished() -> void:
-	if lap_label != null:
-		lap_label.visible = false
-	if position_label != null:
-		position_label.visible = false
-	if track_radar != null:
-		track_radar.visible = false
-	if countdown_label != null:
-		countdown_label.text = ""
-		countdown_label.visible = false
+func finish_race() -> void:
+	_race_finished = true
+	progress_panel.hide()
+	track_radar.hide()
+	set_countdown("")
 	if raccoon_overlay != null:
 		raccoon_overlay.reset_overlay()
 	_hide_equipped_item_display()
@@ -458,18 +423,7 @@ func _hide_equipped_item_display() -> void:
 		item_icon.texture = null
 
 
-func _on_finish_results_opened(finished_karts: Array[Kart]) -> void:
-	if lap_label != null:
-		lap_label.visible = false
-	if position_label != null:
-		position_label.visible = false
-	if track_radar != null:
-		track_radar.visible = false
-	if raccoon_overlay != null:
-		raccoon_overlay.reset_overlay()
-	_hide_equipped_item_display()
-	_hide_options_ui()
-
+func open_finish_results(finished_karts: Array[Kart]) -> void:
 	_set_buttons_disabled(false)
 	_render_finished_list(finished_karts)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -491,7 +445,7 @@ func _hide_options_ui() -> void:
 	exit_button.hide()
 
 
-func _on_finish_results_updated(finished_karts: Array[Kart]) -> void:
+func update_finish_results(finished_karts: Array[Kart]) -> void:
 	_render_finished_list(finished_karts)
 
 
@@ -557,7 +511,7 @@ func _render_finished_list(finished_karts: Array[Kart]) -> void:
 	for i in finished_karts.size():
 		var racer: Kart = finished_karts[i]
 		var rank: int = i + 1
-		var is_player: bool = (racer == race_manager.kart)
+		var is_player: bool = (racer == _local_kart)
 
 		var row := _create_standing_row(rank, _get_kart_display_name(racer), is_player)
 		standings_list.add_child(row)
@@ -627,16 +581,16 @@ func _get_kart_display_name(racer: Kart) -> String:
 	var custom_name: String = str(raw_name).strip_edges() if raw_name != null else ""
 
 	if not custom_name.is_empty():
-		return "%s (VOCE)" % custom_name if racer == race_manager.kart else custom_name
+		return "%s (VOCE)" % custom_name if racer == _local_kart else custom_name
 
-	return "VOCE" if racer == race_manager.kart else racer.name
+	return "VOCE" if racer == _local_kart else racer.name
 
 
 func _update_result_title(finished_karts: Array[Kart]) -> void:
-	if title_label == null or race_manager == null:
+	if title_label == null:
 		return
 
-	var player_index := finished_karts.find(race_manager.kart)
+	var player_index := finished_karts.find(_local_kart)
 	if player_index == -1:
 		title_label.text = "CLASSIFICACAO"
 		return

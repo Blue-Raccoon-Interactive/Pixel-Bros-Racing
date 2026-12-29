@@ -31,12 +31,10 @@ signal item_state_changed(kart: Node2D, item: ItemData)
 @export var total_laps: int = 3
 
 @export_group("Referências")
-## Kart do jogador (o HUD acompanha este).
+## Kart do jogador.
 @export var kart: Kart
 ## Pista da corrida. Se definida, checkpoints, largada e voltas vêm dela.
 @export var track: RaceTrack
-## HUD da corrida (opcional; se vazio, será buscado automaticamente na cena).
-@export var hud: Hud
 ## Usado só quando NÃO há pista: checkpoints na ordem da corrida.
 @export var checkpoints: Array[Area2D] = []
 
@@ -94,7 +92,7 @@ func _on_kart_item_used(_item: ItemData, kart: Kart) -> void:
 
 
 # Kart do jogador primeiro, depois os extras.
-func _all_karts() -> Array[Kart]:
+func get_racers() -> Array[Kart]:
 	var result: Array[Kart] = []
 	if kart != null:
 		result.append(kart)
@@ -120,7 +118,7 @@ func _process(_delta: float) -> void:
 	if kart == null or checkpoints.is_empty():
 		return
 
-	var racers: Array[Kart] = _all_karts()
+	var racers: Array[Kart] = get_racers()
 	if racers.is_empty():
 		return
 
@@ -134,7 +132,7 @@ func _process(_delta: float) -> void:
 func get_kart_placement(target: Kart, racers: Array[Kart] = []) -> int:
 	if target == null:
 		return 1
-	var list: Array[Kart] = racers if not racers.is_empty() else _all_karts()
+	var list: Array[Kart] = racers if not racers.is_empty() else get_racers()
 	var standings: Array[Kart] = get_standings(list)
 	var idx: int = standings.find(target)
 	return idx + 1 if idx != -1 else list.size()
@@ -142,7 +140,7 @@ func get_kart_placement(target: Kart, racers: Array[Kart] = []) -> int:
 
 ## Retorna a lista de karts ordenada do 1º para o último lugar.
 func get_standings(racers: Array[Kart] = []) -> Array[Kart]:
-	var base: Array[Kart] = racers if not racers.is_empty() else _all_karts()
+	var base: Array[Kart] = racers if not racers.is_empty() else get_racers()
 	var sorted: Array[Kart] = base.duplicate()
 	sorted.sort_custom(_compare_racers)
 	return sorted
@@ -198,10 +196,6 @@ func _setup_from_track() -> void:
 	var waypoints := _find_track_waypoints(track)
 	if waypoints != null:
 		track_waypoints_ready.emit(waypoints)
-		if hud == null:
-			hud = _find_hud_in_tree(get_tree().current_scene)
-		if hud != null:
-			hud.set_track_waypoints(waypoints)
 
 	_place_karts_at_start()
 
@@ -220,25 +214,11 @@ func _find_track_waypoints(root: Node) -> TrackWaypoints:
 	return null
 
 
-func _find_hud_in_tree(root: Node) -> Hud:
-	if root == null:
-		return null
-	if root is Hud:
-		return root as Hud
-
-	for child in root.get_children():
-		var found := _find_hud_in_tree(child)
-		if found != null:
-			return found
-
-	return null
-
-
 # Cada kart vai para um marcador de largada, na ordem. Se houver mais karts
 # do que marcadores, os que sobram ficam em fila atrás do último marcador.
 func _place_karts_at_start() -> void:
 	var starts: Array[Marker2D] = track.get_start_positions()
-	var karts: Array[Kart] = _all_karts()
+	var karts: Array[Kart] = get_racers()
 	if karts.is_empty() or starts.is_empty():
 		push_warning("RaceManager: a pista não tem posição de largada ou faltam karts.")
 		return
@@ -276,7 +256,7 @@ func _play_start_sound(sound: AudioStream) -> void:
 
 
 func _set_kart_active(active: bool) -> void:
-	for racer in _all_karts():
+	for racer in get_racers():
 		racer.set_physics_process(active)
 
 
