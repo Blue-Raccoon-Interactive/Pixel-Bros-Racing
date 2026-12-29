@@ -32,7 +32,7 @@ mouse_filter = 2
 
 [node name="Menu" type="PanelContainer" parent="Overlay/Center"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(310, 0)
+custom_minimum_size = Vector2(336, 0)
 layout_mode = 2
 
 [node name="Padding" type="MarginContainer" parent="Overlay/Center/Menu"]
@@ -48,7 +48,7 @@ theme_override_constants/separation = 11
 
 [node name="Title" type="Label" parent="Overlay/Center/Menu/Padding/Content"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 theme_override_font_sizes/font_size = 27
 text = "PAUSADO"
@@ -67,25 +67,25 @@ theme_override_constants/separation = 8
 
 [node name="Continue" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "CONTINUAR"
 
 [node name="Restart" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "REINICIAR CORRIDA"
 
 [node name="OptionsButton" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "OPÇÕES"
 
 [node name="Exit" type="Button" parent="Overlay/Center/Menu/Padding/Content/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "VOLTAR AO MENU"
 
@@ -124,14 +124,14 @@ theme_override_constants/separation = 10
 
 [node name="Confirm" type="Button" parent="Overlay/Center/Confirmation/Padding/Content/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "CONFIRMAR"
 
 [node name="Cancel" type="Button" parent="Overlay/Center/Confirmation/Padding/Content/Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "CANCELAR"

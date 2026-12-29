@@ -37,11 +37,10 @@ func _ready() -> void:
 
 
 func _style_progress_panel() -> void:
-	var background := Color(UIPalette.BG_DARK, 0.72)
-	var border := Color(UIPalette.CARD_BORDER, 0.65)
-	var panel_style := UIPalette.box(background, border, 1)
-	panel_style.set_corner_radius_all(4)
-	panel_style.corner_detail = 2
+	progress_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var panel_style := UIPalette.frame(preload("res://assets/interface/painel_hud.png"), 16)
+	panel_style.set_content_margin_all(12)
+	panel_style.modulate_color.a = 0.92
 	progress_panel.add_theme_stylebox_override("panel", panel_style)
 
 	UIPalette.style_label(%PositionCaption, UIPalette.SILVER)

@@ -8,6 +8,11 @@ const BACK_SOUND := preload("res://sound/sfx/menu/menu_back.wav")
 const SCREEN_MARGIN := 16.0
 const PANEL_WIDTH := 400.0
 const POSITION_WIDTH := 48.0
+const MEDALS := [
+	preload("res://assets/interface/medalha_ouro.png"),
+	preload("res://assets/interface/medalha_prata.png"),
+	preload("res://assets/interface/medalha_bronze.png"),
+]
 const ROW_HEIGHT := 30.0
 
 @onready var _overlay: ColorRect = $Overlay
@@ -40,7 +45,7 @@ func _ready() -> void:
 	%PositionCaption.custom_minimum_size.x = POSITION_WIDTH
 	%Divider.color = UIPalette.CARD_BORDER
 	UIPalette.secondary_button(_back)
-	UIPalette.primary_button(_retry)
+	UIPalette.sprite_button(_retry, "reiniciar")
 	_set_button_focus(_back, _retry)
 	_set_button_focus(_retry, _back)
 	_back.pressed.connect(navigation_requested.emit.bind(false))
@@ -143,8 +148,10 @@ func _create_row(rank: int, driver_name: String, is_local: bool) -> PanelContain
 	var row := PanelContainer.new()
 	row.custom_minimum_size.y = ROW_HEIGHT
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var border := UIPalette.GOLD if is_local else UIPalette.CARD_BORDER
-	var style := UIPalette.box(UIPalette.CARD_BG, border, 1)
+	row.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var art := preload("res://assets/interface/linha_local.png") if is_local else preload("res://assets/interface/linha_piloto.png")
+	var style := UIPalette.frame(art, 8)
+	style.set_content_margin_all(10)
 	style.content_margin_top = 3
 	style.content_margin_bottom = 3
 	row.add_theme_stylebox_override("panel", style)
@@ -157,6 +164,14 @@ func _create_row(rank: int, driver_name: String, is_local: bool) -> PanelContain
 	var position := Label.new()
 	position.text = "%dº" % rank
 	position.custom_minimum_size.x = POSITION_WIDTH
+	if rank >= 1 and rank <= MEDALS.size():
+		var medal := TextureRect.new()
+		medal.texture = MEDALS[rank - 1]
+		medal.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		position.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		position.add_child(medal)
+		medal.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	UIPalette.style_label(position, UIPalette.place_color(rank))
 	columns.add_child(position)
 

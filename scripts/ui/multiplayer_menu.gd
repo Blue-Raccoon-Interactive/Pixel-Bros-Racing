@@ -24,7 +24,9 @@ func _ready() -> void:
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UIPalette.style_label(heading, UIPalette.GOLD, true)
 	_first_button = button(_options, "CRIAR SALA", Rect2(430, 280, 420, 55), _show_form.bind(false), true, 24)
-	button(_options, "ENTRAR NA SALA", Rect2(430, 346, 420, 55), _show_form.bind(true), false, 24)
+	_first_button.icon = preload("res://assets/interface/icone_criar.png")
+	var join := button(_options, "ENTRAR NA SALA", Rect2(430, 346, 420, 55), _show_form.bind(true), false, 24)
+	join.icon = preload("res://assets/interface/icone_entrar.png")
 	button(_options, "VOLTAR", Rect2(430, 412, 420, 55), _go_back, false, 24)
 	_notice = label(_options, "", Rect2(305, 500, 670, 70), 18, UIPalette.GOLD)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -74,8 +76,7 @@ func _field(parent: Control, title: String, top: int, placeholder: String, limit
 	var field := LineEdit.new()
 	field.placeholder_text = placeholder
 	field.max_length = limit
-	field.add_theme_stylebox_override("normal", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.CARD_BORDER, 2))
-	field.add_theme_stylebox_override("focus", focus_outline())
+	style_field(field)
 	place(parent, field, Rect2(30, top + 26, 550, 43))
 	field.text_submitted.connect(func(_text: String): _submit())
 	return field

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://b2nfttl1p763q" path="res://scripts/ui/options_menu.gd" id="1"]
 [ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="2"]
-[ext_resource type="Texture2D" uid="uid://db6ewa3im5ebe" path="res://assets/sprites/ui/menu/botao_slider.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_slider.png" id="3"]
 [ext_resource type="Script" uid="uid://ikcmjerxhtgs" path="res://scripts/audio/sound_controller.gd" id="4"]
 [ext_resource type="Script" uid="uid://o55vggxoe2gl" path="res://scripts/ui/full_screen_control.gd" id="7"]
 

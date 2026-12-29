@@ -2,22 +2,32 @@
 
 [ext_resource type="Script" uid="uid://cp1x6kjclbfuq" path="res://scripts/ui/selection.gd" id="1_ew0wu"]
 [ext_resource type="Texture2D" uid="uid://6mppy80prffr" path="res://assets/sprites/ui/selection_background.png" id="1_utlpo"]
-[ext_resource type="Texture2D" uid="uid://bm5revo8ug5mr" path="res://assets/sprites/ui/podium_left.png" id="2_ew0wu"]
-[ext_resource type="Texture2D" uid="uid://c3vobqfdsil8j" path="res://assets/sprites/ui/podium_center.png" id="3_awt6l"]
-[ext_resource type="Texture2D" uid="uid://cmqih2pr61w6b" path="res://assets/sprites/ui/podium_right.png" id="4_m37p4"]
-[ext_resource type="Texture2D" uid="uid://bsrr4bbex4fnp" path="res://assets/sprites/ui/Holofote.png" id="5_6r1ha"]
-[ext_resource type="Texture2D" uid="uid://bc3vxwylda6s6" path="res://assets/sprites/ui/tracks_panel.png" id="6_qqkct"]
-[ext_resource type="Texture2D" uid="uid://b7pexh5wp065" path="res://assets/sprites/ui/right.png" id="9_p5i3b"]
-[ext_resource type="Texture2D" uid="uid://cirm5agghk37p" path="res://assets/sprites/ui/left.png" id="10_5wqem"]
 [ext_resource type="FontFile" uid="uid://c81w0mhdyyg8m" path="res://assets/fonts/upheavtt.ttf" id="10_p5i3b"]
 [ext_resource type="Texture2D" uid="uid://tmdwrvwhth4m" path="res://assets/sprites/ui/Título.png" id="11_rv2dv"]
-[ext_resource type="Texture2D" uid="uid://7pr4rpsd7u0p" path="res://assets/sprites/ui/Botão iniciar corrida.png" id="12_tkd11"]
-[ext_resource type="Texture2D" uid="uid://cspvao7bscaca" path="res://assets/sprites/ui/menu/CardSelecionado.png" id="13_kg04y"]
 [ext_resource type="Texture2D" uid="uid://dhf6gdyewd08n" path="res://assets/sprites/ui/menu/Título do painel.png" id="13_p5i3b"]
-[ext_resource type="Texture2D" uid="uid://ckh4efnducisl" path="res://assets/sprites/ui/menu/EmbrePista3.png" id="14_hagc0"]
-[ext_resource type="Texture2D" uid="uid://36vjphg5hyi6" path="res://assets/sprites/tracks/track01_miniatura.png" id="15_p5i3b"]
-[ext_resource type="Texture2D" uid="uid://csnwsmek8pnne" path="res://assets/sprites/ui/menu/Info.png" id="16_5wqem"]
-[ext_resource type="Texture2D" uid="uid://bqurgegad6toa" path="res://assets/sprites/ui/menu/Pista 1 - Autódromo.png" id="17_hagc0"]
+
+[ext_resource type="Texture2D" path="res://assets/interface/podio_esquerda.png" id="2_ew0wu"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_centro.png" id="3_awt6l"]
+[ext_resource type="Texture2D" path="res://assets/interface/podio_direita.png" id="4_m37p4"]
+[ext_resource type="Texture2D" path="res://assets/interface/holofote.png" id="5_6r1ha"]
+[ext_resource type="Texture2D" path="res://assets/interface/painel.png" id="6_qqkct"]
+[ext_resource type="Texture2D" path="res://assets/interface/card_selecionado.png" id="13_kg04y"]
+[ext_resource type="Texture2D" path="res://assets/interface/card_pista.png" id="14_hagc0"]
+[ext_resource type="Texture2D" path="res://assets/interface/pista_cidade_noturna.png" id="15_p5i3b"]
+[ext_resource type="Texture2D" path="res://assets/interface/pista_deserto.png" id="16_5wqem"]
+[ext_resource type="Texture2D" path="res://assets/interface/pista_autodromo.png" id="17_hagc0"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_direita.png" id="9_p5i3b"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_direita_foco.png" id="direitahover"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_direita_pressionado.png" id="direitapressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_direita_desativado.png" id="direitadisabled"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_esquerda.png" id="10_5wqem"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_esquerda_foco.png" id="esquerdahover"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_esquerda_pressionado.png" id="esquerdapressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_esquerda_desativado.png" id="esquerdadisabled"]
+[ext_resource type="Texture2D" path="res://assets/interface/botao_corrida.png" id="12_tkd11"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_corrida_foco.png" id="corridahover"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_corrida_pressionado.png" id="corridapressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/estados/botao_corrida_desativado.png" id="corridadisabled"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pkvy1"]
 bg_color = Color(0.078431375, 0.09019608, 0.16862746, 1)
@@ -28,6 +38,7 @@ bg_color = Color(0.96862745, 0.80784315, 0.24313726, 1)
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_p5i3b"]
 
 [node name="Selection" type="Control" unique_id=1462546679]
+texture_filter = 1
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -230,6 +241,9 @@ offset_top = 253.0
 offset_right = 740.0
 offset_bottom = 353.0
 texture_normal = ExtResource("9_p5i3b")
+texture_hover = ExtResource("direitahover")
+texture_pressed = ExtResource("direitapressed")
+texture_disabled = ExtResource("direitadisabled")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -240,6 +254,9 @@ offset_top = 253.0
 offset_right = 88.0
 offset_bottom = 353.0
 texture_normal = ExtResource("10_5wqem")
+texture_hover = ExtResource("esquerdahover")
+texture_pressed = ExtResource("esquerdapressed")
+texture_disabled = ExtResource("esquerdadisabled")
 ignore_texture_size = true
 stretch_mode = 5
 
@@ -265,13 +282,17 @@ texture = ExtResource("11_rv2dv")
 [node name="StartButton" type="TextureButton" parent="." unique_id=1550665084]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 794.00006
+offset_left = 800.0
 offset_top = 513.0
-offset_right = 1130.0
+offset_right = 1088.0
 offset_bottom = 575.0
-scale = Vector2(0.9, 0.9)
+ignore_texture_size = true
+stretch_mode = 5
 focus_mode = 0
 texture_normal = ExtResource("12_tkd11")
+texture_hover = ExtResource("corridahover")
+texture_pressed = ExtResource("corridapressed")
+texture_disabled = ExtResource("corridadisabled")
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=1106392156]
 bus = &"SFX"
@@ -300,59 +321,81 @@ texture = ExtResource("13_p5i3b")
 expand_mode = 1
 stretch_mode = 4
 
-[node name="Embreve" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=1689596657]
-custom_minimum_size = Vector2(100, 100)
+[node name="Deserto" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
 texture = ExtResource("14_hagc0")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="CardSelect" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=1276413619]
-custom_minimum_size = Vector2(100, 100)
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 84.0
+offset_bottom = 82.0
+texture = ExtResource("16_5wqem")
+modulate = Color(0.6, 0.6, 0.7, 1)
+
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 96.0
+offset_top = 12.0
+offset_right = 276.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
+text = "DESERTO\nEM BREVE"
+vertical_alignment = 1
+
+[node name="CardSelect" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
 texture = ExtResource("13_kg04y")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Track_mini" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect" unique_id=210813314]
-layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 24.0
-offset_top = -29.0
-offset_right = 83.0
-offset_bottom = 29.0
-grow_vertical = 2
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 84.0
+offset_bottom = 82.0
 texture = ExtResource("15_p5i3b")
-expand_mode = 1
-stretch_mode = 5
 
-[node name="Info" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect" unique_id=493444048]
-texture_filter = 1
-custom_minimum_size = Vector2(40, 40)
-layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
-anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -175.0
-offset_top = -33.0
-offset_right = -49.0
-offset_bottom = 23.0
-grow_horizontal = 0
-grow_vertical = 2
-scale = Vector2(1.2, 1.2)
-texture = ExtResource("16_5wqem")
-expand_mode = 1
-stretch_mode = 5
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
+offset_left = 96.0
+offset_top = 12.0
+offset_right = 276.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(1, 0.83, 0.28, 1)
+text = "CIDADE NOTURNA\nSELECIONADA"
+vertical_alignment = 1
 
-[node name="Embreve2" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=1812590135]
-custom_minimum_size = Vector2(100, 100)
+[node name="Autodromo" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 96)
 layout_mode = 2
-texture = ExtResource("17_hagc0")
+texture = ExtResource("14_hagc0")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 84.0
+offset_bottom = 82.0
+texture = ExtResource("17_hagc0")
+modulate = Color(0.6, 0.6, 0.7, 1)
+
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
+offset_left = 96.0
+offset_top = 12.0
+offset_right = 276.0
+offset_bottom = 84.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
+text = "AUTÓDROMO\nEM BREVE"
+vertical_alignment = 1
 
 [connection signal="pressed" from="StartButton" to="." method="_on_start_button_pressed"]

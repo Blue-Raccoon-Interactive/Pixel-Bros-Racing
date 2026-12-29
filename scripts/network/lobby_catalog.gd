@@ -3,7 +3,7 @@ extends RefCounted
 const TRACK_ART := {
 	"track_01": {
 		"name": "Autódromo",
-		"thumbnail": preload("res://assets/sprites/tracks/track01_miniatura.png"),
+		"thumbnail": preload("res://assets/interface/pista_autodromo.png"),
 	},
 }
 
