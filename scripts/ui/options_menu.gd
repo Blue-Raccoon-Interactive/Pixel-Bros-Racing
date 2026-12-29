@@ -40,6 +40,11 @@ func _ready() -> void:
 	UIPalette.sprite_button(back_button, "voltar")
 	_style_fullscreen()
 	fullscreen.toggled.connect(func(_enabled: bool): _play_sound(SOUND_SELECT))
+	tabs[0].icon = preload("res://assets/interface/icone_audio.png")
+	tabs[1].icon = preload("res://assets/interface/icone_video.png")
+	tabs[2].icon = preload("res://assets/interface/icone_controles.png")
+	dialog_confirm.icon = preload("res://assets/interface/icone_confirmar.png")
+	dialog_cancel.icon = preload("res://assets/interface/icone_cancelar.png")
 	for index in tabs.size():
 		tabs[index].pressed.connect(_select_tab.bind(index))
 		tabs[index].focus_neighbor_left = tabs[index].get_path_to(tabs[posmod(index - 1, tabs.size())])
@@ -163,7 +168,7 @@ func _add_binding_rows() -> void:
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.add_theme_font_size_override("font_size", 13)
 		_style_button(button, false)
-		for state in ["normal", "hover", "pressed"]:
+		for state in ["normal", "hover", "pressed", "disabled"]:
 			var style := button.get_theme_stylebox(state)
 			style.content_margin_left = 5
 			style.content_margin_right = 5
