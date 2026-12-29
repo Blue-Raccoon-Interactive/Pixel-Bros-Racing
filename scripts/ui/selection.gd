@@ -1,12 +1,12 @@
 extends Control
 
-@onready var kart_left: TextureRect = $Control/Podium_left/TextureRect
-@onready var kart_center: TextureRect = $Control/Podium_center/TextureRect
-@onready var kart_right: TextureRect = $Control/Podium_right/TextureRect
-@onready var name_label: Label = $Control/Podium_center/KartName
-@onready var bar_speed: ProgressBar = $Control/Podium_center/VBoxContainer/Vel/BarVel
-@onready var bar_accel: ProgressBar = $Control/Podium_center/VBoxContainer/Ace/BarAce
-@onready var bar_handling: ProgressBar = $Control/Podium_center/VBoxContainer/Ctr/BarCtr
+@onready var kart_left: TextureRect = $Podium/LeftKart
+@onready var kart_center: TextureRect = $Podium/CenterKart
+@onready var kart_right: TextureRect = $Podium/RightKart
+@onready var name_label: Label = $Podium/KartName
+@onready var bar_speed: TextureProgressBar = $Podium/BarVel
+@onready var bar_accel: TextureProgressBar = $Podium/BarAce
+@onready var bar_handling: TextureProgressBar = $Podium/BarCtr
 @onready var start_button: TextureButton = %StartButton
 @onready var ui_sfx: AudioStreamPlayer = $AudioStreamPlayer
 

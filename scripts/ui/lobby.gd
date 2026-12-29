@@ -3,13 +3,20 @@ extends "res://scripts/ui/multiplayer_screen.gd"
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const Network := preload("res://scripts/network/network_manager.gd")
 const BACKGROUND := preload("res://assets/sprites/ui/selection_background.png")
-const SPOTLIGHT := preload("res://assets/sprites/ui/Holofote.png")
-const PODIUM_LEFT := preload("res://assets/sprites/ui/podium_left.png")
-const PODIUM_CENTER := preload("res://assets/sprites/ui/podium_center.png")
-const PODIUM_RIGHT := preload("res://assets/sprites/ui/podium_right.png")
+const SPOTLIGHT := preload("res://assets/interface/podio_lan_luz.png")
+const PODIUM_LEFT := preload("res://assets/interface/podio_lan_esquerdo.png")
+const PODIUM_CENTER := preload("res://assets/interface/podio_lan_central.png")
+const PODIUM_RIGHT := preload("res://assets/interface/podio_lan_direito.png")
+const PODIUM_GRID := preload("res://assets/interface/podio_lan_grade.png")
+const KART_SHADOW := preload("res://assets/interface/podio_lan_sombra.png")
 const ARROW_LEFT := "esquerda"
 const ARROW_RIGHT := "direita"
 const ATTRIBUTE_NAMES := {"speed": "VEL", "accel": "ACE", "handling": "CTR"}
+const ATTRIBUTE_ICONS := {
+	"speed": preload("res://assets/interface/podio_lan_velocidade.png"),
+	"accel": preload("res://assets/interface/podio_lan_aceleracao.png"),
+	"handling": preload("res://assets/interface/podio_lan_controle.png"),
+}
 const READY_COLOR := Color("#8bd5a2")
 const VIRTUAL_ADAPTER_MARKERS := [
 	"virtual", "vmware", "vbox", "hyper-v", "vethernet", "wsl", "docker",
@@ -98,27 +105,32 @@ func _build_players() -> void:
 func _build_karts() -> void:
 	var center := Control.new()
 	place(layout, center, Rect2(351, 90, 537, 577))
-	texture_rect(center, SPOTLIGHT, Rect2(67, 35, 403, 444))
-	var title := label(center, "SEU KART", Rect2(0, 11, 537, 42), 26, UIPalette.GOLD)
+	texture_rect(center, PODIUM_GRID, Rect2(8, 492, 520, 84))
+	texture_rect(center, SPOTLIGHT, Rect2(84, 50, 368, 264))
+	var title := label(center, "SEU KART", Rect2(0, 6, 537, 42), 26, UIPalette.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	texture_rect(center, PODIUM_LEFT, Rect2(41, 377, 136, 115))
-	texture_rect(center, PODIUM_CENTER, Rect2(168, 307, 201, 191))
-	texture_rect(center, PODIUM_RIGHT, Rect2(360, 408, 136, 86))
-	_kart_sprites.append(texture_rect(center, null, Rect2(72, 310, 75, 75)))
-	_kart_sprites.append(texture_rect(center, null, Rect2(211, 189, 115, 115)))
-	_kart_sprites.append(texture_rect(center, null, Rect2(390, 344, 75, 75)))
-	_kart_name = label(center, "", Rect2(171, 324, 195, 33), 21)
+	# As três bases terminam na mesma linha, com 8 px de intervalo.
+	texture_rect(center, PODIUM_LEFT, Rect2(28, 382, 120, 124))
+	texture_rect(center, PODIUM_CENTER, Rect2(156, 298, 224, 208))
+	texture_rect(center, PODIUM_RIGHT, Rect2(388, 410, 120, 96))
+	for bounds in [Rect2(56, 378, 64, 8), Rect2(220, 292, 96, 12), Rect2(416, 406, 64, 8)]:
+		texture_rect(center, KART_SHADOW, bounds)
+	_kart_sprites.append(texture_rect(center, null, Rect2(48, 302, 80, 80)))
+	_kart_sprites.append(texture_rect(center, null, Rect2(204, 170, 128, 128)))
+	_kart_sprites.append(texture_rect(center, null, Rect2(408, 330, 80, 80)))
+	_kart_name = label(center, "", Rect2(190, 323, 156, 34), 19)
 	_kart_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for key: String in ATTRIBUTE_NAMES:
-		var y := 370 + _bars.size() * 30
-		label(center, ATTRIBUTE_NAMES[key], Rect2(188, y - 4, 40, 24), 15)
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
+		var y := 371 + _bars.size() * 34
+		texture_rect(center, ATTRIBUTE_ICONS[key], Rect2(174, y - 2, 20, 20))
+		label(center, ATTRIBUTE_NAMES[key], Rect2(199, y - 4, 36, 24), 15)
+		var bar := TextureProgressBar.new()
 		bar.max_value = 1.0
 		bar.step = 0.0
-		bar.add_theme_stylebox_override("background", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.TEXT_DARK, 0))
-		bar.add_theme_stylebox_override("fill", UIPalette.box(UIPalette.GOLD, UIPalette.GOLD, 0))
-		place(center, bar, Rect2(231, y, 113, 13))
+		bar.texture_under = preload("res://assets/interface/podio_lan_barra_fundo.png")
+		bar.texture_progress = preload("res://assets/interface/podio_lan_barra_carga.png")
+		bar.nine_patch_stretch = true
+		place(center, bar, Rect2(242, y, 120, 16))
 		_bars[key] = bar
 	_arrows.append(_arrow(center, ARROW_LEFT, Rect2(26, 209, 58, 62), _move_kart.bind(-1), "Kart anterior"))
 	_arrows.append(_arrow(center, ARROW_RIGHT, Rect2(453, 209, 58, 62), _move_kart.bind(1), "Próximo kart"))
