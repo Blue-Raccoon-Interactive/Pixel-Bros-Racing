@@ -27,6 +27,9 @@ signal item_used(item: ItemData)
 @export var kart_continuous_push: float = 220.0
 
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+#Audios:
+@onready var turbo_audio: AudioStreamPlayer2D = $TurboAudio
 @onready var engine_audio: AudioStreamPlayer2D = $EngineAudio
 @onready var brake_audio: AudioStreamPlayer2D = $BrakeAudio
 
@@ -47,10 +50,16 @@ func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	add_to_group("race_kart")
 	_ensure_components()
+	
+	if not effects.boost_state_changed.is_connected(_on_boost_state_changed):
+		effects.boost_state_changed.connect(_on_boost_state_changed)
 
 	effects.bind_sprite(animated_sprite)
 	drift_marks.setup(self)
 	presentation.setup(animated_sprite, engine_audio, brake_audio)
+	
+	
+	
 	if presentation.has_method("bind_effects"):
 		presentation.bind_effects(effects)
 
@@ -298,3 +307,8 @@ func trigger_raccoon_overlay(data: RaccoonBagItemData, _hit_pos: Vector2 = Vecto
 			if overlay.is_local_target(self):
 				overlay.trigger_cling(data)
 				return
+				
+## Função que chama o som do turbo:
+func _on_boost_state_changed(active: bool, _multiplier: float) -> void:
+	if active:
+		turbo_audio.play()

@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://bvkfk7vakgcm8" path="res://scripts/vehicles/kart/kart_inventory.gd" id="4_tygid"]
 [ext_resource type="Script" uid="uid://wvjrkwxrmxmq" path="res://scripts/vehicles/kart/kart_drift_marks.gd" id="5_tiis4"]
 [ext_resource type="Script" uid="uid://dkf33ftnxkifq" path="res://scripts/vehicles/kart/kart_presentation.gd" id="6_tygid"]
+[ext_resource type="AudioStream" uid="uid://brycsw52blt27" path="res://sound/sfx/itens/turbo_ativar_01.wav" id="7_tiis4"]
 
 [node name="Kart" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
 z_index = 1
@@ -49,3 +50,8 @@ script = ExtResource("6_tygid")
 [node name="ExhaustAnchor" type="Marker2D" parent="." unique_id=998519847]
 z_index = 1
 position = Vector2(0, 14)
+
+[node name="TurboAudio" type="AudioStreamPlayer2D" parent="." unique_id=428161389]
+stream = ExtResource("7_tiis4")
+max_distance = 1457.0
+bus = &"SFX"

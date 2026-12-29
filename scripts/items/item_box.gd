@@ -82,7 +82,7 @@ func _on_body_entered(body: Node2D) -> void:
 		equipped = kart.equip_item(fallback_item_type, effect_duration_override)
 
 	if equipped:
-		audio_coleta.play()
+		audio_coleta.play() ##<- Audio play coleta da caixa. 
 		_set_available(false)
 		item_collected.emit(self, kart)
 
