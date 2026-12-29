@@ -23,6 +23,7 @@ func _ready() -> void:
 	_apply_palette()
 	MenuMusic.play_menu_music()
 	_show_main()
+	$MainButtons/StartButton.grab_focus()
 	options.closed.connect(_on_backoptions_pressed)
 	$MainButtons/MultiplayerButton.pressed.connect(_on_multiplayer_pressed)
 
@@ -30,10 +31,10 @@ func _exit_tree() -> void:
 	_reset_navigation(false)
 
 func _apply_palette() -> void:
-	UIPalette.primary_button($MainButtons/StartButton)
-	UIPalette.secondary_button($MainButtons/Options)
-	UIPalette.secondary_button($MainButtons/Exit)
-	UIPalette.secondary_button($MainButtons/MultiplayerButton)
+	UIPalette.sprite_button($MainButtons/StartButton, "play")
+	UIPalette.sprite_button($MainButtons/MultiplayerButton, "multiplayer")
+	UIPalette.sprite_button($MainButtons/Options, "opcoes")
+	UIPalette.sprite_button($MainButtons/Exit, "sair")
 
 func _show_main() -> void:
 	main_buttons.visible = true

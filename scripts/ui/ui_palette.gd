@@ -59,3 +59,25 @@ static func place_color(place: int) -> Color:
 		2: return SILVER
 		3: return BRONZE
 		_: return TEXT_MUTED
+
+
+static func sprite_button(button: Button, action: String) -> void:
+	# A legenda já faz parte do sprite. Mantenha o texto para leitores de tela.
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var paths := {
+		"normal": "res://assets/interface/botao_%s.png",
+		"hover": "res://assets/interface/estados/botao_%s_foco.png",
+		"pressed": "res://assets/interface/estados/botao_%s_pressionado.png",
+		"disabled": "res://assets/interface/estados/botao_%s_desativado.png",
+	}
+	for state in paths:
+		var style := StyleBoxTexture.new()
+		style.texture = load(paths[state] % action)
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_stylebox_override("hover_pressed", button.get_theme_stylebox("pressed"))
+	for color in ["font_color", "font_hover_color", "font_pressed_color",
+			"font_disabled_color", "font_focus_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(color, Color.TRANSPARENT)
+	var focus := box(Color.TRANSPARENT, TEXT_LIGHT, 2)
+	focus.set_expand_margin_all(1)
+	button.add_theme_stylebox_override("focus", focus)
