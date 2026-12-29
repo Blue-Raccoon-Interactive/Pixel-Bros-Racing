@@ -12,6 +12,11 @@ const KART_SHADOW := preload("res://assets/interface/podio_lan_sombra.png")
 const ARROW_LEFT := "esquerda"
 const ARROW_RIGHT := "direita"
 const ATTRIBUTE_NAMES := {"speed": "VEL", "accel": "ACE", "handling": "CTR"}
+const ATTRIBUTE_ICONS := {
+	"speed": preload("res://assets/interface/podio_lan_velocidade.png"),
+	"accel": preload("res://assets/interface/podio_lan_aceleracao.png"),
+	"handling": preload("res://assets/interface/podio_lan_controle.png"),
+}
 const READY_COLOR := Color("#8bd5a2")
 const VIRTUAL_ADAPTER_MARKERS := [
 	"virtual", "vmware", "vbox", "hyper-v", "vethernet", "wsl", "docker",
@@ -116,15 +121,16 @@ func _build_karts() -> void:
 	_kart_name = label(center, "", Rect2(190, 323, 156, 34), 19)
 	_kart_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for key: String in ATTRIBUTE_NAMES:
-		var y := 370 + _bars.size() * 30
-		label(center, ATTRIBUTE_NAMES[key], Rect2(188, y - 4, 40, 24), 15)
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
+		var y := 371 + _bars.size() * 34
+		texture_rect(center, ATTRIBUTE_ICONS[key], Rect2(174, y - 2, 20, 20))
+		label(center, ATTRIBUTE_NAMES[key], Rect2(199, y - 4, 36, 24), 15)
+		var bar := TextureProgressBar.new()
 		bar.max_value = 1.0
 		bar.step = 0.0
-		bar.add_theme_stylebox_override("background", UIPalette.box(UIPalette.TEXT_DARK, UIPalette.TEXT_DARK, 0))
-		bar.add_theme_stylebox_override("fill", UIPalette.box(UIPalette.GOLD, UIPalette.GOLD, 0))
-		place(center, bar, Rect2(231, y, 113, 13))
+		bar.texture_under = preload("res://assets/interface/podio_lan_barra_fundo.png")
+		bar.texture_progress = preload("res://assets/interface/podio_lan_barra_carga.png")
+		bar.nine_patch_stretch = true
+		place(center, bar, Rect2(242, y, 120, 16))
 		_bars[key] = bar
 	_arrows.append(_arrow(center, ARROW_LEFT, Rect2(26, 209, 58, 62), _move_kart.bind(-1), "Kart anterior"))
 	_arrows.append(_arrow(center, ARROW_RIGHT, Rect2(453, 209, 58, 62), _move_kart.bind(1), "Próximo kart"))
