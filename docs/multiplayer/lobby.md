@@ -2,18 +2,24 @@
 
 No menu principal, abra **Multiplayer → Criar sala** ou **Multiplayer → Entrar na sala**. Uma sala aceita de dois a seis participantes para iniciar, incluindo o host. A porta UDP padrão é `7000`. Os nomes aceitam de 1 a 16 caracteres, com letras, números, espaços internos, ponto, hífen ou sublinhado.
 
-O host e os clientes precisam usar uma build com a versão 3 do protocolo LAN.
+O host e os clientes precisam usar uma build com a versão 4 do protocolo LAN.
 
 O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` em **IP do host**, o formulário preenche os dois campos. Um endereço inserido sem porta mantém o valor atual de **Porta UDP**.
 
 ## Arquitetura
 
-- `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, prontidão e fase.
-- A admissão, o início e a lista de participantes usam RPCs confiáveis. A admissão valida a versão do protocolo (`3`), o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica o estado da sala ou autoriza o início.
+- `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, preenchimento com IA, prontidão e fase.
+- A admissão, o início e a lista de participantes usam RPCs confiáveis. A admissão valida a versão do protocolo (`4`), o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica o estado da sala ou autoriza o início.
 - `LobbyCatalog` usa os karts e atributos existentes e cruza o catálogo de pistas com as cenas disponíveis e suas miniaturas. O Autódromo é a pista disponível. Karts podem ser escolhidos por mais de um jogador.
 - `multiplayer_menu.tscn` contém os painéis de criação e entrada. `lobby.tscn` contém seis slots, seleção pessoal de kart e o painel da pista. As telas usam `UIPalette`, fonte, sprites e áudio do jogo, com escala proporcional a partir de 1280×720. A seleção single-player continua em `selection.tscn`.
 - No menu principal, **Iniciar jogo**, **Multiplayer**, **Opções** e **Sair** compartilham o controle de navegação. A primeira ação válida bloqueia as demais até concluir a transição. Se o carregamento falhar, o menu reativa os botões e restaura o foco anterior.
-- Entradas, saídas e mudanças de pista invalidam a prontidão de todos. A troca de kart invalida a prontidão do jogador que a fez. O host pode iniciar quando há pelo menos dois participantes e todos estão prontos. Ao sair ou perder a sessão, o lobby descarta jogadores, revisões, fase e dados da tentativa anterior.
+- Entradas, saídas, mudanças de pista e alterações no preenchimento com IA invalidam a prontidão de todos. A troca de kart invalida a prontidão do jogador que a fez. O host pode iniciar quando há pelo menos dois participantes e todos estão prontos. Ao sair ou perder a sessão, o lobby descarta jogadores, revisões, fase e dados da tentativa anterior.
+
+## Preenchimento de vagas com IA
+
+No painel da pista, o host pode alternar **PREENCHER COM IA: SIM/NÃO**. Por padrão, a opção está desativada em toda nova sala. Quando ativada, a interface mostra a quantidade de IAs previstas nas vagas livres; elas ainda podem ser ocupadas por jogadores reais. Os clientes veem a opção em modo somente leitura.
+
+Ao iniciar, o host instancia IA para completar a grade até seis. A quantidade depende das vagas efetivamente livres naquele momento. A opção fica bloqueada durante o início e a corrida; o host continua sendo o único a simular a IA.
 
 ## Início sincronizado
 

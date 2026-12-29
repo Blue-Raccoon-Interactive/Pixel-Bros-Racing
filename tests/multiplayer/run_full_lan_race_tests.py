@@ -8,7 +8,7 @@ import argparse
 from time import sleep
 
 from run_lobby_tests import (
-    LOADING, RACING, MENU, MAIN, SINGLE_PLAYER, SINGLE_RACE, cluster, open_room, ready_all, roster,
+    LOADING, RACING, MENU, MAIN, SINGLE_PLAYER, SINGLE_RACE, cluster, open_room, ready_all, roster, converge,
     assert_racing, assert_offline,
 )
 
@@ -49,12 +49,14 @@ def lap_sequence(host, clients, racer, loops, expected):
         assert host.read()["race"]["rules"]["state"]["finished"] == expected
 
 
-def create_match(host, clients, fill=0):
+def create_match(host, clients, fill=False, late=None):
     port = open_room(host)
-    host.send("fill_ai", value=fill)
+    assert not host.state["snapshot"]["fill_with_ai"]
     for i, client in enumerate(clients):
         client.send("join", port=port, name=f"Piloto {i+1}")
         roster(host, clients[:i+1])
+    if fill:
+        verify_lobby_ai(host, clients, port, late)
     ready_all(host, clients)
     for peer in [host, *clients]:
         peer.send("watch_race")
@@ -73,7 +75,7 @@ def create_match(host, clients, fill=0):
     if fill:
         waiting_grid = observe(host, lambda r: host.state["phase"] == RACING
                                and r["rules"]["countdown"] == "AGUARDANDO..."
-                               and len(r["karts"]) == fill, "barreira de grade IA")
+                               and len(r["karts"]) == 6, "barreira de grade IA")
         assert waiting_grid["rules"]["grid_acks"] == 0 and not waiting_grid["active"]
     assert_racing(host, clients)
     for peer in [host, *clients]:
@@ -90,6 +92,50 @@ def create_match(host, clients, fill=0):
         assert race["rules"]["total_laps"] == 3
         assert race["rules"]["checkpoint_monitoring"] == (peer is host)
         assert all(k["physics"] == (peer is host) for k in race["karts"].values())
+        assert len(race["karts"]) == (6 if fill else len(clients) + 1)
+
+
+def verify_lobby_ai(host, clients, port, late):
+    for peer in [host, *clients]:
+        peer.send("show_lobby_ui")
+        ui = peer.await_state(lambda s: "lobby_ai_ui" in s, "lobby real")["lobby_ai_ui"]
+        assert ui["host_control"] == (peer is host)
+        assert ui["text"] == "PREENCHER COM IA: NÃO" and ui["preview_count"] == 0 and ui["fits"]
+    ready_all(host, clients)
+    before = roster(host, clients)
+    clients[0].send("fill_ai", value=True)
+    assert roster(host, clients) == before
+    host.send("toggle_ai_ui")
+    enabled = converge(host, clients, lambda s: s["fill_with_ai"], "IA habilitada pelo botão real")
+    assert enabled["config_revision"] == before["config_revision"] + 1
+    assert not any(p["ready"] for p in enabled["players"].values())
+    assert host.state["lobby_ai_ui"]["start_disabled"]
+    for peer in [host, *clients]:
+        ui = peer.read()["lobby_ai_ui"]
+        assert ui["text"] == "PREENCHER COM IA: SIM (4)" and ui["preview_count"] == 4
+    host.send("fill_ai", value=True)
+    assert roster(host, clients) == enabled  # mesmo valor não invalida novamente
+    host.send("toggle_ai_ui")
+    disabled = converge(host, clients, lambda s: not s["fill_with_ai"], "IA desabilitada pelo botão")
+    assert disabled["config_revision"] == enabled["config_revision"] + 1
+    for peer in [host, *clients]:
+        assert peer.state["lobby_ai_ui"]["preview_count"] == 0
+    host.send("toggle_ai_ui")
+    converge(host, clients, lambda s: s["fill_with_ai"], "IA reabilitada")
+    if late:
+        late.send("join", port=port, name="Chegou depois")
+        joined = roster(host, [*clients, late])
+        assert joined["fill_with_ai"]
+        for peer in [host, *clients]:
+            assert peer.state["lobby_ai_ui"]["text"] == "PREENCHER COM IA: SIM (3)"
+            assert peer.state["lobby_ai_ui"]["preview_count"] == 3
+        late.send("leave")
+        assert_offline(late)
+        left = roster(host, clients)
+        assert left["fill_with_ai"]
+        for peer in [host, *clients]:
+            assert peer.state["lobby_ai_ui"]["preview_count"] == 4
+    print("OK - lobby: opção host, clientes somente leitura, revisão/prontidão e vagas livres")
 
 
 def test_full(godot):
@@ -150,27 +196,35 @@ def test_full(godot):
 
 def test_ai(godot):
     with cluster(godot) as spawn:
-        host, client = spawn("host"), spawn("client")
-        create_match(host, [client], fill=4)
-        h = observe(host, lambda r: len(r["karts"]) == 4, "IA no host")
-        c = observe(client, lambda r: len(r["karts"]) == 4, "réplicas IA")
+        host, client, late = spawn("host"), spawn("client"), spawn("late")
+        create_match(host, [client], fill=True, late=late)
+        host.send("fill_ai", value=False)
+        assert roster(host, [client])["fill_with_ai"]  # congelada durante corrida
+        h = observe(host, lambda r: len(r["karts"]) == 6, "IA no host")
+        c = observe(client, lambda r: len(r["karts"]) == 6, "réplicas IA")
         assert set(h["karts"]) == set(c["karts"])
-        assert set(h["karts"]) >= {"-1", "-2"}
-        for key in ("-1", "-2"):
+        ai_ids = {"-1", "-2", "-3", "-4"}
+        assert set(h["karts"]) >= ai_ids
+        for key in ai_ids:
             assert h["karts"][key]["ai"] and not c["karts"][key]["ai"]
             assert h["karts"][key]["race_id"] == c["karts"][key]["race_id"] == int(key)
             assert h["karts"][key]["id"] == c["karts"][key]["id"]
             assert h["karts"][key]["physics"] and not c["karts"][key]["physics"]
-        print(f"  IDs replicados: {sorted(h['karts'])}; AI somente no host: -1, -2")
+        print(f"  IDs replicados: {sorted(h['karts'])}; IA somente no host: -1, -2, -3, -4")
         observe(host, lambda r: any(sum(v*v for v in r["karts"][key]["velocity"]) > 100
-                                    for key in ("-1", "-2")), "IA em movimento")
+                                    for key in ai_ids), "IA em movimento")
         observe(client, lambda r: any(sum(v*v for v in r["karts"][key]["velocity"]) > 100
-                                      for key in ("-1", "-2")), "movimento da IA replicado")
+                                      for key in ai_ids), "movimento da IA replicado")
         host.send("race_options", value=True)
         assert not host.read()["race"]["rules"]["paused"]
         host.send("race_options", value=False)
         host.send("leave")
         assert_offline(client)
+        assert_offline(host)
+        host.await_state(lambda s: s["scene"] == MENU, "retorno do host")
+        open_room(host)
+        assert not host.state["snapshot"]["fill_with_ai"]
+        host.send("leave")
     print("OK - grade preenchida, IDs e modelos iguais, IA e física exclusivamente no host")
 
 

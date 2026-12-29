@@ -28,10 +28,6 @@ const GRID_ACK_TIMEOUT := 8.0
 @export_range(0, 500, 1) var remote_buffer_ms := 100
 @export_range(0, 500, 1) var local_buffer_ms := 33
 
-@export_group("Corrida completa")
-## Total de karts na grade. As vagas livres são preenchidas com IA, simulada só no host. 0 = sem IA.
-@export_range(0, 6, 1) var fill_to_racers := 0
-
 @onready var _grid: Node2D = $Karts
 
 # Jogadores usam o peer id (> 0). Karts de IA usam IDs negativos (-1, -2...), iguais em todas as máquinas.
@@ -54,6 +50,7 @@ var _track: RaceTrack
 var _race_manager: RaceManager
 var _hud: Hud
 var _human_slots: Array[int] = []
+var _fill_with_ai := false
 var _ai_info: Array[Dictionary] = []
 var _ai_received := false
 var _grid_acks: Dictionary = {}
@@ -64,8 +61,10 @@ var _state_cooldown := 0.0
 
 
 func configure(snapshot: Dictionary, track_scene: PackedScene) -> bool:
-	if _room_id != 0 or track_scene == null:
+	if _room_id != 0 or track_scene == null or not snapshot.get("fill_with_ai") is bool:
 		return false
+	# Configuração congelada no lobby, não mais uma propriedade do Inspector.
+	_fill_with_ai = snapshot.fill_with_ai
 	var track_node := track_scene.instantiate()
 	if not track_node is RaceTrack:
 		track_node.free()
@@ -323,7 +322,9 @@ func _client_peers() -> PackedInt32Array:
 # ---------- IA (somente o host simula) ----------
 
 func _spawn_ai_karts() -> void:
-	var wanted := mini(fill_to_racers, MAX_RACERS) - _human_slots.size()
+	if not _fill_with_ai:
+		return
+	var wanted := MAX_RACERS - _human_slots.size()
 	if wanted <= 0 or _track == null:
 		return
 
@@ -380,7 +381,8 @@ func _receive_ai_roster(room_id: Variant, start_id: Variant, roster: Variant) ->
 
 
 func _apply_ai_roster(roster: Variant) -> bool:
-	if not roster is Array or roster.size() + _human_slots.size() > MAX_RACERS:
+	if not roster is Array or roster.size() + _human_slots.size() > MAX_RACERS \
+			or (not _fill_with_ai and not roster.is_empty()):
 		return false
 	var positions := _track.get_start_positions()
 	var used_slots := _human_slots.duplicate()

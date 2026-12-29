@@ -23,7 +23,6 @@ var _motion_ms := -1.0
 var _frame_probe: Dictionary = {}
 var _contacts: Dictionary = {}
 var _held_snapshot: Array = []
-var _fill_to_racers := 0
 var _checkpoint_done := 0
 var _delay_grid_ack := false
 
@@ -44,7 +43,6 @@ func _setup() -> void:
 	_lobby.session_ended.connect(_on_ending)
 	_network.connection_state_changed.connect(func(_state: int): _queue_report())
 	scene_changed.connect(_queue_report)
-	node_added.connect(_configure_test_grid)
 	process_frame.connect(_poll_command)
 	process_frame.connect(_observe_race)
 	if DisplayServer.get_name() != "headless":
@@ -104,7 +102,11 @@ func _poll_command() -> void:
 		"watch_race":
 			_watch_race = command.get("value", true)
 		"fill_ai":
-			_fill_to_racers = int(command.value)
+			_lobby.set_fill_with_ai(command.value)
+		"show_lobby_ui":
+			change_scene_to_file("res://scenes/ui/lobby.tscn")
+		"toggle_ai_ui":
+			current_scene._ai_button.pressed.emit()
 		"checkpoint":
 			await _visit_checkpoint(command)
 			_checkpoint_done = _sequence
@@ -195,11 +197,6 @@ func _poll_command() -> void:
 		"quit":
 			quit()
 	_queue_report()
-
-
-func _configure_test_grid(node: Node) -> void:
-	if node is LanRace:
-		node.fill_to_racers = _fill_to_racers
 
 
 ## Teleporta exclusivamente no processo de teste autoridade e aguarda sinais
@@ -524,6 +521,22 @@ func _report() -> void:
 	if scene_path == MENU and current_scene._join_form.panel.visible:
 		var form: Dictionary = current_scene._join_form
 		state["join_form"] = {"address": form.address.text, "port": form.port.text, "status": form.status.text}
+	if scene_path == "res://scenes/ui/lobby.tscn" and not _lobby.get_snapshot().is_empty():
+		var scene := current_scene
+		var ai_button: Button = scene._ai_button
+		var ai_status: Label = scene._ai_status
+		var preview_count := 0
+		for row: Dictionary in scene._slots:
+			if row.role.text == "IA prevista":
+				preview_count += 1
+		state["lobby_ai_ui"] = {
+			"host_control": ai_button != null,
+			"text": ai_button.text if ai_button != null else ai_status.text,
+			"disabled": ai_button.disabled if ai_button != null else true,
+			"preview_count": preview_count,
+			"start_disabled": scene._start_button.disabled if scene._start_button != null else true,
+			"fits": ai_button == null or ai_button.get_rect().end.y <= scene._status.get_rect().position.y + 0.1,
+		}
 	if current_scene is LanRace:
 		state["race"] = _race_state(current_scene)
 	if scene_path == SINGLE_RACE:
