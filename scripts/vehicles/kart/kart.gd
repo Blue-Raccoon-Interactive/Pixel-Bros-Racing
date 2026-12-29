@@ -35,6 +35,9 @@ signal item_used(item: ItemData)
 @onready var drift_marks: KartDriftMarks = get_node_or_null("DriftMarks") as KartDriftMarks
 @onready var presentation: KartPresentation = get_node_or_null("Presentation") as KartPresentation
 
+## ID estável na corrida LAN: peer ID humano, negativo para IA; 0 no single-player.
+var race_id: int = 0
+
 var surface_multiplier: float = 1.0
 var steer_input: float = 0.0
 var throttle_input: float = 0.0

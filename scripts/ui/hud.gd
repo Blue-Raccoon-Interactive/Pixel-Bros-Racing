@@ -1,6 +1,10 @@
 class_name Hud
 extends CanvasLayer
 
+## Em LAN, a saída precisa encerrar a sessão pelo LobbyManager; não troca de cena diretamente.
+signal leave_requested
+var lan_mode := false
+
 ## Gerenciador da corrida que este HUD acompanha.
 @export var race_manager: RaceManager
 
@@ -92,6 +96,10 @@ func _ready() -> void:
 
 	if retry_button != null:
 		retry_button.pressed.connect(_on_retry_pressed)
+		if lan_mode:
+			retry_button.hide()
+	if lan_mode:
+		menu_button.text = "ENCERRAR SALA" if multiplayer.is_server() else "SAIR DA SALA"
 
 	if menu_button != null:
 		menu_button.pressed.connect(_on_menu_pressed)
@@ -231,7 +239,8 @@ func _open_options() -> void:
 	_previous_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	options_menu.show()
-	get_tree().paused = true
+	if not lan_mode:
+		get_tree().paused = true
 
 
 func _close_options() -> void:
@@ -496,6 +505,8 @@ func _on_finish_results_updated(finished_karts: Array[Kart]) -> void:
 
 
 func _on_retry_pressed() -> void:
+	if lan_mode:
+		return
 	_set_buttons_disabled(true)
 	await _play_ui_sound(retry_sound)
 	get_tree().paused = false
@@ -506,6 +517,9 @@ func _on_retry_pressed() -> void:
 
 
 func _on_menu_pressed() -> void:
+	if lan_mode:
+		leave_requested.emit()
+		return
 	if main_menu_scene.is_empty():
 		push_warning("Hud: main_menu_scene não foi definido no Inspector.")
 		return
@@ -527,7 +541,8 @@ func _open_exit_confirm() -> void:
 	_previous_mouse_mode = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	exit_confirm.show()
-	get_tree().paused = true
+	if not lan_mode:
+		get_tree().paused = true
 
 
 func _close_exit_confirm() -> void:
@@ -537,6 +552,9 @@ func _close_exit_confirm() -> void:
 
 
 func _on_exit_yes() -> void:
+	if lan_mode:
+		leave_requested.emit()
+		return
 	var target := main_menu_scene
 	if target.is_empty():
 		target = "res://scenes/main/main_menu.tscn"
@@ -552,6 +570,7 @@ func _render_finished_list(finished_karts: Array[Kart]) -> void:
 	_update_result_title(finished_karts)
 
 	for child in standings_list.get_children():
+		standings_list.remove_child(child)
 		child.queue_free()
 
 	for i in finished_karts.size():
@@ -642,9 +661,18 @@ func _update_result_title(finished_karts: Array[Kart]) -> void:
 		return
 
 	var player_rank := player_index + 1
+	if lan_mode and finished_karts.size() < race_manager.get_standings().size():
+		title_label.text = "AGUARDANDO PILOTOS"
+		title_label.add_theme_color_override("font_color", COLOR_GOLD)
+		return
 	if player_rank <= 3:
 		title_label.text = "VITORIA!"
 		title_label.add_theme_color_override("font_color", COLOR_GOLD)
 	else:
 		title_label.text = "TENTE DE NOVO"
 		title_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+
+
+## Mantém a simulação e a rede rodando durante menus locais da partida LAN.
+func lan_controls_blocked() -> bool:
+	return options_menu.visible or exit_confirm.visible or results_panel.visible

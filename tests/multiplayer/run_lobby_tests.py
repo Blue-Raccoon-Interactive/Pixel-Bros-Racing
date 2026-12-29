@@ -251,9 +251,14 @@ def test_room(godot):
         departing.send("join", port=port, name="Jogador voltou")
         clients.append(departing)
         assert "Jogador voltou" in {player["name"] for player in roster(host, clients)["players"].values()}
+        host.send("fill_ai", value=True)
+        converge(host, clients, lambda s: s["fill_with_ai"], "IA habilitada com sala cheia")
         ready_all(host, clients)
+        host.send("watch_race")
         host.send("start")
-        assert_racing(host, clients)
+        assert assert_racing(host, clients)["fill_with_ai"]
+        full_grid = host.await_state(lambda s: s.get("race", {}).get("active"), "grade cheia sem IA")
+        assert set(full_grid["race"]["karts"]) == set(full_grid["snapshot"]["players"])
         host.send("leave")
         for peer in [host, *clients]:
             assert_offline(peer)
@@ -267,7 +272,7 @@ def test_admission(godot):
             client.send("join", port=port, name=name)
             assert_offline(client, "failure", "1 a 16 caracteres")
         baseline = host.state["snapshot"]
-        for version, request_id, name in (("2", 9, "Válido"), (1, 9, "Válido"), (2, -1, "Válido"), (2, 9, [])):
+        for version, request_id, name in (("4", 9, "Válido"), (3, 9, "Válido"), (4, -1, "Válido"), (4, 9, [])):
             client.send("raw_join", port=port)
             client.await_state(lambda state: state["network"] == 3, "conexão sem admissão")
             client.send("pending_request", room_id=baseline["room_id"])

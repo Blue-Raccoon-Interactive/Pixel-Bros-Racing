@@ -23,6 +23,8 @@ var _motion_ms := -1.0
 var _frame_probe: Dictionary = {}
 var _contacts: Dictionary = {}
 var _held_snapshot: Array = []
+var _checkpoint_done := 0
+var _delay_grid_ack := false
 
 
 func _initialize() -> void:
@@ -99,6 +101,30 @@ func _poll_command() -> void:
 			_lobby.start_game()
 		"watch_race":
 			_watch_race = command.get("value", true)
+		"fill_ai":
+			_lobby.set_fill_with_ai(command.value)
+		"show_lobby_ui":
+			change_scene_to_file("res://scenes/ui/lobby.tscn")
+		"toggle_ai_ui":
+			current_scene._ai_button.pressed.emit()
+		"checkpoint":
+			await _visit_checkpoint(command)
+			_checkpoint_done = _sequence
+		"delay_grid_ack":
+			_delay_grid_ack = true
+		"local_fake_checkpoint":
+			var race := current_scene as LanRace
+			var manager := race._race_manager
+			manager._on_checkpoint_passed(manager.checkpoints[0], manager.kart)
+		"race_options":
+			var race := current_scene as LanRace
+			if command.value:
+				race._hud._open_options()
+			else:
+				race._hud._close_options()
+		"race_exit":
+			var race := current_scene as LanRace
+			race._hud._on_menu_pressed()
 		"drive":
 			_drive(command)
 		"silence_inputs":
@@ -171,6 +197,36 @@ func _poll_command() -> void:
 		"quit":
 			quit()
 	_queue_report()
+
+
+## Teleporta exclusivamente no processo de teste autoridade e aguarda sinais
+## reais de body_entered do checkpoint. Não injeta progresso na produção.
+func _visit_checkpoint(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var racer: Kart
+	var manager: RaceManager
+	if race != null:
+		assert(race._local_peer == 1)
+		manager = race._race_manager
+		racer = race._karts[int(command.peer)]
+	else:
+		assert(current_scene.scene_file_path == SINGLE_RACE)
+		manager = current_scene.get_node("RaceManager") as RaceManager
+		racer = manager.kart
+	var checkpoint: Area2D = manager.checkpoints[int(command.index)]
+	var was_active := racer.is_physics_processing()
+	racer.set_physics_process(false)
+	racer.velocity = Vector2.ZERO
+	racer.set_controls(0.0, 0.0)
+	# Sai de todas as áreas antes de atravessar novamente um checkpoint.
+	racer.global_position = Vector2(100000, 100000)
+	for i in 3:
+		await physics_frame
+	racer.global_position = checkpoint.global_position
+	for i in 4:
+		await physics_frame
+	if not manager.uses_network_ids or not manager.is_racer_finished(racer):
+		racer.set_physics_process(was_active)
 
 
 func _drive(command: Dictionary) -> void:
@@ -298,8 +354,38 @@ func _race_state(race: LanRace) -> Dictionary:
 			"samples": 0 if replica == null else replica._samples.size(),
 			"contacts": _contacts.get(peer, {}),
 			"impulse": kart.effects.external_velocity.length(),
+			"race_id": kart.race_id,
+			"ai": kart.find_children("*", "Node", false, false).any(func(child: Node) -> bool: return child is AiController),
+		}
+	var rules := {}
+	if is_instance_valid(race._race_manager) and race._room_id != 0:
+		var manager := race._race_manager
+		var hud := race._hud
+		var rows: Array[String] = []
+		for row in hud.standings_list.get_children():
+			rows.append(row.get_child(0).get_child(1).text)
+		rules = {
+			"state": manager.get_network_state(),
+			"lap": manager.get_current_lap(manager.kart),
+			"rank": manager.get_kart_placement(manager.kart),
+			"finished": manager.is_finished,
+			"countdown": hud.countdown_label.text,
+			"results": hud.results_panel.visible,
+			"rows": rows,
+			"hud_lap": hud.lap_label.text,
+			"hud_rank": hud.position_label.text,
+			"retry": hud.retry_button.visible,
+			"paused": paused,
+			"options": hud.options_menu.visible,
+			"grid_acks": race._grid_acks.size(),
+			"checkpoint_done": _checkpoint_done,
+			"checkpoint_monitoring": manager.checkpoints[0].monitoring,
+			"checkpoints": manager.checkpoints.size(),
+			"total_laps": manager.total_laps,
+			"mirror": manager.is_mirror,
 		}
 	return {
+		"rules": rules,
 		"active": race._active, "local": str(race._local_peer), "karts": karts,
 		"revision": race._roster_revision, "snapshot_time": race._last_snapshot_at,
 		"motion_ms": _motion_ms, "frame": _frame_probe, "display": DisplayServer.get_name(),
@@ -374,6 +460,9 @@ func _on_snapshot_changed() -> void:
 		_delay_phase = -1
 		# Suspende apenas esta instância antes do ACK para simular um participante sem resposta.
 		OS.delay_msec(1500)
+	if _delay_grid_ack and _lobby.phase == _lobby.Phase.RACING:
+		_delay_grid_ack = false
+		OS.delay_msec(1300)
 	_queue_report()
 
 
@@ -432,11 +521,37 @@ func _report() -> void:
 	if scene_path == MENU and current_scene._join_form.panel.visible:
 		var form: Dictionary = current_scene._join_form
 		state["join_form"] = {"address": form.address.text, "port": form.port.text, "status": form.status.text}
+	if scene_path == "res://scenes/ui/lobby.tscn" and not _lobby.get_snapshot().is_empty():
+		var scene := current_scene
+		var ai_button: Button = scene._ai_button
+		var ai_status: Label = scene._ai_status
+		var preview_count := 0
+		for row: Dictionary in scene._slots:
+			if row.role.text == "IA prevista":
+				preview_count += 1
+		state["lobby_ai_ui"] = {
+			"host_control": ai_button != null,
+			"text": ai_button.text if ai_button != null else ai_status.text,
+			"disabled": ai_button.disabled if ai_button != null else true,
+			"preview_count": preview_count,
+			"start_disabled": scene._start_button.disabled if scene._start_button != null else true,
+			"fits": ai_button == null or ai_button.get_rect().end.y <= scene._status.get_rect().position.y + 0.1,
+		}
 	if current_scene is LanRace:
 		state["race"] = _race_state(current_scene)
 	if scene_path == SINGLE_RACE:
-		var kart: Kart = current_scene.get_node("RaceManager").kart
+		var manager := current_scene.get_node("RaceManager") as RaceManager
+		var kart := manager.kart
 		state["single_race"] = {
+			"checkpoint_done": _checkpoint_done,
+			"active": manager.has_started,
+			"checkpoints": manager.checkpoints.size(),
+			"progress": manager._progress_by_kart.get(kart.get_instance_id(), 0),
+			"lap": manager.get_current_lap(kart),
+			"finished": manager.is_finished,
+			"results": manager.hud.results_panel.visible if is_instance_valid(manager.hud) else false,
+			"retry": manager.hud.retry_button.visible if is_instance_valid(manager.hud) else false,
+			"local_id": kart.race_id,
 			"x": kart.global_position.x, "speed": kart.velocity.length(),
 			"controller": kart.has_node("PlayerController"),
 			"camera": root.get_camera_2d() == kart.get_node("Camera2D"),

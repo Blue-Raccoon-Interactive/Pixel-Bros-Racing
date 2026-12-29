@@ -1,0 +1,40 @@
+Pixel Bros Racing — evidências automáticas da corrida LAN completa
+Data: 2026-12-29
+Base: 4e08c3bb7caefb8295acac0e56823fa5744e3e0b
+Ambiente: Linux, loopback ENet, Godot 4.8.stable.official.6b1d9928d
+
+1. Nova suíte: python -B tests/multiplayer/run_full_lan_race_tests.py --godot godot
+  Ordem de chegada (IDs de rede): [1, 1255225191]; checkpoints validados: {'1': 19, '1255225191': 19}; HUD: HOST, PILOTO 1
+OK - barreira, largada, 3 voltas, ordem/HUD/resultados iguais, saída antes/depois da chegada
+  IDs replicados: ['-1', '-2', '1', '327057647']; AI somente no host: -1, -2
+OK - grade preenchida, IDs e modelos iguais, IA e física exclusivamente no host
+OK - single-player: largada, controlador/camera, 3 voltas e resultados com repetir
+
+2. Regressão do lobby: python -B tests/multiplayer/run_lobby_tests.py --godot godot
+OK - 2–6 participantes, lotação, RPCs, prontidão, karts e início com seis
+OK - validação e timeout de admissão em ambos os lados
+OK - timeout de preparação, autorização e confirmação
+OK - queda do host, reuso, início com dois e bloqueio de entrada
+OK - menu principal, Multiplayer, Options, seleção e início single-player
+OK - formulário de entrada, colagem de IPv4 e validação ao conectar
+OK - prioridade do primeiro comando do menu, entradas concorrentes e recuperação
+7 cenários passaram.
+
+3. Regressão do movimento: python -B tests/multiplayer/run_lan_race_tests.py --godot godot --suite headless
+HEADLESS
+OK - dois a seis karts, barreira, controles simultâneos, saídas, perda de cliente, snapshots antigos e reutilização
+  Impulso do kart atingido no primeiro contato inverso: 0.00 px/s
+  host: n=7, mediana=33.2 ms, mín./máx.=25.1/38.2 ms
+  client: n=7, mediana=99.7 ms, mín./máx.=69.8/100.8 ms
+  Perda abrupta do host com prazo padrão do ENet: 10.6 s
+OK - duas instâncias, física, apresentação e responsividade
+
+4. Rede simulada (regressão #52): python -B tests/multiplayer/run_lan_race_tests.py --godot godot --suite impaired
+REDE SIMULADA
+  Impulso do kart atingido no primeiro contato inverso: 0.00 px/s
+  host: n=7, mediana=33.5 ms, mín./máx.=7.3/42.1 ms
+  client: n=7, mediana=217.6 ms, mín./máx.=200.9/249.1 ms
+  Proxy UDP: 1581 datagramas entregues, 210 descartados
+OK - atraso de 45–75 ms por sentido e 12% de perda configurada em loopback
+
+Observação: três voltas validadas com travessia determinística das áreas de checkpoint no driver de testes, não por pilotagem humana contínua. Falta a validação gráfica manual, em máquinas LAN distintas, na versão Godot 4.7 da equipe.
