@@ -176,13 +176,13 @@ animations = [{
 [node name="Kart" unique_id=645485632 instance=ExtResource("1_72f8g")]
 kart_name = "Foguete"
 archetype = "Speedster"
-kart_sprite_texture = ExtResource("2_hiopq")
 max_speed = 490.0
 acceleration = 290.0
 rotation_speed = 2.2
 friction = 150.0
 grip = 650.0
 steer_full_speed = 130.0
+kart_sprite_texture = ExtResource("2_hiopq")
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_q7rdb")
@@ -206,3 +206,6 @@ exhaust_anchors = [NodePath("../ExhaustAnchor")]
 position = Vector2(-0.48, 14.785)
 scale = Vector2(1.3, 1.3)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="11" unique_id=1087429511]
+position = Vector2(-0.455, 2.045)

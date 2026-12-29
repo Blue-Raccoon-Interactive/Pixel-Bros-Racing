@@ -178,7 +178,6 @@ height = 24.0
 [node name="Kart" unique_id=645485632 instance=ExtResource("1_y2f2i")]
 kart_name = "Morcego Roxo"
 archetype = "Cornering Master"
-kart_sprite_texture = ExtResource("2_4db6y")
 max_speed = 410.0
 acceleration = 360.0
 rotation_speed = 2.8
@@ -186,6 +185,7 @@ friction = 170.0
 grip = 1000.0
 steer_full_speed = 100.0
 wall_speed_factor = 0.85
+kart_sprite_texture = ExtResource("2_4db6y")
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_k30cy")
@@ -208,3 +208,7 @@ exhaust_anchors = [NodePath("../ExhaustAnchor")]
 [node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
 position = Vector2(-0.515, 12.785)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="11" unique_id=1087429511]
+position = Vector2(-0.495, 0.695)
+scale = Vector2(1.4, 1.4)

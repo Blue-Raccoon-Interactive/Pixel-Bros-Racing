@@ -193,6 +193,14 @@ func reset_overlay() -> void:
 		pivot.modulate.a = 1.0
 		pivot.rotation_degrees = 0.0
 		pivot.scale = Vector2.ONE
+		
+
+func dismiss_for_kart(kart: Kart) -> void:
+	if not is_local_target(kart):
+		return
+	if not _is_active and not visible:
+		return
+	reset_overlay()
 
 
 func _get_overlay_viewport_size() -> Vector2:

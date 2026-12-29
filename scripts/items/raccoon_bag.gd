@@ -148,6 +148,12 @@ func _consume_for_kart(kart: Kart) -> void:
 	_tracked_karts.clear()
 
 	var hit_pos: Vector2 = global_position
+
+	if kart != null and is_instance_valid(kart):
+		if kart.has_method("try_absorb_hazard") and kart.call("try_absorb_hazard", self, hit_pos):
+			queue_free()
+			return
+
 	triggered.emit(kart, item_data, hit_pos)
 
 	_notify_hud_or_kart(kart, hit_pos)

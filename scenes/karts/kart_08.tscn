@@ -181,9 +181,16 @@ kart_sprite_texture = ExtResource("2_3bqyo")
 max_speed = 450.0
 acceleration = 365.0
 brake_force = 420.0
+reverse_max_speed = 150.0
 rotation_speed = 2.35
+friction = 160.0
 grip = 760.0
 steer_full_speed = 125.0
+wall_speed_factor = 0.8
+boost_steer_scale = 0.85
+kart_bump_impulse = 65.0
+kart_restitution = 0.16
+kart_continuous_push = 220.0
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=1540636759]
 sprite_frames = SubResource("SpriteFrames_tcsrv")
@@ -206,3 +213,6 @@ exhaust_anchors = [null]
 [node name="ExhaustAnchor" parent="." index="10" unique_id=998519847]
 position = Vector2(-0.325, 14.86)
 gizmo_extents = 0.0
+
+[node name="ShieldVisual" parent="." index="11" unique_id=1087429511]
+position = Vector2(-0.24, 1.595)

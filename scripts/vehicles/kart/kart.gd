@@ -3,6 +3,7 @@ extends CharacterBody2D
 
 signal item_equipped(item: ItemData)
 signal item_used(item: ItemData)
+signal shield_state_changed(active: bool, remaining_ratio: float, charges: int)
 
 @export_group("Identidade")
 @export var kart_name: String = "Kart"
@@ -26,9 +27,14 @@ signal item_used(item: ItemData)
 @export_range(0.0, 0.8, 0.02) var kart_restitution: float = 0.16
 @export var kart_continuous_push: float = 220.0
 
+@export_group("Escudo")
+@export var default_shield_data: ShieldItemData
+
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var engine_audio: AudioStreamPlayer2D = $EngineAudio
 @onready var brake_audio: AudioStreamPlayer2D = $BrakeAudio
+@onready var shield_visual: ShieldVisual = get_node_or_null("ShieldVisual") as ShieldVisual
+@onready var shield_audio: AudioStreamPlayer2D = get_node_or_null("ShieldAudio") as AudioStreamPlayer2D
 
 @onready var effects: KartEffects = get_node_or_null("Effects") as KartEffects
 @onready var inventory: KartInventory = get_node_or_null("Inventory") as KartInventory
@@ -41,6 +47,14 @@ var throttle_input: float = 0.0
 
 var _surface_zones: Array[GrassZone] = []
 var _was_colliding: bool = false
+
+var _shield_active: bool = false
+var _shield_time_left: float = 0.0
+var _shield_duration: float = 0.0
+var _shield_charges: int = 0
+var _shield_break_on_hit: bool = true
+var _shield_block_audio: AudioStream = null
+var _shield_expire_audio: AudioStream = null
 
 
 func _ready() -> void:
@@ -80,6 +94,7 @@ func _ensure_components() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_step_shield(delta)
 	_step_physics(delta)
 
 	var forward: Vector2 = Vector2.UP.rotated(rotation)
@@ -103,6 +118,8 @@ func use_item() -> bool:
 	return inventory.use_item(self)
 
 func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float, speed_multiplier: float = 1.0) -> void:
+	if try_absorb_hazard(null, global_position):
+		return
 	if effects != null:
 		var speed_cap: float = max_speed * surface_multiplier
 		effects.apply_oil_slick(duration, spin_speed, grip_scale, speed_multiplier, velocity, speed_cap)
@@ -110,7 +127,110 @@ func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float, spee
 func clear_item_effect() -> void:
 	inventory.clear_slot()
 	effects.clear_effects()
+	deactivate_shield(false)
 	item_used.emit(null)
+
+
+# --- Escudo ---
+
+func has_active_shield() -> bool:
+	return _shield_active and _shield_charges > 0
+
+
+func activate_shield(data: ShieldItemData = null) -> void:
+	_dismiss_raccoon_overlay()
+	_clear_oil_slick()
+	
+	var cfg: ShieldItemData = data if data != null else default_shield_data
+	var duration: float = cfg.duration if cfg != null else 6.0
+	var charges: int = maxi(cfg.max_hits if cfg != null else 1, 1)
+
+	_shield_active = true
+	_shield_duration = maxf(duration, 0.1)
+	_shield_time_left = _shield_duration
+	_shield_charges = charges
+	_shield_break_on_hit = cfg.break_on_hit if cfg != null else true
+	_shield_block_audio = cfg.block_audio if cfg != null else null
+	_shield_expire_audio = cfg.expire_audio if cfg != null else null
+
+	if shield_visual != null:
+		shield_visual.play_activate()
+		
+	if cfg != null and cfg.activate_audio != null:
+		_play_shield_audio(cfg.activate_audio)
+
+	shield_state_changed.emit(true, 1.0, _shield_charges)
+
+
+func _dismiss_raccoon_overlay() -> void:
+	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
+	for node in overlays:
+		if node is RaccoonHudOverlay:
+			var overlay := node as RaccoonHudOverlay
+			if overlay.is_local_target(self):
+				overlay.dismiss_for_kart(self)
+				
+
+func _clear_oil_slick() -> void:
+	if effects == null:
+		return
+	if effects.has_method("clear_oil_slick"):
+		effects.call("clear_oil_slick")
+	elif effects.is_oil_slick_active():
+		effects.clear_effects()
+
+## Retorna true se o escudo bloqueou o impacto (evitando stun/spin/overlay).
+func try_absorb_hazard(_source: Node = null, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
+	if not has_active_shield():
+		return false
+
+	if _shield_block_audio != null:
+		_play_shield_audio(_shield_block_audio)
+
+	if _shield_break_on_hit:
+		_shield_charges -= 1
+		if _shield_charges <= 0:
+			deactivate_shield(false)
+			return true
+
+	shield_state_changed.emit(true, clampf(_shield_time_left / maxf(_shield_duration, 0.1), 0.0, 1.0), _shield_charges)
+	return true
+
+
+func deactivate_shield(play_expire_sound: bool = false) -> void:
+	if not _shield_active:
+		return
+
+	_shield_active = false
+	_shield_time_left = 0.0
+	_shield_charges = 0
+
+	if shield_visual != null:
+		shield_visual.play_deactivate()
+
+	if play_expire_sound and _shield_expire_audio != null:
+		_play_shield_audio(_shield_expire_audio)
+
+	shield_state_changed.emit(false, 0.0, 0)
+
+
+func _step_shield(delta: float) -> void:
+	if not _shield_active:
+		return
+
+	_shield_time_left -= delta
+	if _shield_time_left <= 0.0:
+		deactivate_shield(true)
+		return
+
+	shield_state_changed.emit(true, clampf(_shield_time_left / _shield_duration, 0.0, 1.0), _shield_charges)
+
+
+func _play_shield_audio(stream: AudioStream) -> void:
+	if stream == null or shield_audio == null:
+		return
+	shield_audio.stream = stream
+	shield_audio.play()
 
 
 # --- Controles e Superfícies ---
@@ -281,9 +401,12 @@ func _resolve_kart_collision(collision: KinematicCollision2D, is_initial_hit: bo
 		var push_step: Vector2 = normal * (kart_continuous_push * delta)
 		apply_external_impulse(-push_step * my_share, 0.06)
 		other_kart.apply_external_impulse(push_step * other_share, 0.06)
-		
-		
-func trigger_raccoon_overlay(data: RaccoonBagItemData, _hit_pos: Vector2 = Vector2.ZERO) -> void:
+
+
+func trigger_raccoon_overlay(data: RaccoonBagItemData, hit_pos: Vector2 = Vector2.ZERO) -> void:
+	if try_absorb_hazard(null, hit_pos):
+		return
+
 	# Futuro gancho multiplayer:
 	# if multiplayer != null and multiplayer.has_multiplayer_peer():
 	#     var peer_id := get_multiplayer_authority()
