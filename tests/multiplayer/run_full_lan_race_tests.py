@@ -26,7 +26,7 @@ def sync_rules(host, clients, predicate, description):
     for client in clients:
         mirror = observe(client, lambda r: r["rules"]["state"] == expected, description)
         assert mirror["rules"]["mirror"]
-        assert mirror["rules"]["hud_rank"] == f'{mirror["rules"]["rank"]} th'
+        assert mirror["rules"]["hud_rank"] == f'{mirror["rules"]["rank"]}º'
     return expected
 
 

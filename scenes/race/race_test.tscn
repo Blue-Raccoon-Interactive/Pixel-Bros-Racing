@@ -6,6 +6,9 @@
 [ext_resource type="PackedScene" uid="uid://758i5vi4dbj2" path="res://scenes/ui/hud.tscn" id="4_coa1d"]
 [ext_resource type="Script" uid="uid://dbilpd2dltikj" path="res://scripts/race/race_manager.gd" id="5_asmxe"]
 [ext_resource type="PackedScene" uid="uid://fgiich262jpd" path="res://scenes/itens/item_box.tscn" id="6_item_sc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/race_pause_menu.tscn" id="7_pause"]
+[ext_resource type="PackedScene" uid="uid://dg6dmdmfequqc" path="res://scenes/ui/options_menu.tscn" id="8_options"]
+[ext_resource type="PackedScene" path="res://scenes/ui/race_results_panel.tscn" id="9_results"]
 
 [node name="Race" type="Node2D" unique_id=459071553]
 script = ExtResource("1_klov7")
@@ -44,8 +47,14 @@ position = Vector2(653, -614)
 [node name="Item10" parent="." unique_id=-84129691 instance=ExtResource("6_item_sc")]
 position = Vector2(-968, 295)
 
-[node name="Hud" parent="." unique_id=1128216421 node_paths=PackedStringArray("race_manager") instance=ExtResource("4_coa1d")]
-race_manager = NodePath("../RaceManager")
+[node name="Hud" parent="." unique_id=1128216421 instance=ExtResource("4_coa1d")]
+
+[node name="RaceResultsPanel" parent="." instance=ExtResource("9_results")]
+
+[node name="RacePauseMenu" parent="." instance=ExtResource("7_pause")]
+
+[node name="Options" parent="RacePauseMenu" instance=ExtResource("8_options")]
+visible = false
 
 [node name="RaceManager" type="Node" parent="." unique_id=2064843915 node_paths=PackedStringArray("kart")]
 script = ExtResource("5_asmxe")

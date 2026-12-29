@@ -119,12 +119,12 @@ func _poll_command() -> void:
 		"race_options":
 			var race := current_scene as LanRace
 			if command.value:
-				race._hud._open_options()
+				race._local_controls.options_button.pressed.emit()
 			else:
-				race._hud._close_options()
+				race._local_controls.options_menu.closed.emit()
 		"race_exit":
 			var race := current_scene as LanRace
-			race._hud._on_menu_pressed()
+			race._results._back.pressed.emit()
 		"drive":
 			_drive(command)
 		"silence_inputs":
@@ -361,8 +361,9 @@ func _race_state(race: LanRace) -> Dictionary:
 	if is_instance_valid(race._race_manager) and race._room_id != 0:
 		var manager := race._race_manager
 		var hud := race._hud
+		var results := race._results
 		var rows: Array[String] = []
-		for row in hud.standings_list.get_children():
+		for row in results._rows.get_children():
 			rows.append(row.get_child(0).get_child(1).text)
 		rules = {
 			"state": manager.get_network_state(),
@@ -370,13 +371,13 @@ func _race_state(race: LanRace) -> Dictionary:
 			"rank": manager.get_kart_placement(manager.kart),
 			"finished": manager.is_finished,
 			"countdown": hud.countdown_label.text,
-			"results": hud.results_panel.visible,
+			"results": results._overlay.visible,
 			"rows": rows,
 			"hud_lap": hud.lap_label.text,
 			"hud_rank": hud.position_label.text,
-			"retry": hud.retry_button.visible,
+			"retry": results._retry.visible,
 			"paused": paused,
-			"options": hud.options_menu.visible,
+			"options": race._local_controls.options_menu.visible,
 			"grid_acks": race._grid_acks.size(),
 			"checkpoint_done": _checkpoint_done,
 			"checkpoint_monitoring": manager.checkpoints[0].monitoring,
@@ -541,6 +542,7 @@ func _report() -> void:
 		state["race"] = _race_state(current_scene)
 	if scene_path == SINGLE_RACE:
 		var manager := current_scene.get_node("RaceManager") as RaceManager
+		var results := current_scene.get_node("RaceResultsPanel") as RaceResultsPanel
 		var kart := manager.kart
 		state["single_race"] = {
 			"checkpoint_done": _checkpoint_done,
@@ -549,8 +551,8 @@ func _report() -> void:
 			"progress": manager._progress_by_kart.get(kart.get_instance_id(), 0),
 			"lap": manager.get_current_lap(kart),
 			"finished": manager.is_finished,
-			"results": manager.hud.results_panel.visible if is_instance_valid(manager.hud) else false,
-			"retry": manager.hud.retry_button.visible if is_instance_valid(manager.hud) else false,
+			"results": results._overlay.visible,
+			"retry": results._retry.visible,
 			"local_id": kart.race_id,
 			"x": kart.global_position.x, "speed": kart.velocity.length(),
 			"controller": kart.has_node("PlayerController"),
