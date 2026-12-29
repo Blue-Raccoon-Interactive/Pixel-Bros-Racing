@@ -194,10 +194,10 @@ animations = [{
 }],
 "loop": 0,
 "name": &"start",
-"speed": 10.0
+"speed": 20.0
 }]
 
-[node name="Kart" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
+[node name="Kart2" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
 z_index = 1
 script = ExtResource("1_wuv3x")
 kart_name = null
@@ -258,6 +258,5 @@ position = Vector2(0, 14)
 [node name="ShieldVisual" type="AnimatedSprite2D" parent="." unique_id=1087429511]
 scale = Vector2(1.4, 1.4)
 sprite_frames = SubResource("SpriteFrames_cv07v")
-animation = &"loop"
-frame_progress = 0.065080665
+animation = &"start"
 script = ExtResource("10_tm1lm")
