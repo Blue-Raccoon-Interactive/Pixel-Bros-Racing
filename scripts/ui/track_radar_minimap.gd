@@ -138,11 +138,11 @@ func _get_rival_karts(player_kart: Kart) -> Array[Kart]:
 
 	if _race_manager != null:
 		for racer in _race_manager._all_karts():
-			if racer != null and is_instance_valid(racer) and racer != player_kart:
+			if racer != null and is_instance_valid(racer) and racer != player_kart and racer.visible:
 				rivals.append(racer)
 
-	if not rivals.is_empty():
-		return rivals
+		if _race_manager.uses_network_ids or not rivals.is_empty():
+			return rivals
 
 	for node in get_tree().get_nodes_in_group("race_kart"):
 		var kart := node as Kart

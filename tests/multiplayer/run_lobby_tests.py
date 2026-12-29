@@ -267,7 +267,7 @@ def test_admission(godot):
             client.send("join", port=port, name=name)
             assert_offline(client, "failure", "1 a 16 caracteres")
         baseline = host.state["snapshot"]
-        for version, request_id, name in (("2", 9, "Válido"), (1, 9, "Válido"), (2, -1, "Válido"), (2, 9, [])):
+        for version, request_id, name in (("3", 9, "Válido"), (2, 9, "Válido"), (3, -1, "Válido"), (3, 9, [])):
             client.send("raw_join", port=port)
             client.await_state(lambda state: state["network"] == 3, "conexão sem admissão")
             client.send("pending_request", room_id=baseline["room_id"])
