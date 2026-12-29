@@ -205,6 +205,16 @@ func _close_options() -> void:
 	options_menu.hide()
 	get_tree().paused = false
 	Input.mouse_mode = _previous_mouse_mode
+	options_button.grab_focus()
+
+
+func _input(event: InputEvent) -> void:
+	if get_tree().paused or not event.is_action_pressed(&"use_item"):
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	# Espaço também é ui_accept. Após voltar das opções, o item mantém prioridade.
+	if focused == options_button or focused == exit_button:
+		focused.release_focus()
 
 
 func _play_ui_sound(sound: AudioStream) -> void:

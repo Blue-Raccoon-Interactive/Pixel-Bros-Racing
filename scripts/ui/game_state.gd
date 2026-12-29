@@ -15,6 +15,15 @@ const TRACKS := [
 	{"name": "Cidade Noturna", "path": "res://scenes/tracks/track_01.tscn"},
 ]
 
+const GameSettings := preload("res://scripts/ui/game_settings.gd")
+
 var selected_kart: int = 3
 var selected_track: int = 0
 var has_selection: bool = false
+var settings: GameSettings
+
+
+func _ready() -> void:
+	var test_path := OS.get_environment("PIXEL_BROS_TEST_SETTINGS") if OS.is_debug_build() else ""
+	settings = GameSettings.new(test_path) if not test_path.is_empty() else GameSettings.new()
+	add_child(settings)

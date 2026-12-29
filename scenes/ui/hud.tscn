@@ -341,14 +341,6 @@ text = " JOGAR DE NOVO "
 
 [node name="OptionsMenu" parent="." unique_id=1984756273 instance=ExtResource("3_8qguk")]
 visible = false
-anchors_preset = 8
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = -225.75
-offset_top = -215.75
-offset_right = 225.75
-offset_bottom = 215.75
-grow_vertical = 2
 
 [node name="ExitConfirm" type="Label" parent="." unique_id=1341335766]
 anchors_preset = 8
