@@ -56,6 +56,10 @@ var _item_probe: UseProbe
 var _item_command_receipts: Dictionary[int, int] = {}
 var _item_hud_changes := 0
 var _single_item_used: Dictionary[String, String] = {}
+var _watch_effects := false
+var _effect_events: Dictionary = {}
+var _held_effect: Array = []
+var _hazard_result := false
 
 
 func _initialize() -> void:
@@ -161,6 +165,17 @@ func _poll_command() -> void:
 			_item_probe.succeeds = command.value
 		"item_grant":
 			_grant_item(command)
+		"watch_effects":
+			_watch_effects = true
+			_effect_events.clear()
+		"shield_hazard":
+			var race := current_scene as LanRace
+			assert(race._local_peer == 1)
+			_hazard_result = race._karts[int(command.peer)].try_absorb_hazard()
+		"hold_effect":
+			_hold_effect(int(command.peer), int(command.event))
+		"send_effect":
+			_send_effect(int(command.peer), command.get("overrides", {}))
 		"raw_item_use":
 			_send_raw_item_use(command.requests)
 		"replica_respawn_immediately":
@@ -441,15 +456,45 @@ func _grant_item(command: Dictionary) -> void:
 		return
 	assert(race._local_peer == 1)
 	var items := race._item_manager
+	var item: ItemData = items._catalog.get(item_id)
+	if item != null and (command.has("duration") or command.get("shield_sounds", false)):
+		item = item.duplicate()
+		if command.get("shield_sounds", false):
+			var shield := item as ShieldItemData
+			shield.activate_audio = RaceManager.GO_BEEP
+			shield.block_audio = KartPresentation.SFX_COLISAO_BARREIRA
+			shield.expire_audio = RaceManager.COUNTDOWN_BEEP
 	if command.has("box"):
-		items._boxes[int(command.box)].item_pool.assign([items._catalog[item_id]])
+		var box := items._boxes[int(command.box)]
+		box.item_pool.assign([item])
+		if command.has("duration"):
+			box.effect_duration_override = float(command.duration)
 		return
 	var racer := race._karts[int(command.peer)]
 	racer.inventory.clear_slot()
-	if not item_id.is_empty():
-		var equipped := racer.equip_item_data(items._catalog[item_id])
+	if item != null:
+		if command.has("duration"):
+			(item as TimedItemData).duration = float(command.duration)
+		var equipped := racer.equip_item_data(item)
 		assert(equipped)
 	items.publish_state()
+
+
+func _hold_effect(id: int, event: int) -> void:
+	var race := current_scene as LanRace
+	var kart := race._karts[id]
+	_held_effect = [race._room_id, race._start_id, id, race._item_manager._effect_revisions[id],
+		kart.effects.is_boost_active(), kart.get_shield_charges(), event, ""]
+
+
+func _send_effect(peer: int, overrides: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var args := _held_effect.duplicate()
+	for index: String in overrides:
+		var value: Variant = overrides[index]
+		args[int(index)] = int(value) if value is float else value
+	race._item_manager._receive_effect.rpc_id(peer, args[0], args[1], args[2], args[3],
+		args[4], args[5], args[6], args[7])
 
 
 func _send_raw_item_use(requests: Array) -> void:
@@ -651,10 +696,16 @@ func _lan_item_state(race: LanRace) -> Dictionary:
 	var items := race._item_manager
 	var inventories := {}
 	var grants := {}
+	var effects := {}
 	for kart in race._race_manager._known_karts():
 		var item := kart.get_equipped_item()
 		inventories[kart.race_id] = "" if item == null else String(item.id)
 		grants[kart.race_id] = kart.inventory.get_grant_revision()
+		if _watch_effects:
+			var record_effect := _record_effect.bind(kart)
+			if not kart.item_effect_presented.is_connected(record_effect):
+				kart.item_effect_presented.connect(record_effect)
+			effects[kart.race_id] = _effect_state(race, kart)
 	var use_sequences := {}
 	for peer: int in items._use_inputs:
 		use_sequences[peer] = items._use_inputs[peer].sequence
@@ -672,6 +723,37 @@ func _lan_item_state(race: LanRace) -> Dictionary:
 		"use_sequences": use_sequences, "receipts": _item_command_receipts, "hud_changes": _item_hud_changes,
 		"attempts": {} if _item_probe == null else _item_probe.attempts,
 		"activations": {} if _item_probe == null else _item_probe.activations,
+		"effects": effects, "hazard": _hazard_result,
+	}
+
+
+func _record_effect(event: Kart.ItemEffectEvent, sound: AudioStream, kart: Kart) -> void:
+	var events: Array = _effect_events.get_or_add(kart.race_id, [])
+	var audio := ""
+	if event == Kart.ItemEffectEvent.NITRO_STARTED and kart.turbo_audio.playing:
+		audio = kart.turbo_audio.stream.resource_path.get_file()
+	elif sound != null and kart.shield_audio.playing and kart.shield_audio.stream == sound:
+		audio = sound.resource_path.get_file()
+	events.append({"event": event, "audio": audio, "time": Time.get_ticks_msec()})
+
+
+func _effect_state(race: LanRace, kart: Kart) -> Dictionary:
+	var items := race._item_manager
+	var mirror: Dictionary = items._effect_states.get(kart.race_id, {})
+	return {
+		"revision": items._effect_revisions.get(kart.race_id, 0),
+		"nitro": mirror.get("nitro", kart.effects.is_boost_active()),
+		"charges": mirror.get("charges", kart.get_shield_charges()),
+		"sim_nitro": kart.effects.is_boost_active(), "sim_charges": kart.get_shield_charges(),
+		"multiplier": kart.effects.get_speed_multiplier(), "nitro_left": kart.effects._speed_timer,
+		"shield_left": kart._shield_time_left, "shield_duration": kart._shield_duration,
+		"speed": kart.velocity.length(), "base_speed": kart.max_speed * kart.surface_multiplier,
+		"flames": kart.presentation._flame_instances.size(),
+		"visible_flames": kart.presentation._flame_instances.filter(func(flame: Node2D) -> bool: return flame.visible).size(),
+		"shield_visible": kart.shield_visual.visible, "shield_animation": kart.shield_visual.animation,
+		"turbo_playing": kart.turbo_audio.playing,
+		"shield_playing": kart.shield_audio != null and kart.shield_audio.playing,
+		"events": _effect_events.get(kart.race_id, []),
 	}
 
 
@@ -706,6 +788,14 @@ func _record_item_teardown(race: LanRace) -> void:
 		"sequence": items._sequence, "use_inputs": items._use_inputs.size(),
 		"local_grant": items._local_grant_revision, "sent_use": items._local_use_sequence,
 	}
+	if _watch_effects:
+		var clean := items._effect_revisions.is_empty() and items._effect_states.is_empty()
+		for kart in race._race_manager._known_karts():
+			var state := _effect_state(race, kart)
+			clean = clean and state.nitro_left == 0 and state.shield_left == 0 \
+				and state.visible_flames == 0 and not state.shield_visible \
+				and not state.turbo_playing and not state.shield_playing
+		_item_teardown["effects_clean"] = clean
 
 
 func _menu_state(race: LanRace) -> Dictionary:

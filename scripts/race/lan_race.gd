@@ -290,6 +290,7 @@ func _maybe_start_countdown() -> void:
 	_countdown_started = true
 	_grid_timer.stop()
 	_item_manager.publish_state()
+	_item_manager.publish_initial_effects()
 	_send_race_state()
 	_race_manager.begin_race()
 
@@ -421,7 +422,7 @@ func _spawn_ai_karts() -> void:
 
 		var ai_kart: Kart = _karts[ai_id]
 		var ai := AiController.new()
-		ai.can_use_items = false
+		ai.item_use_requested = _item_manager.request_ai_use.bind(ai_kart)
 		ai.kart = ai_kart
 		ai.waypoints = waypoints
 		ai_kart.add_child(ai)

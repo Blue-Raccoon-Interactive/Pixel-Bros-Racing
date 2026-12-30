@@ -21,7 +21,6 @@ const SFX_COLISAO_BARREIRA: AudioStream = preload(
 var _sprite: AnimatedSprite2D
 var _engine_audio: AudioStreamPlayer2D
 var _brake_audio: AudioStreamPlayer2D
-var _bound_effects: KartEffects
 var _flame_instances: Array[Node2D] = []
 
 
@@ -38,29 +37,13 @@ func setup(
 		_engine_audio.play()
 
 
-func bind_effects(effects: KartEffects) -> void:
-	if _bound_effects == effects:
-		return
-
-	if _bound_effects != null and _bound_effects.boost_state_changed.is_connected(_on_boost_state_changed):
-		_bound_effects.boost_state_changed.disconnect(_on_boost_state_changed)
-
-	_bound_effects = effects
-	if _bound_effects != null and not _bound_effects.boost_state_changed.is_connected(_on_boost_state_changed):
-		_bound_effects.boost_state_changed.connect(_on_boost_state_changed)
-
-
-func set_nitro_active(active: bool) -> void:
+func set_nitro_active(active: bool, immediate: bool = false) -> void:
 	if active:
 		_ensure_flames()
 	for flame in _flame_instances:
 		if flame == null or not is_instance_valid(flame):
 			continue
-		_set_flame_active(flame, active)
-
-
-func _on_boost_state_changed(active: bool, _multiplier: float) -> void:
-	set_nitro_active(active)
+		_set_flame_active(flame, active, immediate)
 
 
 func _ensure_flames() -> void:
@@ -95,7 +78,10 @@ func _ensure_flames() -> void:
 			_flame_instances.append(flame)
 
 
-func _set_flame_active(flame: Node2D, active: bool) -> void:
+func _set_flame_active(flame: Node2D, active: bool, immediate: bool) -> void:
+	if flame is NitroFlame:
+		(flame as NitroFlame).set_active(active, immediate)
+		return
 	if flame.has_method("set_active"):
 		flame.call("set_active", active)
 		return

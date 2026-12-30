@@ -296,7 +296,11 @@ def impaired_link(target_port):
                 wait = max(0, min(0.02, queue[0][0] - now)) if queue else 0.02
                 if not select([sock], [], [], wait)[0]:
                     continue
-                packet, source = sock.recvfrom(65535)
+                try:
+                    packet, source = sock.recvfrom(65535)
+                except ConnectionResetError:
+                    # No Windows, o UDP notifica que um destino fechou a porta.
+                    continue
                 if source != target:
                     client = source
                 destination = client if source == target else target

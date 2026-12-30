@@ -1,5 +1,6 @@
-"""Testa caixas, inventários e HUD em processos reais do jogo via ENet."""
+"""Testa caixas, inventários, nitro e escudo em processos reais via ENet."""
 import argparse
+from math import pi
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,7 +8,8 @@ from time import sleep
 from unittest.mock import patch
 
 from run_full_lan_race_tests import checkpoint, lap_sequence
-from run_lan_menu_tests import button, key, pad, read_menu
+from run_lan_menu_tests import button, capture, key, pad, read_menu
+from run_lan_race_tests import drive, impaired_link
 from run_lobby_tests import (
     MAIN, MENU, SINGLE_PLAYER, SINGLE_RACE, assert_offline, assert_racing,
     cluster, open_room, ready_all, roster,
@@ -21,6 +23,13 @@ ICONS = {
     "shiled": "escudo_03_slot_spritesheet.png",
 }
 PROBE = "test_use_probe"
+NITRO_START, NITRO_END, SHIELD_START, SHIELD_BLOCK, SHIELD_BREAK, SHIELD_EXPIRE = range(1, 7)
+SHIELD_SOUNDS = {
+    SHIELD_START: "largada_go.wav",
+    SHIELD_BLOCK: "colisao_barreira_pista.wav",
+    SHIELD_BREAK: "colisao_barreira_pista.wav",
+    SHIELD_EXPIRE: "largada_beep_contagem.wav",
+}
 
 
 def item_state(peer, predicate, description, timeout=12):
@@ -57,19 +66,23 @@ def verify_huds(host, clients, inventories):
             assert not any(state["inventories"].values()), "cliente mantém inventário oficial"
 
 
-def verify_teardown(peer):
+def verify_teardown(peer, effects=False):
     assert_offline(peer)
     cleaned = peer.await_state(
         lambda s: s["scene"] == MENU and "item_teardown" in s,
         "destruição da cena LAN",
     )["item_teardown"]
-    assert cleaned == {"room": 0, "start": 0, "boxes": 0, "respawns": 0,
-                       "local_item": "", "sequence": 0, "use_inputs": 0,
-                       "local_grant": 0, "sent_use": 0}
+    expected = {"room": 0, "start": 0, "boxes": 0, "respawns": 0,
+                "local_item": "", "sequence": 0, "use_inputs": 0,
+                "local_grant": 0, "sent_use": 0}
+    if effects:
+        expected["effects_clean"] = True
+    assert cleaned == expected
 
 
-def start_match(host, clients, fill=False):
-    port = open_room(host)
+def start_match(host, clients, fill=False, port=None, effects=False):
+    if port is None:
+        port = open_room(host)
     for index, peer in enumerate(clients):
         peer.send("join", port=port, name=f"Piloto {index}")
         roster(host, clients[:index + 1])
@@ -78,6 +91,8 @@ def start_match(host, clients, fill=False):
         assert roster(host, clients)["fill_with_ai"]
     for peer in (host, *clients):
         peer.send("watch_items")
+        if effects:
+            peer.send("watch_effects")
     ready_all(host, clients)
     host.send("start")
     return assert_racing(host, clients)
@@ -120,6 +135,8 @@ def test_lan(godot):
         print("OK - estados antigos, sala/início incorretos, item e caixas inválidos rejeitados")
 
         # Ambos entram na mesma área no mesmo tick. O vencedor depende da ordem dos sinais.
+        host.send("item_grant", box=0, id="oil_slick")
+        host.send("item_grant", box=1, id="raccoon_bag")
         pose(host, 0, {"1": [-15, 0], client_id: [15, 0]})
         contested = box_state(host, 0, False)
         equipped = [racer for racer, item in contested["inventories"].items() if item]
@@ -180,12 +197,13 @@ def test_lan(godot):
 def test_lan_ai(godot):
     with cluster(godot) as spawn:
         host, client = spawn("host-ai"), spawn("client-ai")
-        start_match(host, [client], fill=True)
+        start_match(host, [client], fill=True, effects=True)
         host.await_state(lambda s: s["race"]["active"], "largada com IA")
         host.send("ai_use_immediately", peer=-1)
+        host.send("item_grant", box=0, id="oil_slick")
         pose(host, 0, {"-1": [0, 0]})
         collected = box_state(host, 0, False)
-        assert collected["inventories"]["-1"] in ICONS
+        assert collected["inventories"]["-1"] == "oil_slick"
         # A IA volta a dirigir depois do teleporte; o intervalo de uso é zero.
         host.await_state(
             lambda s: sum(v*v for v in s["race"]["karts"]["-1"]["velocity"]) > 100,
@@ -194,10 +212,26 @@ def test_lan_ai(godot):
         retained = box_state(host, 0, False)
         assert retained["inventories"]["-1"] == collected["inventories"]["-1"]
         assert retained["respawns"] > 0
+        host.send("item_grant", peer=-1, id="raccoon_bag")
+        sleep(0.25)
+        assert items_now(host)["inventories"]["-1"] == "raccoon_bag"
+        host.send("item_grant", peer=-1, id="nitro", duration=8)
+        for peer in (host, client):
+            effect(peer, "-1", lambda state: state["nitro"] and state["visible_flames"], "Nitro da IA")
+        assert items_now(host)["inventories"]["-1"] == ""
+        host.send("item_grant", peer=-1, id="shiled", duration=8)
+        for peer in (host, client):
+            effect(peer, "-1", lambda state: state["charges"] == 2 and state["shield_visible"] and state["nitro"],
+                   "escudo da IA com Nitro ativo")
+        assert items_now(host)["inventories"]["-1"] == ""
+        checkpoint(host, -1, 0)
+        lap_sequence(host, [client], -1, 3, [-1])
+        for peer in (host, client):
+            effect(peer, "-1", effect_clean, "efeitos removidos na chegada da IA")
         host.send("race_leave")
-        verify_teardown(host)
-        verify_teardown(client)
-    print("OK - IA coleta e mantém item na LAN; saída do host cancela respawn pendente")
+        verify_teardown(host, effects=True)
+        verify_teardown(client, effects=True)
+    print("OK - IA coleta, retém óleo/Guaxinim, usa Nitro e escudo e limpa efeitos ao chegar")
 
 
 def items_now(peer):
@@ -210,9 +244,9 @@ def slot(peer, item, revision=None):
                       and hud_matches(state["hud"], item), f"HUD com {item or 'slot vazio'}")
 
 
-def grant(host, peer, item=PROBE):
+def grant(host, peer, item=PROBE, **options):
     peer_id = peer.read()["race"]["local"]
-    host.send("item_grant", peer=peer_id, id=item)
+    host.send("item_grant", peer=peer_id, id=item, **options)
     return slot(peer, item, items_now(host)["grants"][peer_id])
 
 
@@ -259,7 +293,9 @@ def verify_lan_item_input(host, client, snapshot):
     pad(client, "A", False)
     pad(client, "A", True)
     used = slot(client, "")
-    assert items_now(host)["activations"] == {"1": 1, client_id: 1}
+    remote_use = item_state(host, lambda s: s["use_sequences"].get(client_id) == 1,
+                            "primeiro uso remoto processado no host")
+    assert remote_use["activations"] == {"1": 1, client_id: 1}
     assert used["sent_use"] == 1 and used["hud_changes"] == 2
     assert items_now(host)["hud_changes"] == 2
     equipped = grant(host, client)
@@ -296,7 +332,9 @@ def verify_lan_item_input(host, client, snapshot):
     assert slot(client, PROBE)["sent_use"] == 1
     tap(client, "E")
     assert slot(client, "")["sent_use"] == 2
-    assert items_now(host)["activations"][client_id] == 2
+    remapped_use = item_state(host, lambda s: s["use_sequences"].get(client_id) == 2,
+                              "uso remoto remapeado processado no host")
+    assert remapped_use["activations"][client_id] == 2
     print("OK - uso do host e cliente, largada, HUD individual, teclado remapeado, controle e menus")
     return equipped["local_grant"]
 
@@ -304,7 +342,7 @@ def verify_lan_item_input(host, client, snapshot):
 def verify_use_validation(host, client, snapshot, prior_grant):
     client_id = client.read()["race"]["local"]
     room, start = snapshot["room_id"], snapshot["start_id"]
-    for item in ICONS:
+    for item in ("oil_slick", "raccoon_bag"):
         equipped = grant(host, host, item)
         host.send("use_item")
         retained = slot(host, item)
@@ -354,7 +392,7 @@ def verify_use_validation(host, client, snapshot, prior_grant):
     consumed = raw_use(host, client, [room, start, 114, current_grant], [room, start, 114, current_grant])
     assert consumed["activations"][client_id] == 3 and consumed["grants"][client_id] == 0
     slot(client, "")
-    print("OK - quatro itens bloqueados, slot vazio, sessão inválida, repetição, atraso, limite e falha de ativação")
+    print("OK - óleo e Guaxinim bloqueados, slot vazio, sessão inválida, repetição, atraso, limite e falha de ativação")
 
 
 def test_authoritative_use(godot):
@@ -414,6 +452,10 @@ def test_authoritative_use(godot):
         assert slot(client, "")["sent_use"] == 1
         assert items_now(host)["use_sequences"] == {new_id: 1}
         grant(host, client)
+        other_grant = grant(host, host)["local_grant"]
+        assert other_grant != items_now(host)["grants"][new_id]
+        forged = raw_use(host, client, [fresh["room_id"], fresh["start_id"], 2, other_grant])
+        assert forged["grants"]["1"] == other_grant and forged["activations"] == {new_id: 1}
         client.send("race_leave")
         verify_teardown(client)
         roster(host, [])
@@ -422,6 +464,261 @@ def test_authoritative_use(godot):
         host.send("race_leave")
         verify_teardown(host)
     print("OK - peer sem admissão, chegada, desconexão, nova corrida e pacote de sessão anterior")
+
+
+def effect(peer, racer, predicate, description):
+    return item_state(peer, lambda items: racer in items["effects"] and predicate(items["effects"][racer]),
+                      description)["effects"][racer]
+
+
+def effect_clean(state):
+    return (not state["nitro"] and state["charges"] == 0
+            and state["nitro_left"] == state["shield_left"] == state["visible_flames"] == 0
+            and not state["shield_visible"] and not state["turbo_playing"] and not state["shield_playing"])
+
+
+def count_event(state, event):
+    return sum(entry["event"] == event for entry in state["events"])
+
+
+def collect(host, peer, box, item, **options):
+    racer = peer.read()["race"]["local"]
+    host.send("item_grant", box=box, id=item, **options)
+    pose(host, box, {racer: [0, 0]})
+    box_state(host, box, False)
+    return slot(peer, item)
+
+
+def wait_effect_grid(host, clients):
+    for peer in (host, *clients):
+        for racer in peer.read()["race"]["karts"]:
+            idle = effect(peer, racer, lambda state: state["revision"] == 1, "estado inicial do kart")
+            assert effect_clean(idle) and not idle["events"]
+        peer.await_state(lambda state: state["race"]["active"], "largada para testar efeitos")
+
+
+def verify_nitro(host, client):
+    client_id = client.read()["race"]["local"]
+    ids = ("1", client_id)
+    for index, peer in enumerate((host, client)):
+        collect(host, peer, index, "nitro")
+    host.send("arrange_karts", poses={
+        racer: [-288, y, pi / 2, items_now(host)["effects"][racer]["base_speed"], 0]
+        for racer, y in zip(ids, (1200, 1080))
+    })
+    for peer in (host, client):
+        drive(peer, "accelerate")
+        peer.send("use_item")
+        slot(peer, "")
+
+    fast = effect(host, "1", lambda state: state["speed"] > state["base_speed"] * 1.08, "ganho de velocidade")
+    assert fast["multiplier"] == 1.5 and 0 < fast["nitro_left"] <= 1.8
+    for peer in (host, client):
+        for racer in ids:
+            active = effect(peer, racer, lambda state: state["nitro"] and state["visible_flames"], "chamas de Nitro")
+            assert active["visible_flames"] == active["flames"]
+            assert active["sim_nitro"] is (peer is host)
+            assert active["events"][0]["event"] == NITRO_START and active["events"][0]["audio"]
+        drive(peer)
+
+    host.send("hold_effect", peer=1, event=NITRO_START)
+    host.send("send_effect", peer=client_id)
+    old = effect(host, "1", lambda state: 0.1 < state["nitro_left"] < 1.5, "efeito já em curso")
+    collect(host, host, 2, "nitro")
+    host.send("use_item")
+    slot(host, "")
+    renewed = effect(host, "1", lambda s: s["nitro_left"] > max(1.5, old["nitro_left"]), "duração renovada")
+    assert renewed["multiplier"] == 1.5 and renewed["nitro_left"] <= 1.8
+    assert renewed["flames"] == old["flames"] and renewed["revision"] == old["revision"]
+
+    for peer in (host, client):
+        for racer in ids:
+            ended = effect(peer, racer, lambda s: not s["nitro"] and not s["visible_flames"], "fim do Nitro")
+            assert count_event(ended, NITRO_START) == count_event(ended, NITRO_END) == 1
+            assert ended["multiplier"] == 1.0 and ended["speed"] <= ended["base_speed"] + 0.1
+    host.send("send_effect", peer=client_id)
+    host.send("send_effect", peer=client_id, overrides={"0": -1, "3": 1000})
+    host.send("send_effect", peer=client_id, overrides={"1": -1, "3": 1000})
+    host.send("send_effect", peer=client_id, overrides={"2": -99, "3": 1000})
+    host.send("send_effect", peer=client_id, overrides={"3": 1000, "5": -2})
+    host.send("send_effect", peer=client_id, overrides={"3": 1000, "6": 99})
+    # Publicação confiável no mesmo canal, depois de todos os pacotes acima.
+    grant(host, client, "shiled", shield_sounds=True)
+    state = items_now(client)["effects"]["1"]
+    assert state["revision"] == 3 and count_event(state, NITRO_START) == 1 and not state["nitro"]
+    grant(host, client, "")
+    print("OK - Nitro simultâneo, ganho de velocidade, renovação sem duplicação e estados inválidos rejeitados")
+
+
+def hit_shield(host, racer, absorbed):
+    host.send("shield_hazard", peer=racer)
+    assert items_now(host)["hazard"] is absorbed
+
+
+def verify_shields(host, client, override=None):
+    client_id = client.read()["race"]["local"]
+    racer_ids = ("1", client_id)
+    options = {"shield_sounds": True}
+    if override is not None:
+        options["duration"] = override
+    collect(host, host, 3, "shiled", **options)
+    collect(host, client, 4, "shiled", shield_sounds=True)
+    for peer in (host, client):
+        peer.send("use_item")
+        slot(peer, "")
+    for observer in (host, client):
+        for racer in racer_ids:
+            state = effect(observer, racer, lambda s: s["charges"] == 2 and s["shield_visible"], "escudo ativo")
+            assert state["sim_charges"] == (2 if observer is host else 0)
+            assert state["events"][-1]["audio"] == SHIELD_SOUNDS[SHIELD_START]
+            if observer is host:
+                assert state["shield_duration"] == (override if racer == "1" and override else 4.0)
+            else:
+                assert state["shield_left"] == 0
+                assert not observer.state["race"]["karts"][racer]["physics"]
+
+    for peer in (host, client):
+        effect(peer, "1", lambda s: s["shield_animation"] == "loop", "escudo em loop")
+    host.send("hold_effect", peer=1, event=SHIELD_START)
+    host.send("send_effect", peer=client_id)
+    hit_shield(host, "1", True)
+    for peer in (host, client):
+        blocked = effect(peer, "1", lambda s: s["charges"] == 1, "primeiro bloqueio")
+        assert blocked["shield_animation"] == "loop" and blocked["shield_visible"]
+        assert count_event(blocked, SHIELD_START) == 1
+        assert blocked["events"][-1]["audio"] == SHIELD_SOUNDS[SHIELD_BLOCK]
+
+    grant(host, host, "shiled", shield_sounds=True)
+    host.send("use_item")
+    slot(host, "")
+    assert items_now(host)["effects"]["1"]["shield_left"] > 3.6
+    for peer in (host, client):
+        renewed = effect(peer, "1", lambda s: s["charges"] == 2, "renovação do escudo")
+        assert count_event(renewed, SHIELD_START) == 2
+    hit_shield(host, "1", True)
+    hit_shield(host, "1", True)
+    hit_shield(host, "1", False)
+    for peer in (host, client):
+        broken = effect(peer, "1", lambda s: s["charges"] == 0 and count_event(s, SHIELD_BREAK), "quebra do escudo")
+        assert count_event(broken, SHIELD_BLOCK) == 2 and broken["events"][-1]["audio"] == SHIELD_SOUNDS[SHIELD_BREAK]
+        effect(peer, "1", lambda s: not s["shield_visible"], "animação final concluída")
+        expired = effect(peer, client_id, lambda s: s["charges"] == 0 and count_event(s, SHIELD_EXPIRE),
+                         "expiração natural")
+        assert expired["events"][-1]["audio"] == SHIELD_SOUNDS[SHIELD_EXPIRE]
+        if peer is host:
+            started, ended = (event["time"] for event in expired["events"] if
+                              event["event"] in (SHIELD_START, SHIELD_EXPIRE))
+            assert 3700 <= ended - started <= 4500
+    hit_shield(host, client_id, False)
+    print("OK - escudos do host e cliente, duas cargas, renovação, bloqueio, quebra, expiração e sons")
+
+
+def test_effects(godot):
+    with cluster(godot) as spawn:
+        host, client, departing = [spawn(label) for label in ("host-effects", "client-effects", "departing-effects")]
+        match = start_match(host, [client, departing], effects=True)
+        wait_effect_grid(host, [client, departing])
+        client_id = client.read()["race"]["local"]
+        departing_id = departing.read()["race"]["local"]
+
+        # Um cliente não pode publicar estados de efeito, nem consumir o slot de outro piloto.
+        client.send("hold_effect", peer=1, event=NITRO_START)
+        client.send("send_effect", peer=1, overrides={"3": 90, "4": True})
+        raw_use(host, client, [match["room_id"] + 1, match["start_id"], 90, 1])
+        assert effect_clean(items_now(host)["effects"]["1"])
+
+        verify_nitro(host, client)
+        verify_shields(host, client, override=3.0)
+
+        for pilot in (client, departing):
+            for item in ("nitro", "shiled"):
+                grant(host, pilot, item, duration=15.0, shield_sounds=item == "shiled")
+                pilot.send("use_item")
+                slot(pilot, "")
+        for peer in (host, client, departing):
+            for racer in (client_id, departing_id):
+                effect(peer, racer, lambda s: s["nitro"] and s["charges"] == 2, "dois efeitos simultâneos")
+        host.send("hold_effect", peer=departing_id, event=SHIELD_START)
+        departing.send("race_leave")
+        verify_teardown(departing, effects=True)
+        roster(host, [client])
+        host.send("send_effect", peer=client_id, overrides={"3": 1000})
+        for peer in (host, client):
+            effect(peer, departing_id, lambda s: effect_clean(s) and s["revision"] == 0, "limpeza na desconexão")
+            assert items_now(peer)["effects"][client_id]["charges"] == 2
+
+        grant(host, host, "shiled", duration=15.0)
+        host.send("use_item")
+        slot(host, "")
+        host.send("hold_effect", peer=client_id, event=SHIELD_START)
+        checkpoint(host, int(client_id), 0)
+        lap_sequence(host, [client], int(client_id), 3, [int(client_id)])
+        host.send("send_effect", peer=client_id, overrides={"3": 1001})
+        for peer in (host, client):
+            cleaned = effect(peer, client_id, effect_clean, "efeitos removidos na chegada")
+            assert cleaned["revision"] < 1001
+            assert items_now(peer)["effects"]["1"]["charges"] == 2
+        host.send("race_leave")
+        for peer in (host, client):
+            verify_teardown(peer, effects=True)
+
+        fresh = start_match(host, [client], effects=True)
+        assert fresh["room_id"] != match["room_id"]
+        new_id = client.read()["race"]["local"]
+        host.send("send_effect", peer=new_id, overrides={"2": int(new_id), "3": 1002})
+        wait_effect_grid(host, [client])
+        host.send("race_leave")
+        for peer in (host, client):
+            verify_teardown(peer, effects=True)
+    print("OK - efeitos isolados na chegada, desconexão, encerramento e nova sessão")
+
+
+def test_impaired_effects(godot):
+    with cluster(godot) as spawn:
+        host, client = spawn("host-impaired-items"), spawn("client-impaired-items")
+        with impaired_link(open_room(host, scene_timeout=12)) as (port, counts):
+            start_match(host, [client], port=port, effects=True)
+            wait_effect_grid(host, [client])
+            racer = client.read()["race"]["local"]
+            collect(host, client, 0, "nitro", duration=0.1)
+            client.send("use_item")
+            slot(client, "")
+            for peer in (host, client):
+                ended = effect(peer, racer, lambda s: count_event(s, NITRO_END) == 1, "Nitro curto sob perda")
+                assert [e["event"] for e in ended["events"]] == [NITRO_START, NITRO_END]
+                assert ended["events"][0]["audio"] and not ended["nitro"]
+            verify_shields(host, client)
+            assert counts["dropped"] > 10 and counts["sent"] > 100, counts
+            print(f"OK - efeitos a 45–75 ms por sentido e 12% de perda: {counts}")
+            client.send("race_leave")
+            verify_teardown(client, effects=True)
+            host.send("race_leave")
+            verify_teardown(host, effects=True)
+
+
+def test_graphical_effects(godot, output):
+    output.mkdir(parents=True, exist_ok=True)
+    with cluster(godot, graphical=True) as spawn:
+        host, client = spawn("host-graphical-items"), spawn("client-graphical-items")
+        start_match(host, [client], effects=True)
+        wait_effect_grid(host, [client])
+        for peer in (host, client):
+            peer.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "HUD após a largada")
+        for peer in (host, client):
+            for item in ("shiled", "nitro"):
+                grant(host, peer, item, duration=15)
+                peer.send("use_item")
+                slot(peer, "")
+        for peer in (host, client):
+            for racer in peer.read()["race"]["karts"]:
+                effect(peer, racer, lambda s: s["shield_animation"] == "loop" and s["visible_flames"],
+                       "escudo e chamas renderizados")
+            assert peer.state["race"]["display"] != "headless"
+            capture(peer, output, peer.label)
+        host.send("race_leave")
+        for peer in (host, client):
+            verify_teardown(peer, effects=True)
+    print("OK - capturas de Nitro e escudo em duas janelas do jogo")
 
 
 def test_single_player(godot):
@@ -464,10 +761,16 @@ def test_single_player(godot):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
+    parser.add_argument("--captures", type=Path, help="executa em janelas reais e salva host e cliente")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="pbr-items-settings-") as temp, patch.dict(
             environ, PIXEL_BROS_TEST_SETTINGS=str(Path(temp) / "settings.cfg")):
-        test_lan(args.godot)
-        test_lan_ai(args.godot)
-        test_authoritative_use(args.godot)
-        test_single_player(args.godot)
+        if args.captures is not None:
+            test_graphical_effects(args.godot, args.captures)
+        else:
+            test_lan(args.godot)
+            test_lan_ai(args.godot)
+            test_authoritative_use(args.godot)
+            test_effects(args.godot)
+            test_impaired_effects(args.godot)
+            test_single_player(args.godot)

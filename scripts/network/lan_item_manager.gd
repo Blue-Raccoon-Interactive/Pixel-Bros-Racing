@@ -18,7 +18,7 @@ const ITEMS := {
 
 var _catalog := ITEMS.duplicate()
 # Adicionar o ID quando o efeito correspondente estiver integrado à LAN.
-var _enabled_item_ids: Array[String] = []
+var _enabled_item_ids: Array[String] = ["nitro", "shiled"]
 var _rules: RaceManager
 var _racers: Dictionary[int, Kart]
 var _room_id := 0
@@ -32,6 +32,9 @@ var _local_use_sequence := 0
 var _use_inputs: Dictionary[int, RaceInput] = {}
 var _boxes: Array[ItemBox] = []
 var _respawns: Dictionary[int, float] = {}
+var _effect_revisions: Dictionary[int, int] = {}
+# Estado de apresentação no cliente. As cargas oficiais permanecem no Kart do host.
+var _effect_states: Dictionary[int, Dictionary] = {}
 
 
 func configure(rules: RaceManager, racers: Dictionary[int, Kart], room_id: int, start_id: int) -> bool:
@@ -98,8 +101,7 @@ func _request_use_item(room_id: Variant, start_id: Variant, sequence: Variant, g
 
 
 func _try_use_item(peer: int, room_id: Variant, start_id: Variant, sequence: Variant, grant_revision: Variant) -> void:
-	if not _synchronizing or _closed or _rules.is_mirror or not is_multiplayer_authority() \
-			or not multiplayer.is_server() or not _rules.has_started \
+	if not _can_simulate_use() \
 			or not room_id is int or room_id != _room_id or not start_id is int or start_id != _start_id:
 		return
 	var kart: Kart = _racers.get(peer)
@@ -116,6 +118,21 @@ func _try_use_item(peer: int, room_id: Variant, start_id: Variant, sequence: Var
 		return
 	if not grant_revision is int or grant_revision <= 0 or grant_revision != kart.inventory.get_grant_revision():
 		return
+	_use_equipped_item(kart)
+
+
+func request_ai_use(kart: Kart) -> void:
+	if _can_simulate_use() and kart.race_id < 0 and _racers.get(kart.race_id) == kart \
+			and not _rules.is_racer_finished(kart):
+		_use_equipped_item(kart)
+
+
+func _can_simulate_use() -> bool:
+	return _synchronizing and not _closed and not _rules.is_mirror and is_multiplayer_authority() \
+		and multiplayer.is_server() and _rules.has_started
+
+
+func _use_equipped_item(kart: Kart) -> void:
 	var id := _item_id(kart)
 	if _catalog.has(id) and id in _enabled_item_ids and kart.use_item():
 		publish_state()
@@ -163,6 +180,16 @@ func _process(delta: float) -> void:
 ## Chamado na chegada de um kart ou após sua remoção do roster.
 func remove_racer(kart: Kart) -> void:
 	_use_inputs.erase(kart.race_id)
+	if _rules.is_mirror:
+		kart.present_item_effect(Kart.ItemEffectEvent.CLEANUP)
+		_effect_states.erase(kart.race_id)
+		_effect_revisions.erase(kart.race_id)
+	else:
+		kart.clear_race_effects()
+		if _synchronizing and not _closed and _racers.has(kart.race_id):
+			_publish_effect(kart, Kart.ItemEffectEvent.CLEANUP)
+		else:
+			_effect_revisions.erase(kart.race_id)
 	if kart == _rules.kart:
 		_clear_local_use()
 	if not _synchronizing or _closed or _rules.is_mirror:
@@ -190,6 +217,12 @@ func stop() -> void:
 	set_process(false)
 	for kart in _racers.values():
 		kart.inventory.clear_slot()
+		if _rules.is_mirror:
+			kart.present_item_effect(Kart.ItemEffectEvent.CLEANUP)
+		else:
+			kart.clear_race_effects()
+	_effect_revisions.clear()
+	_effect_states.clear()
 	for box in _boxes:
 		box.apply_external_state(false, false)
 		box.queue_free()
@@ -236,3 +269,77 @@ func _receive_state(room_id: Variant, start_id: Variant, sequence: Variant, boxe
 			_boxes[id].apply_external_state(bool(boxes[id]), false)
 	if not _rules.is_finished:
 		_show_local_item(item_id, grant_revision)
+
+
+## A grade completa já foi confirmada por todos. Antes da largada, os efeitos estão inativos.
+func publish_initial_effects() -> void:
+	for kart in _racers.values():
+		kart.item_effect_presented.connect(_on_item_effect_presented.bind(kart))
+		_publish_effect(kart, Kart.ItemEffectEvent.INITIAL)
+
+
+func _on_item_effect_presented(event: Kart.ItemEffectEvent, sound: AudioStream, kart: Kart) -> void:
+	if _can_simulate_use() and _racers.get(kart.race_id) == kart and not _rules.is_racer_finished(kart):
+		_publish_effect(kart, event, sound)
+
+
+func _publish_effect(kart: Kart, event: Kart.ItemEffectEvent, sound: AudioStream = null) -> void:
+	var id := kart.race_id
+	var revision: int = _effect_revisions.get(id, 0) + 1
+	_effect_revisions[id] = revision
+	var nitro := kart.effects.is_boost_active()
+	var charges := kart.get_shield_charges()
+	var sound_path := sound.resource_path if sound != null else ""
+	if not sound_path.begins_with("res://"):
+		sound_path = ""
+	for peer in multiplayer.get_peers():
+		if _racers.has(peer):
+			_receive_effect.rpc_id(peer, _room_id, _start_id, id, revision, nitro, charges, event, sound_path)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_effect(room_id: Variant, start_id: Variant, id: Variant, revision: Variant,
+		nitro: Variant, charges: Variant, event: Variant, sound_path: Variant) -> void:
+	if not _synchronizing or not _rules.is_mirror or room_id != _room_id or start_id != _start_id \
+			or not room_id is int or not start_id is int or not id is int or not _racers.has(id) \
+			or not revision is int or revision <= _effect_revisions.get(id, 0) \
+			or not nitro is bool or not charges is int or charges < 0 \
+			or not event is int or not Kart.ItemEffectEvent.values().has(event) \
+			or not sound_path is String or (not sound_path.is_empty() and not sound_path.begins_with("res://")):
+		return
+	var previous: Dictionary = _effect_states.get(id, {})
+	if previous.get("event") == Kart.ItemEffectEvent.CLEANUP \
+			or not _valid_effect_event(event, nitro, charges, previous):
+		return
+	_effect_revisions[id] = revision
+	_effect_states[id] = {"nitro": nitro, "charges": charges, "event": event}
+	if event != Kart.ItemEffectEvent.INITIAL:
+		var sound: AudioStream
+		if not sound_path.is_empty():
+			if ResourceLoader.has_cached(sound_path):
+				sound = ResourceLoader.get_cached_ref(sound_path) as AudioStream
+			elif ResourceLoader.exists(sound_path, "AudioStream"):
+				sound = load(sound_path) as AudioStream
+		_racers[id].present_item_effect(event, sound)
+
+
+func _valid_effect_event(event: int, nitro: bool, charges: int, previous: Dictionary) -> bool:
+	if previous.is_empty():
+		return event == Kart.ItemEffectEvent.INITIAL and not nitro and charges == 0
+	var previous_nitro: bool = previous["nitro"]
+	var previous_charges: int = previous["charges"]
+	match event:
+		Kart.ItemEffectEvent.CLEANUP:
+			return not nitro and charges == 0
+		Kart.ItemEffectEvent.NITRO_STARTED, Kart.ItemEffectEvent.NITRO_ENDED:
+			return nitro == (event == Kart.ItemEffectEvent.NITRO_STARTED) \
+				and nitro != previous_nitro and charges == previous_charges
+		Kart.ItemEffectEvent.SHIELD_ACTIVATED:
+			return charges > 0 and nitro == previous_nitro
+		Kart.ItemEffectEvent.SHIELD_BLOCKED:
+			return charges > 0 and charges in [previous_charges, previous_charges - 1] and nitro == previous_nitro
+		Kart.ItemEffectEvent.SHIELD_BROKEN:
+			return charges == 0 and previous_charges == 1 and nitro == previous_nitro
+		Kart.ItemEffectEvent.SHIELD_EXPIRED, Kart.ItemEffectEvent.SHIELD_CLEARED:
+			return charges == 0 and previous_charges > 0 and nitro == previous_nitro
+	return false

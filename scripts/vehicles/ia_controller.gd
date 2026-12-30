@@ -12,6 +12,7 @@ var waypoints: Array[Marker2D] = []
 @export var item_use_interval: float = 7.0
 
 var can_use_items := true
+var item_use_requested: Callable
 var _item_use_timer: float = 0.0
 
 @export_group("Ajustes")
@@ -113,7 +114,10 @@ func _physics_process(delta: float) -> void:
 		_item_use_timer += delta
 		if _item_use_timer >= item_use_interval:
 			_item_use_timer = 0.0
-			kart.use_item()
+			if item_use_requested.is_valid():
+				item_use_requested.call()
+			else:
+				kart.use_item()
 
 	# Curva fechada em alta velocidade: solta o acelerador.
 	var throttle: float = 1.0
