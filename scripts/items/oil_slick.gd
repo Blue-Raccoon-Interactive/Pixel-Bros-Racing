@@ -1,6 +1,8 @@
 class_name OilSlick
 extends Area2D
 
+
+
 @export var owner_grace_time: float = 0.35
 @export var spin_duration: float = 1.2
 @export var spin_speed: float = 10.0
@@ -22,6 +24,10 @@ extends Area2D
 @onready var anim_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 @onready var collision_shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
 @onready var splash_particles: GPUParticles2D = get_node_or_null("SplashParticles")
+
+##Audios
+@onready var audio_soltar: AudioStreamPlayer2D = $AudioSoltarOleo
+@onready var audio_derrapar: AudioStreamPlayer2D = $AudioDerraparOleo
 
 var owner_kart: Kart = null
 var item_data: OilSlickItemData = null
@@ -57,6 +63,7 @@ func _ready() -> void:
 		splash_particles.local_coords = false
 
 	_setup_animations()
+	audio_soltar.play() 
 
 
 func _setup_animations() -> void:
@@ -171,7 +178,24 @@ func _consume_for_kart(kart: Kart) -> void:
 		if effects.has_method("apply_oil_slick"):
 			effects.call("apply_oil_slick", duration, speed, drag, speed_mult)
 
-	_trigger_scene_splash_particles(kart)
+		_trigger_scene_splash_particles(kart)
+	visible = false
+
+	if audio_derrapar.stream != null:
+		var audio_fx := AudioStreamPlayer2D.new()
+		var audio_parent: Node = get_tree().current_scene
+		if audio_parent == null:
+			audio_parent = get_parent()
+
+		audio_parent.add_child(audio_fx)
+		audio_fx.global_position = global_position
+		audio_fx.stream = audio_derrapar.stream
+		audio_fx.bus = &"SFX"
+		audio_fx.volume_db = audio_derrapar.volume_db
+		audio_fx.max_distance = audio_derrapar.max_distance
+		audio_fx.finished.connect(audio_fx.queue_free)
+		audio_fx.play()
+
 	queue_free()
 
 
