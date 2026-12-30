@@ -110,6 +110,16 @@ No primeiro contato de um kart de ID de instância maior contra um de ID menor p
 
 - O mantenedor aprovou a identidade visual e a organização do menu, dos formulários e do lobby, incluindo os refinamentos de endereços do host, prontidão e hierarquia dos botões.
 - O mantenedor confirmou que o endereço completo copiado no lobby preenche corretamente **IP do host** e **Porta UDP** ao ser colado no formulário de entrada.
+- Em Linux com Godot 4.7.2 Stable, duas instâncias no mesmo computador foram executadas pelo Editor. O host criou a sala, o cliente entrou e ambos apareceram no lobby.
+- A saída do cliente pelo Esc, a reconexão e o encerramento pelo host foram aprovados. Ambos retornaram aos respectivos menus. Ao fechar abruptamente o host, o cliente voltou quase instantaneamente ao menu; nenhum tempo exato foi registrado.
+- F07 permanece `PARCIALMENTE VALIDADO` em uma corrida local com dois humanos usando teclado em uma instância e controle físico PS4 na outra. Não há registro explícito de três voltas sem IA, largada sincronizada, ultrapassagens observadas, HUD e minimapa corretos e mesma ordem nos dois painéis finais.
+- F08 permanece `PARCIALMENTE VALIDADO` em uma corrida local com dois humanos e quatro IAs que terminou sem travamentos e apresentou classificação coerente. Não há registro explícito de três voltas, largada sincronizada, ultrapassagens observadas, HUD e minimapa corretos e mesma ordem nos dois painéis finais.
+- Coleta, óleo, Guaxinim, escudo e efeitos sonoros foram aprovados localmente.
+- F11 está `PARCIALMENTE VALIDADO`: somente o fechamento abrupto do host foi observado localmente; o cliente voltou quase instantaneamente ao menu, sem medição exata. Saída voluntária e queda de rede, com suas três repetições, não foram realizadas.
+- F12 está `NÃO EXECUTADO`: o teste de limpeza de estado entre partidas não foi realizado. A ausência de revanche é uma limitação separada, fora do MVP.
+- F14 está `PARCIALMENTE VALIDADO`: teclado, analógico, D-pad, Enter e gamepad na corrida funcionaram; X e outros botões de confirmação não confirmam opções no PS4.
+- F16 está `PARCIALMENTE VALIDADO`: a sessão com seis participantes durou aproximadamente 3–4 minutos, sem travamento ou queda perceptível, mas ficou abaixo do mínimo de 10 minutos.
+- Após os resultados, somente `ENCERRAR SALA` fica disponível. Não é possível iniciar outra corrida na mesma sala; ao encerrar, ambos retornam aos menus. A ausência de revanche está fora do MVP e é registrada separadamente de F12.
 
 O mantenedor aprovou a corrida LAN com o perfil A. Os resultados que confirmou individualmente constam no [registro da validação manual final](lan_profiles.md#validação-manual-final-do-perfil-a). O roteiro abaixo permanece como referência. Os resultados por resolução seguem sem confirmação individual, e o teste entre computadores físicos continua pendente na issue #55.
 

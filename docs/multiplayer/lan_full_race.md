@@ -80,9 +80,28 @@ A suíte de itens posiciona karts nas áreas reais das caixas e armadilhas. Veri
 
 A saída da validação anterior está em [evidências da corrida completa](../evidencias/lan_full_race_tests.txt). A revalidação após adicionar a opção ao lobby está em [evidências da configuração de IA](../evidencias/lan_lobby_ai_tests.txt).
 
+## Resultados da validação manual local
+
+- Duas instâncias no Godot Editor 4.7.2 Stable foram executadas no Linux, no mesmo computador.
+- O host criou a sala e o cliente entrou; ambos apareceram no lobby.
+- Uma corrida com dois humanos foi concluída normalmente, usando teclado em uma instância e controle físico PS4 na outra. F07 permanece `PARCIALMENTE VALIDADO`, pois não há registro explícito de todas as verificações previstas: três voltas sem IA, largada sincronizada, ultrapassagens observadas, HUD e minimapa corretos e mesma ordem nos dois painéis finais.
+- Com dois humanos e quatro IAs, a corrida terminou sem travamentos; a classificação e os resultados foram coerentes. F08 permanece `PARCIALMENTE VALIDADO`, pois não há registro explícito de todas as verificações herdadas de F07: três voltas, largada sincronizada, ultrapassagens observadas, HUD e minimapa corretos e mesma ordem nos dois painéis finais.
+- Coleta de itens, óleo, Guaxinim, escudo e efeitos sonoros foram aprovados localmente.
+- A saída do cliente pelo Esc, a reconexão e o encerramento da sala pelo host foram aprovados localmente.
+- O fechamento abrupto do host fez o cliente retornar quase instantaneamente ao menu, sem tempo exato registrado. F11 permanece `PARCIALMENTE VALIDADO`; as três variantes e suas repetições não foram realizadas.
+- F14 permanece `PARCIALMENTE VALIDADO`: teclado, analógico, D-pad, Enter e gamepad na corrida funcionaram, mas X e outros botões de confirmação não confirmam opções no controle PS4.
+- F12 permanece `NÃO EXECUTADO`; o teste de limpeza de estado entre partidas não foi realizado. A ausência de revanche é uma limitação separada, fora do MVP.
+- F16 permanece `PARCIALMENTE VALIDADO`: seis participantes, 3–4 minutos, sem travamentos ou quedas perceptíveis, mas abaixo dos 10 minutos definidos no roteiro.
+- A tela de resultados ofereceu somente `ENCERRAR SALA`; não foi possível iniciar outra corrida na mesma sala e ambos voltaram aos menus ao encerrá-la.
+- Este registro não substitui testes em computadores físicos, que permanecem pendentes por não haver um segundo computador disponível.
+
 ## Checklist de validação manual (necessário antes do merge)
 
-- [ ] Abrir duas instâncias (idealmente em computadores na mesma rede) com a versão do Godot usada pela equipe.
+Os itens abaixo permanecem como roteiro até haver evidência específica para cada cenário. A marcação desta sessão
+confirma apenas a abertura de duas instâncias locais com Godot Editor 4.7.2 Stable; não equivale à validação física
+nem converte cenários individuais em aprovados.
+
+- [x] Abrir duas instâncias no mesmo computador com Godot Editor 4.7.2 Stable.
 - [ ] Sem IA, completar as 3 voltas conduzindo os karts: conferir largada, HUD, ultrapassagens e mesma ordem no painel final.
 - [ ] No lobby, alternar PREENCHER COM IA entre SIM/NÃO, conferir o número de vagas e a invalidação de prontidão nos clientes.
 - [ ] Com a opção ativa, conferir que as vagas são preenchidas na largada, que a IA se desloca e finaliza a corrida naturalmente.
