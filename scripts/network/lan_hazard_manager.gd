@@ -189,6 +189,10 @@ func close() -> void:
 	_clear()
 
 
+func is_closed() -> bool:
+	return _closed
+
+
 func stop() -> void:
 	_clear()
 	_syncing = false

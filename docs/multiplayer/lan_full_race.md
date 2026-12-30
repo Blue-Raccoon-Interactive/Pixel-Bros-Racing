@@ -27,6 +27,7 @@ Base: develop, merge #63 (commit `4e08c3b`). A corrida usa os karts e a pista ex
 - O `LanRace` cria o `LanItemManager` durante o carregamento, antes do ACK da cena. Cada máquina instancia dez caixas da mesma cena do single-player. O `RaceTrack` usa a ordem dos waypoints para calcular as posições. O índice de cada caixa, de 0 a 9, é seu ID na corrida.
 - Na largada, o host liga o monitoramento das áreas. Uma colisão só vale para um participante ativo com slot livre. O host sorteia um item do pool da caixa, equipa o `KartInventory` e marca a caixa indisponível no mesmo callback. Só o host conta o tempo de respawn e reativa a área. As caixas dos clientes exibem os estados recebidos e animam o sprite localmente.
 - O RPC confiável `LanItemManager._receive_state` envia sala, início, sequência crescente, disponibilidade de cada caixa por índice, ID do item do destinatário e a revisão da concessão. O primeiro estado sai depois dos ACKs da grade, antes da contagem. O receptor valida o contexto da corrida, a sequência, o vetor de caixas, o ID e a consistência da revisão com o estado do slot. A autoridade do RPC é o host.
+- No v8, a concessão e a baixa de uma única caixa saem no mesmo estado confiável. Depois da sincronização inicial, a réplica toca o som quando seu slot estava vazio, a revisão é nova para o piloto e exatamente uma caixa fica indisponível. O host toca somente ao confirmar a coleta do próprio piloto. O player local usa o som, o volume e o bus SFX da caixa. A chegada e a saída cancelam a reprodução pendente.
 - O catálogo aceita `nitro`, `oil_slick`, `raccoon_bag` e `shiled` (ID do recurso do escudo). O host mantém os inventários. Cada cliente resolve o ID de seu próprio slot em um `ItemData` para `Hud.set_equipped_item()`.
 - A chegada e a desconexão limpam o slot do piloto. As caixas continuam disponíveis para quem ainda está correndo. Quando o último participante ativo termina ou sai, o host cancela os respawns e oculta as caixas. A saída da corrida limpa os estados de itens da cena.
 
@@ -63,6 +64,7 @@ Na raiz do projeto, com Godot e Python 3 instalados, importe os recursos e execu
 godot --headless --editor --import
 python -B tests/multiplayer/run_full_lan_race_tests.py --godot godot
 python -B tests/multiplayer/run_lan_items_tests.py --godot godot
+python -B tests/multiplayer/run_lan_items_tests.py --godot godot --suite severo
 python -B tests/multiplayer/run_lan_menu_tests.py --godot godot
 python -B tests/multiplayer/run_lobby_tests.py --godot godot
 python -B tests/multiplayer/run_lan_race_tests.py --godot godot --suite headless
@@ -74,7 +76,7 @@ python -B tests/multiplayer/run_lan_items_tests.py --godot godot --captures capt
 
 A suíte da corrida completa usa processos reais do jogo em loopback com ENet. Para validar três voltas em tempo curto e reproduzível, o **driver exclusivo de teste** posiciona os karts nas áreas reais dos checkpoints, aguardando os sinais de colisão. Verifica o bloqueio antes da largada, ordem incorreta de checkpoints, autoridade, estado e HUD final iguais, desconexão antes/depois da chegada, opção de IA no lobby e IA apenas no host e três voltas/resultados no single-player.
 
-A suíte de itens posiciona karts nas áreas reais das caixas e armadilhas. Verifica coleta e consumo concorrentes, slot ocupado, respawn, HUD por piloto, imunidade do dono, replicação, colisão, efeitos e limpeza. Usa teclado, controle e RPCs de teste para verificar concessões antigas, excesso de pedidos, mensagens inválidas, menus, chegada e troca de sessão. Exercita os quatro itens com humanos e IA, preserva os testes do single-player e repete os efeitos no proxy UDP com 45–75 ms por sentido e 12% de perda configurada. A suíte observa a reprodução de áudio no motor. A escuta fica no roteiro manual.
+A suíte de itens posiciona karts nas áreas reais das caixas e armadilhas. Verifica coleta e consumo concorrentes, slot ocupado, respawn, HUD por piloto, imunidade do dono, replicação, colisão, efeitos e limpeza. Usa teclado, controle e RPCs de teste para verificar concessões antigas, excesso de pedidos, mensagens inválidas, menus, chegada e troca de sessão. Exercita os quatro itens em grades com seis karts, em partidas consecutivas e no proxy UDP com 45–75 ms por sentido e 12% de perda desde a admissão. A opção `--suite severo` aplica 80–120 ms por sentido e 20% de perda após a largada. Os testes de áudio contam instâncias de reprodução do motor e verificam o bus. A escuta fica no roteiro manual.
 
 A saída da validação anterior está em [evidências da corrida completa](../evidencias/lan_full_race_tests.txt). A revalidação após adicionar a opção ao lobby está em [evidências da configuração de IA](../evidencias/lan_lobby_ai_tests.txt).
 
@@ -87,6 +89,7 @@ A saída da validação anterior está em [evidências da corrida completa](../e
 - [ ] Sair em uma janela durante a corrida; confirmar que a outra prossegue e finaliza. Sair após terminar e confirmar que o resultado fica preservado.
 - [ ] Abrir opções no host e conferir que os outros pilotos continuam se movimentando.
 - [ ] Coletar e usar os quatro itens com host e cliente. Conferir o slot vazio e a pose das armadilhas nas duas janelas. Cruzar o óleo com Nitro ativo e verificar derrapagem, respingo e retorno à condução.
+- [ ] Com host e dois clientes, alternar o coletor, disputar uma caixa e deixar uma IA coletar. Conferir o som exclusivamente na máquina que recebeu o item, ajustar o volume de efeitos e repetir no single-player.
 - [ ] Em três janelas, acertar cada piloto com o Guaxinim e conferir a HUD individual, a renovação e a saída. Bloquear as duas armadilhas com o escudo, conferir as cargas e ativar escudo durante óleo e Guaxinim. Verificar os sons dos recursos configurados.
 - [ ] Lançar uma armadilha e sair com seu proprietário. Verificar que ela ainda colide com pilotos ativos. Encerrar a corrida com armadilhas e efeitos na pista e confirmar que a próxima sala começa limpa.
 - [ ] Continuar pelo botão A com item equipado, testar a tecla remapeada e conferir a limpeza do slot e efeitos na chegada, na desconexão e ao abrir outra corrida.

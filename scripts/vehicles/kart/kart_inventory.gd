@@ -35,6 +35,11 @@ func clear_slot() -> void:
 	equipped_item = null
 
 
+func reset_race_inventory() -> void:
+	clear_slot()
+	_grant_revision = 0
+
+
 func use_item(kart: Kart) -> bool:
 	if equipped_item == null or _activating:
 		return false

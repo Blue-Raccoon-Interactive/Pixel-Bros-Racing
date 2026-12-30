@@ -29,7 +29,9 @@ var _closed := false
 var _sequence := 0
 var _local_item_id := ""
 var _local_grant_revision := 0
+var _latest_local_grant := 0
 var _local_use_sequence := 0
+var _collection_audio: AudioStreamPlayer
 var _use_inputs: Dictionary[int, RaceInput] = {}
 var _boxes: Array[ItemBox] = []
 var _respawns: Dictionary[int, float] = {}
@@ -63,6 +65,15 @@ func configure(rules: RaceManager, racers: Dictionary[int, Kart], room_id: int, 
 			box.body_entered.connect(_on_box_entered.bind(id))
 	_rules.track.place_item_boxes(_boxes)
 
+	var box_audio := _boxes[0].audio_coleta
+	_collection_audio = AudioStreamPlayer.new()
+	_collection_audio.name = "CollectionAudio"
+	_collection_audio.stream = box_audio.stream
+	_collection_audio.bus = box_audio.bus
+	_collection_audio.volume_db = box_audio.volume_db
+	_collection_audio.pitch_scale = box_audio.pitch_scale
+	add_child(_collection_audio)
+
 	if not _rules.is_mirror:
 		_rules.race_started.connect(_enable_collection)
 		_rules.racer_finished.connect(remove_racer)
@@ -92,7 +103,7 @@ func publish_state() -> void:
 
 
 func request_local_use() -> void:
-	if not _synchronizing or _closed or not _rules.has_started or _rules.is_finished \
+	if not _synchronizing or _closed or not _rules.has_started or not _local_racer_active() \
 			or _local_grant_revision == 0 or _local_use_sequence >= RaceInput.MAX_SEQUENCE:
 		return
 	_local_use_sequence += 1
@@ -146,12 +157,14 @@ func _use_equipped_item(kart: Kart) -> void:
 
 
 func _enable_collection() -> void:
+	if not _can_simulate_use():
+		return
 	for box in _boxes:
 		box.apply_external_state(true, true)
 
 
 func _on_box_entered(body: Node2D, id: int) -> void:
-	if not _synchronizing or _closed or not _rules.has_started or not is_multiplayer_authority():
+	if not _can_simulate_use() or id < 0 or id >= _boxes.size():
 		return
 	var box := _boxes[id]
 	var kart := body as Kart
@@ -164,10 +177,11 @@ func _on_box_entered(body: Node2D, id: int) -> void:
 
 	# A disponibilidade muda no mesmo callback; desativar o Area2D exige defer.
 	box.apply_external_state(false, false)
-	box.audio_coleta.play()
 	_respawns[id] = box.respawn_time
 	set_process(true)
 	publish_state()
+	if kart == _rules.kart:
+		_play_collection.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -188,6 +202,7 @@ func _process(delta: float) -> void:
 func remove_racer(kart: Kart) -> void:
 	_hazards.remove_racer(kart)
 	_use_inputs.erase(kart.race_id)
+	kart.inventory.reset_race_inventory()
 	if _rules.is_mirror:
 		kart.present_item_effect(Kart.ItemEffectEvent.CLEANUP)
 		_effect_states.erase(kart.race_id)
@@ -203,7 +218,6 @@ func remove_racer(kart: Kart) -> void:
 		_clear_local_use()
 	if not _synchronizing or _closed or _rules.is_mirror:
 		return
-	kart.inventory.clear_slot()
 	for racer in _racers.values():
 		if not _rules.is_racer_finished(racer):
 			publish_state()
@@ -228,7 +242,7 @@ func stop() -> void:
 	_respawns.clear()
 	set_process(false)
 	for kart in _racers.values():
-		kart.inventory.clear_slot()
+		kart.inventory.reset_race_inventory()
 		if _rules.is_mirror:
 			kart.present_item_effect(Kart.ItemEffectEvent.CLEANUP)
 		else:
@@ -241,6 +255,7 @@ func stop() -> void:
 		box.queue_free()
 	_boxes.clear()
 	_clear_local_use()
+	_latest_local_grant = 0
 	_sequence = 0
 	_room_id = 0
 	_start_id = 0
@@ -253,7 +268,22 @@ func _item_id(kart: Kart) -> String:
 
 func _clear_local_use() -> void:
 	_local_use_sequence = 0
+	if is_instance_valid(_collection_audio):
+		_collection_audio.stop()
 	_show_local_item("", 0)
+
+
+func _local_racer_active() -> bool:
+	var kart := _rules.kart
+	return _racers.get(kart.race_id) == kart and not _rules.is_racer_finished(kart) \
+		and _effect_states.get(kart.race_id, {}).get("event") != Kart.ItemEffectEvent.CLEANUP
+
+
+func _play_collection() -> void:
+	if _synchronizing and not _closed and _rules.has_started and _local_racer_active() \
+			and is_inside_tree() and multiplayer.has_multiplayer_peer() \
+			and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_collection_audio.play()
 
 
 func _show_local_item(id: String, grant_revision: int) -> void:
@@ -266,7 +296,7 @@ func _show_local_item(id: String, grant_revision: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_state(room_id: Variant, start_id: Variant, sequence: Variant, boxes: Variant,
 		item_id: Variant, grant_revision: Variant) -> void:
-	if not _synchronizing or not _rules.is_mirror \
+	if not _synchronizing or _closed or not _rules.is_mirror \
 			or not room_id is int or room_id != _room_id or not start_id is int or start_id != _start_id \
 			or not sequence is int or sequence <= _sequence \
 			or not boxes is PackedByteArray or boxes.size() != _boxes.size() \
@@ -276,12 +306,28 @@ func _receive_state(room_id: Variant, start_id: Variant, sequence: Variant, boxe
 	for available: int in boxes:
 		if available > 1:
 			return
-	_sequence = sequence
+	var had_baseline := _sequence != 0
+	var unavailable := 0
+	var available_again := 0
 	for id in _boxes.size():
 		if _boxes[id].is_available() != bool(boxes[id]):
+			if boxes[id] == 0:
+				unavailable += 1
+			else:
+				available_again += 1
 			_boxes[id].apply_external_state(bool(boxes[id]), false)
-	if not _rules.is_finished:
+	_sequence = sequence
+	# No v8, cada coleta publica a concessão e a baixa de uma única caixa
+	# juntas. O estado inicial, o respawn e os demais updates não têm essa transição.
+	if had_baseline and _rules.has_started and _local_racer_active() \
+			and _local_grant_revision == 0 and grant_revision > _latest_local_grant \
+			and unavailable == 1 and available_again == 0:
+		_play_collection.call_deferred()
+	_latest_local_grant = maxi(_latest_local_grant, grant_revision)
+	if _local_racer_active():
 		_show_local_item(item_id, grant_revision)
+	# O CLOSE das armadilhas precede o estado final das caixas no canal confiável.
+	_closed = _hazards.is_closed()
 
 
 ## A grade completa já foi confirmada por todos. Antes da largada, os efeitos estão inativos.
@@ -320,7 +366,7 @@ func _publish_effect(kart: Kart, event: Kart.ItemEffectEvent, sound: AudioStream
 @rpc("authority", "call_remote", "reliable")
 func _receive_effect(room_id: Variant, start_id: Variant, id: Variant, revision: Variant,
 		nitro: Variant, charges: Variant, event: Variant, sound_path: Variant) -> void:
-	if not _synchronizing or not _rules.is_mirror or room_id != _room_id or start_id != _start_id \
+	if not _synchronizing or _closed or not _rules.is_mirror or room_id != _room_id or start_id != _start_id \
 			or not room_id is int or not start_id is int or not id is int or not _racers.has(id) \
 			or not revision is int or revision <= _effect_revisions.get(id, 0) \
 			or not nitro is bool or not charges is int or charges < 0 \
@@ -333,6 +379,8 @@ func _receive_effect(room_id: Variant, start_id: Variant, id: Variant, revision:
 		return
 	_effect_revisions[id] = revision
 	_effect_states[id] = {"nitro": nitro, "charges": charges, "event": event}
+	if event == Kart.ItemEffectEvent.CLEANUP and id == _rules.kart.race_id:
+		_clear_local_use()
 	if event != Kart.ItemEffectEvent.INITIAL:
 		var sound: AudioStream
 		if not sound_path.is_empty():

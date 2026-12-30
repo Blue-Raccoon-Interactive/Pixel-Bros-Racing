@@ -5,14 +5,15 @@ from math import dist, pi
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from time import sleep
+from threading import Event
+from time import monotonic, sleep
 from unittest.mock import patch
 
 from run_full_lan_race_tests import checkpoint, lap_sequence
 from run_lan_menu_tests import button, capture, key, pad, read_menu
 from run_lan_race_tests import drive, impaired_link
 from run_lobby_tests import (
-    MAIN, MENU, SINGLE_PLAYER, SINGLE_RACE, assert_offline, assert_racing,
+    MAIN, MENU, RACING, SINGLE_PLAYER, SINGLE_RACE, assert_offline, assert_racing,
     cluster, open_room, ready_all, roster,
 )
 
@@ -33,6 +34,7 @@ SHIELD_SOUNDS = {
 }
 HAZARD_INITIAL, HAZARD_SPAWN, HAZARD_IMPACT, HAZARD_CLOSE = range(4)
 APPLIED, BLOCKED = 1, 2
+PICKUP_SOUND = "item_caixa_coletada_01.wav"
 
 
 def item_state(peer, predicate, description, timeout=12):
@@ -69,15 +71,19 @@ def verify_huds(host, clients, inventories):
             assert not any(state["inventories"].values()), "cliente mantém inventário oficial"
 
 
-def verify_teardown(peer, effects=False, hazards=False):
-    assert_offline(peer)
+def verify_teardown(peer, effects=False, hazards=False, pickup_count=None, *, timeout=12):
+    assert_offline(peer, timeout=timeout)
     cleaned = peer.await_state(
         lambda s: s["scene"] == MENU and "item_teardown" in s,
         "destruição da cena LAN",
-    )["item_teardown"]
+    )["item_teardown"].copy()
     expected = {"room": 0, "start": 0, "boxes": 0, "respawns": 0,
                 "local_item": "", "sequence": 0, "use_inputs": 0,
-                "local_grant": 0, "sent_use": 0}
+                "local_grant": 0, "sent_use": 0, "pickup_audio_clean": True,
+                "grants_clean": True}
+    count = cleaned.pop("pickup_audio_count")
+    if pickup_count is not None:
+        assert count == pickup_count, (peer.label, count, pickup_count)
     if effects:
         expected["effects_clean"] = True
     if hazards:
@@ -85,7 +91,20 @@ def verify_teardown(peer, effects=False, hazards=False):
     assert cleaned == expected
 
 
-def start_match(host, clients, fill=False, port=None, effects=False, hazards=False):
+def verify_pickup_sound(playbacks, count, *, spatial=False):
+    assert len(playbacks) == count, playbacks
+    for playback in playbacks:
+        assert playback["stream"] == PICKUP_SOUND and playback["bus"] == "SFX", playback
+        assert playback["spatial"] is spatial and abs(playback["volume_db"] - 6.976) < 0.001, playback
+
+
+def pickup_audio(peer, count):
+    observed = item_state(peer, lambda items: len(items["pickup_audio"]) >= count,
+                          f"{count} reproduções de coleta em {peer.label}")
+    verify_pickup_sound(observed["pickup_audio"], count)
+
+
+def prepare_match(host, clients, fill=False, port=None, effects=False, hazards=False):
     if port is None:
         port = open_room(host)
     for index, peer in enumerate(clients):
@@ -101,6 +120,10 @@ def start_match(host, clients, fill=False, port=None, effects=False, hazards=Fal
         if hazards:
             peer.send("watch_hazards", audio=True)
     ready_all(host, clients)
+
+
+def start_match(host, clients, **options):
+    prepare_match(host, clients, **options)
     host.send("start")
     return assert_racing(host, clients)
 
@@ -120,6 +143,8 @@ def test_lan(godot):
         for peer in clients:
             mirror = item_state(peer, lambda items: items["sequence"] == 1, "caixas da réplica")
             assert mirror["boxes"] == initial["boxes"]
+        for peer in peers:
+            pickup_audio(peer, 0)
         before_start = pose(host, 0, {"1": [0, 0]})
         assert not host.read()["race"]["active"]
         assert before_start["boxes"]["0"]["available"] and not any(before_start["inventories"].values())
@@ -153,16 +178,22 @@ def test_lan(godot):
         verify_huds(host, clients, contested["inventories"])
         winner = equipped[0]
         loser = client_id if winner == "1" else "1"
+        for peer in peers:
+            pickup_audio(peer, int(peer.read()["race"]["local"] == winner))
 
         occupied = pose(host, 1, {winner: [0, 0]})
         assert int(winner) in occupied["boxes"]["1"]["overlapping"]
         assert occupied["boxes"]["1"]["available"]
         assert occupied["inventories"] == contested["inventories"]
+        for peer in peers:
+            pickup_audio(peer, int(peer.read()["race"]["local"] == winner))
         pose(host, 1, {winner: [0, 240], loser: [0, 0]})
         solo = box_state(host, 1, False)
         assert solo["inventories"][loser] in ICONS
         verify_huds(host, clients, solo["inventories"])
         assert box_state(host, 1, False)["inventories"] == solo["inventories"]
+        for peer, count in zip(peers, (1, 1, 0)):
+            pickup_audio(peer, count)
         print("OK - disputa no mesmo tick, slot ocupado, coleta do host e do cliente e HUD individual")
 
         pose(host, 2, {gone_id: [0, 0]})
@@ -170,7 +201,7 @@ def test_lan(godot):
         assert picked["inventories"][gone_id] in ICONS
         verify_huds(host, clients, picked["inventories"])
         departing.send("race_leave")
-        verify_teardown(departing)
+        verify_teardown(departing, pickup_count=1)
         roster(host, [client])
         item_state(host, lambda items: items["inventories"].get(gone_id) == "",
                    "inventário oficial limpo na desconexão")
@@ -178,6 +209,7 @@ def test_lan(godot):
             respawned = box_state(peer, 0, True)
             assert respawned["boxes"]["0"]["monitoring"] is (peer is host)
             assert respawned["inventories"]["1"] == (solo["inventories"]["1"] if peer is host else "")
+            pickup_audio(peer, 1)
         print("OK - respawn publicado pelo host e limpeza do piloto desconectado")
 
         checkpoint(host, 1, 0)
@@ -195,7 +227,7 @@ def test_lan(godot):
             assert final["local_item"] == "" and hud_matches(final["hud"], "")
         host.send("race_exit")
         for peer in (host, client):
-            verify_teardown(peer)
+            verify_teardown(peer, pickup_count=1)
         print("OK - chegada individual, inventários/caixas ao fim e limpeza da sala nas duas máquinas")
 
 
@@ -251,8 +283,8 @@ def test_lan_ai(godot):
         for peer in (host, client):
             effect(peer, "-1", effect_clean, "efeitos removidos na chegada da IA")
         host.send("race_leave")
-        verify_teardown(host, effects=True, hazards=True)
-        verify_teardown(client, effects=True, hazards=True)
+        verify_teardown(host, effects=True, hazards=True, pickup_count=0)
+        verify_teardown(client, effects=True, hazards=True, pickup_count=0)
     print("OK - IA coleta e usa os quatro itens, colide com as duas armadilhas e limpa efeitos ao chegar")
 
 
@@ -518,6 +550,87 @@ def wait_effect_grid(host, clients):
             idle = effect(peer, racer, lambda state: state["revision"] == 1, "estado inicial do kart")
             assert effect_clean(idle) and not idle["events"]
         peer.await_state(lambda state: state["race"]["active"], "largada para testar efeitos")
+
+
+def test_pickup_audio(godot):
+    with cluster(godot) as spawn:
+        host, client, observer = (spawn(label) for label in ("host-audio", "client-audio", "observer-audio"))
+        prepare_match(host, [client, observer])
+        observer.send("delay_grid_ack", milliseconds=2500)
+        host.send("start")
+        host.await_state(lambda s: s["phase"] == RACING and s.get("race", {}).get("rules", {}).get("items"),
+                         "grade antes do estado inicial")
+        assert items_now(host)["sequence"] == 0
+        client_id = client.read()["race"]["local"]
+        host.send("item_grant", peer=client_id, id="nitro", publish=False)
+        assert items_now(host)["sequence"] == 0
+        assert_racing(host, [client, observer])
+        slot(client, "nitro", revision=1)
+        for peer in (host, client, observer):
+            peer.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "largada")
+            pickup_audio(peer, 0)
+        observer_id = observer.read()["race"]["local"]
+        client.send("use_item")
+        slot(client, "")
+
+        pickup = collect(host, client, 0, "nitro")
+        pickup_audio(client, 1)
+        host.send("replay_item_state", peer=client_id)
+        client.send("use_item")
+        slot(client, "")
+        pickup_audio(client, 1)
+
+        repeated = collect(host, client, 1, "nitro")
+        assert repeated["local_grant"] > pickup["local_grant"]
+        pickup_audio(client, 2)
+        client.send("use_item")
+        slot(client, "")
+        grant(host, client, "nitro")
+        pickup_audio(client, 2)
+        pickup_audio(host, 0)
+        pickup_audio(observer, 0)
+
+        observer.send("leave_on_pickup")
+        pose(host, 2, {observer_id: [0, 0]})
+        box_state(host, 2, False)
+        verify_teardown(observer, pickup_count=0)
+        host.send("race_leave")
+        verify_teardown(host, pickup_count=0)
+        verify_teardown(client, pickup_count=2)
+    print("OK - reprodução real no SFX, concessões iguais, replay, consumo, atualização sem caixa e cancelamento")
+
+
+def test_interrupted_match(godot):
+    with cluster(godot) as spawn:
+        host, client = spawn("host-interrupted"), spawn("client-interrupted")
+        prepare_match(host, [client], effects=True, hazards=True)
+        client.send("delay_grid_ack", milliseconds=9300)
+        host.send("start")
+        host.await_state(lambda s: s["phase"] == RACING and s.get("race", {}).get("rules", {}).get("items"),
+                         "grade aguardando ACK")
+        verify_teardown(host, effects=True, hazards=True, pickup_count=0)
+        verify_teardown(client, effects=True, hazards=True, pickup_count=0)
+        assert all(not s.get("race", {}).get("active") for peer in (host, client) for s in peer.history)
+
+        start_match(host, [client], effects=True, hazards=True)
+        wait_effect_grid(host, [client])
+        for peer in (host, client):
+            peer.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "uso liberado")
+        collect(host, client, 0, "nitro", duration=12)
+        client.send("use_item")
+        slot(client, "")
+        pickup_audio(client, 1)
+        peers = (host, client)
+        launch_hazard(host, client, peers, "oil_slick", location=(150, 1200))
+        entity, _ = launch_hazard(host, host, peers, "raccoon_bag")
+        collide(host, entity, [client.read()["race"]["local"]])
+        consumed(peers, entity)
+        overlay(client)
+        client.send("shorten_enet_timeout")
+        host.process.kill()
+        host.process.wait(timeout=5)
+        verify_teardown(client, effects=True, hazards=True, pickup_count=1)
+    print("OK - timeout da grade e perda abrupta com Nitro, armadilha e overlay")
 
 
 def verify_nitro(host, client):
@@ -1089,6 +1202,254 @@ def test_hazards(godot, impaired=False, output=None):
     print("OK - óleo, Guaxinim, escudo, HUD, transformações oficiais e limpeza")
 
 
+def simultaneous_pickups(host, hands, first_box):
+    placements = {}
+    for box, (pilot, item) in enumerate(hands, first_box):
+        racer = pilot.read()["race"]["local"]
+        duration = {"duration": 24} if item in ("nitro", "shiled") else {}
+        host.send("item_grant", box=box, id=item, **duration)
+        placements[racer] = [0, 0, box]
+    pose(host, first_box, placements)
+    for box, (pilot, item) in enumerate(hands, first_box):
+        box_state(host, box, False)
+        box_state(pilot, box, False)
+        slot(pilot, item)
+
+
+def stage_for_items(host, hands, offset=0):
+    poses = {racer: [-288, 1080 - 90 * index, pi / 2, 0, 0]
+             for index, racer in enumerate(host.read()["race"]["karts"]) if int(racer) > 0}
+    for pilot, item in hands:
+        if item in ("oil_slick", "raccoon_bag"):
+            # O kart com Nitro parte à frente do saco para não acertá-lo antes do teste de colisão.
+            x = 150 if item == "oil_slick" else -288
+            poses[pilot.read()["race"]["local"]] = [x, 1200 + offset, pi / 2, 170, 0]
+    host.send("arrange_karts", poses=poses, clear_effects=False)
+
+
+def use_wave(host, hands, offset=0):
+    stage_for_items(host, hands, offset)
+    for pilot, _ in hands:
+        pilot.send("use_item")
+    for pilot, _ in hands:
+        slot(pilot, "")
+
+
+def verify_active_mix(peers, nitro, shields):
+    for peer in peers:
+        for racer in nitro:
+            effect(peer, racer, lambda s: s["nitro"] and s["visible_flames"], "Nitro simultâneo")
+        for racer in shields:
+            effect(peer, racer, lambda s: s["charges"] == 2 and s["shield_visible"], "escudo simultâneo")
+        state = hazard_state(peer, lambda s: {"oil_slick", "raccoon_bag"}
+                             <= {entity["item"] for entity in s["entities"].values()}, "quatro itens ativos")
+        assert len(state["entities"]) == 2
+        assert all(entity["monitoring"] is (peer is peers[0]) for entity in state["entities"].values())
+
+
+def complete_race(host, clients, order, leave_finished=False):
+    remaining = list(clients)
+    results = []
+    for racer in order:
+        pilot = next(peer for peer in (host, *remaining) if peer.read()["race"]["local"] == racer)
+        # Os checkpoints podem cruzar caixas da pista. A chegada deve limpar o slot também.
+        grant(host, pilot, "nitro")
+        checkpoint(host, int(racer), 0)
+        results.append(int(racer))
+        lap_sequence(host, remaining, int(racer), 3, results)
+        if leave_finished and len(results) == 1:
+            departing = next(peer for peer in remaining if peer.read()["race"]["local"] == racer)
+            departing.await_state(lambda s: s["race"]["rules"]["results"], "resultado parcial do finalista")
+            departing.send("race_exit")
+            verify_teardown(departing, effects=True, hazards=True, pickup_count=1)
+            remaining.remove(departing)
+            roster(host, remaining)
+    for peer in (host, *remaining):
+        item_state(peer, lambda s: s["closed"] and s["respawns"] == 0 and not s["local_item"],
+                   "itens encerrados após classificação")
+        cleared = hazard_state(peer, lambda s: s["closed"], "armadilhas encerradas")
+        assert not cleared["entities"] and not cleared["pending_fx"] and not cleared["overlay"]["visible"]
+        assert peer.read()["race"]["rules"]["state"]["finished"] == results
+    host.send("race_exit")
+    return remaining
+
+
+def test_parallel_items(godot, human_count=6, *, delay=None, loss=None, impair_after_start=False):
+    with cluster(godot) as spawn:
+        peers = [spawn(f"parallel-{i}") for i in range(human_count)]
+        host, client, *others = peers
+        port = open_room(host, scene_timeout=12)
+        enabled = Event() if impair_after_start else None
+        if delay is not None:
+            link = impaired_link(port, delay=delay, loss=loss, enabled=enabled)
+        else:
+            link = nullcontext((port, None))
+        with link as (join_port, counts):
+            if human_count == 3:
+                host.send("fill_ai", value=True)
+                assert not host.read()["started_allowed"]
+                host.send("start")
+                assert not host.read()["started_allowed"] and len(host.read()["snapshot"]["players"]) == 1
+            match = start_match(host, peers[1:], fill=human_count == 3, port=join_port,
+                                effects=True, hazards=True)
+            wait_effect_grid(host, peers[1:])
+            for peer in peers:
+                peer.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "uso liberado")
+                assert not items_now(peer)["legacy_overlay_rpc"]
+            if enabled is not None:
+                enabled.set()
+            ids = [peer.read()["race"]["local"] for peer in peers]
+            multi = len(peers) == 6
+            if multi:
+                hands = list(zip(peers, ("nitro", "shiled", "oil_slick", "raccoon_bag", "nitro", "shiled")))
+                simultaneous_pickups(host, hands, 0)
+                use_wave(host, hands)
+                nitro, shields = (ids[0], ids[4]), (ids[1], ids[5])
+            else:
+                buffs = [(host, "nitro"), (client, "shiled")]
+                traps = [(host, "oil_slick"), (client, "raccoon_bag")]
+                simultaneous_pickups(host, buffs, 0)
+                use_wave(host, buffs)
+                simultaneous_pickups(host, traps, 2)
+                delayed_use = [match["room_id"], match["start_id"], items_now(client)["sent_use"] + 1,
+                               items_now(client)["local_grant"]]
+                use_wave(host, traps)
+                nitro, shields = (ids[0],), (ids[1],)
+                raw_use(host, client, delayed_use)
+            verify_active_mix(peers, nitro, shields)
+            audio_counts = [1] * len(peers) if multi else [2, 2, *([0] * len(others))]
+            for peer, count in zip(peers, audio_counts):
+                pickup_audio(peer, count)
+            hazards = items_now(host)["hazards"]["entities"]
+            oil = next(entity for entity, state in hazards.items() if state["item"] == "oil_slick")
+            bag = next(entity for entity, state in hazards.items() if state["item"] == "raccoon_bag")
+            client.send("watch_menu")
+            tap(client, "Escape")
+            client.await_state(lambda s: s["race"]["rules"]["menu"]["open"], "menu com efeitos")
+            collide(host, oil, [ids[0]], velocity=160)
+            hazard_state(host, lambda s: True in s["oil"][ids[0]]["events"], "derrapagem durante Nitro")
+            consumed(peers, oil)
+            collide(host, bag, [ids[0]])
+            overlay(host)
+            consumed(peers, bag)
+            for peer in peers[1:]:
+                overlay(peer, False)
+            tap(client, "Escape")
+
+            if multi:
+                second, _ = launch_hazard(host, others[1], peers, "raccoon_bag")
+                collide(host, second, [ids[2]])
+                consumed(peers, second)
+                overlay(others[0])
+                overlay(host)
+                overlay(client, False)
+            if multi or delay is not None:
+                order = [ids[2], *ids[:2], *ids[3:]] if multi else ids
+                remaining = complete_race(host, peers[1:], order, leave_finished=multi)
+            else:
+                host.send("race_leave")
+                remaining = peers[1:]
+            # Com perda do aviso de encerramento, o cliente sai pelo timeout do ENet.
+            shutdown_timeout = 65 if counts is not None else 12
+            for peer in (host, *remaining):
+                verify_teardown(peer, effects=True, hazards=True, pickup_count=audio_counts[peers.index(peer)],
+                                timeout=shutdown_timeout)
+            if counts is not None:
+                assert counts["dropped"] > 10 and counts["sent"] > 100, counts
+                timing = "após a largada" if impair_after_start else "desde a admissão"
+                print(f"OK - quatro itens em {delay[0]*1000:.0f}–{delay[1]*1000:.0f} ms, "
+                      f"perda {loss:.0%} {timing}, classificação {ids}, proxy {counts}")
+            else:
+                print(f"OK - grade de seis com {human_count} humanos, quatro itens concorrentes "
+                      f"e áudio individual {audio_counts}")
+
+
+def resource_sample(peer):
+    peer.send("sample_resources")
+    return peer.state["resources"]
+
+
+def test_item_load(godot):
+    with cluster(godot) as spawn:
+        host, client = spawn("host-load"), spawn("client-load")
+        peers = (host, client)
+        post_match = []
+        for match_index in range(2):
+            start_match(host, [client], effects=True, hazards=True)
+            wait_effect_grid(host, [client])
+            for peer in peers:
+                peer.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "uso liberado")
+            host_id, client_id = (peer.read()["race"]["local"] for peer in peers)
+            idle = [resource_sample(peer) for peer in peers]
+            initial = items_now(host)
+            collected = 0
+            used = 0
+            retained = set()
+            samples = [[], []]
+            started = monotonic()
+            rounds = 10
+            buffs = [(host, "nitro"), (client, "shiled")]
+            traps = [(host, "oil_slick"), (client, "raccoon_bag")]
+            for round_index in range(rounds):
+                before = items_now(host)["hazards"]["sequence"]
+                first_box = 4 * (round_index % 2)
+                for box in range(first_box, first_box + 4):
+                    box_state(host, box, True)
+                simultaneous_pickups(host, buffs, first_box)
+                use_wave(host, buffs)
+                effect(host, host_id, lambda s: s["nitro"], "Nitro renovado")
+                effect(client, client_id, lambda s: s["charges"] == 2, "escudo renovado")
+                simultaneous_pickups(host, traps, first_box + 2)
+                use_wave(host, traps, offset=240 * round_index)
+                spawned = hazard_state(host, lambda s: s["sequence"] == before + 2, "duas novas armadilhas")
+                spawned = {state["item"]: entity for entity, state in spawned["entities"].items()
+                           if int(entity) > before}
+                oil, bag = spawned["oil_slick"], spawned["raccoon_bag"]
+                collected += 4
+                used += 4
+                if round_index % 3 == 0:
+                    retained.add(oil)
+                else:
+                    collide(host, oil, [client_id], velocity=140)
+                    consumed(peers, oil)
+                collide(host, bag, [host_id])
+                consumed(peers, bag)
+                overlay(host)
+                overlay(client, False)
+                for index, peer in enumerate(peers):
+                    samples[index].append(resource_sample(peer))
+                    pickup_audio(peer, collected // 2)
+                if round_index != rounds - 1:
+                    overlay(host, False)
+
+            live = [hazard_state(peer, lambda s: set(s["entities"]) == retained, "armadilhas retidas")
+                    for peer in peers]
+            final = items_now(host)
+            elapsed = monotonic() - started
+            assert len(retained) == 4 and not live[1]["overlay"]["visible"]
+            if match_index == 0:
+                complete_race(host, [client], [host_id, client_id])
+            else:
+                host.send("race_leave")
+            for peer in peers:
+                verify_teardown(peer, effects=True, hazards=True, pickup_count=collected // 2)
+                assert "flushing queries" not in peer.log.read_text(encoding="utf-8", errors="replace")
+            after = [resource_sample(peer) for peer in peers]
+            post_match.append(after)
+            peaks = [{name: max(sample[name] for sample in group) for name in group[0]} for group in samples]
+            state_publications = final["sequence"] - initial["sequence"]
+            hazard_publications = final["hazards"]["sequence"] - initial["hazards"]["sequence"]
+            print(f"Carga {match_index + 1}: {elapsed:.1f} s, {collected} coletas, {used} usos, "
+                  f"{len(retained)} entidades ainda ativas, {2 * rounds - len(retained)} consumidas, "
+                  f"{state_publications} estados e {hazard_publications} eventos de pista "
+                  f"({(state_publications + hazard_publications) / elapsed:.2f} publicações/s)")
+            print(f"  Host/cliente, início: {idle}, máximos amostrados: {peaks}, após descarte: {after}")
+        assert [[state["nodes"], state["orphans"]] for state in post_match[0]] == [
+            [state["nodes"], state["orphans"]] for state in post_match[1]
+        ], post_match
+    print("OK - duas partidas com carga de itens e contagem de nós estabilizada após descarte")
+
+
 def test_graphical_effects(godot, output):
     output.mkdir(parents=True, exist_ok=True)
     with cluster(godot, graphical=True) as spawn:
@@ -1135,10 +1496,11 @@ def test_single_player(godot):
         peer.await_state(lambda s: s["single_race"]["items"]["pose_done"] == peer.sequence, "saída da área")
         peer.send("use_item")
         peer.await_state(lambda s: hud_matches(s["single_race"]["items"]["hud"], ""), "uso single-player")
-        peer.await_state(
+        after_respawn = peer.await_state(
             lambda s: (box := s["single_race"]["items"]["box"])["available"]
             and box["visible"] and box["monitoring"], "respawn single-player",
-        )
+        )["single_race"]["items"]
+        verify_pickup_sound(after_respawn["pickup_audio"], 1, spatial=True)
         for item in ICONS:
             peer.send("item_grant", id=item)
             peer.send("use_item")
@@ -1155,14 +1517,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
     parser.add_argument("--captures", type=Path, help="executa em janelas reais e salva host e cliente")
+    parser.add_argument("--suite", choices=("all", "robustez", "carga", "audio", "severo"), default="all")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="pbr-items-settings-") as temp, patch.dict(
             environ, PIXEL_BROS_TEST_SETTINGS=str(Path(temp) / "settings.cfg")):
         if args.captures is not None:
             test_graphical_effects(args.godot, args.captures)
             test_hazards(args.godot, output=args.captures)
-        else:
+        elif args.suite == "all":
             test_lan(args.godot)
+            test_pickup_audio(args.godot)
             test_lan_ai(args.godot)
             test_authoritative_use(args.godot)
             test_effects(args.godot)
@@ -1170,3 +1534,16 @@ if __name__ == "__main__":
             test_hazards(args.godot)
             test_hazards(args.godot, impaired=True)
             test_single_player(args.godot)
+        elif args.suite == "audio":
+            test_pickup_audio(args.godot)
+            test_single_player(args.godot)
+        if args.captures is None and args.suite in ("all", "robustez"):
+            test_interrupted_match(args.godot)
+            test_parallel_items(args.godot)
+            test_parallel_items(args.godot, human_count=3)
+            test_parallel_items(args.godot, human_count=2, delay=(0.045, 0.075), loss=0.12)
+        if args.captures is None and args.suite == "severo":
+            test_parallel_items(args.godot, human_count=2, delay=(0.080, 0.120), loss=0.20,
+                                impair_after_start=True)
+        if args.captures is None and args.suite in ("all", "carga"):
+            test_item_load(args.godot)

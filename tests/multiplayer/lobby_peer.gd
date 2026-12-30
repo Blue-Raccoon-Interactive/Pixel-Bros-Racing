@@ -46,7 +46,7 @@ var _frame_probe: Dictionary = {}
 var _contacts: Dictionary = {}
 var _held_snapshot: Array = []
 var _checkpoint_done := 0
-var _delay_grid_ack := false
+var _grid_ack_delay_ms := 0
 var _watch_menu := false
 var _capture_png := ""
 var _watch_items := false
@@ -55,6 +55,9 @@ var _item_teardown: Dictionary = {}
 var _item_probe: UseProbe
 var _item_command_receipts: Dictionary[int, int] = {}
 var _item_hud_changes := 0
+var _pickup_playbacks: Dictionary[int, int] = {}
+var _pickup_audio: Array[Dictionary] = []
+var _resource_probe: Dictionary = {}
 var _single_item_used: Dictionary[String, String] = {}
 var _watch_effects := false
 var _effect_events: Dictionary = {}
@@ -147,10 +150,36 @@ func _poll_command() -> void:
 		"watch_items":
 			_watch_items = true
 			_watch_race = true
+			_pickup_playbacks.clear()
+			_pickup_audio.clear()
 		"item_pose":
 			var sequence := _sequence
 			await _visit_box(command)
 			_item_pose_done = sequence
+		"replay_item_state":
+			var race := current_scene as LanRace
+			var items := race._item_manager
+			var peer := int(command.peer)
+			var boxes := PackedByteArray()
+			for box in items._boxes:
+				boxes.append(int(box.is_available()))
+			items._receive_state.rpc_id(peer, items._room_id, items._start_id, items._sequence,
+				boxes, items._item_id(race._karts[peer]), race._karts[peer].inventory.get_grant_revision())
+		"leave_on_pickup":
+			var race := current_scene as LanRace
+			var items := race._item_manager
+			items.local_item_changed.connect(func(item: ItemData):
+				if item != null:
+					race._request_leave(), CONNECT_ONE_SHOT)
+		"sample_resources":
+			_resource_probe = {
+				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+				"orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+				"objects": Performance.get_monitor(Performance.OBJECT_COUNT),
+				"static_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
+				"process_ms": 1000.0 * Performance.get_monitor(Performance.TIME_PROCESS),
+				"physics_ms": 1000.0 * Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS),
+			}
 		"invalid_item_states":
 			_send_invalid_item_states(int(command.peer))
 		"install_use_probe":
@@ -239,7 +268,7 @@ func _poll_command() -> void:
 			await _visit_checkpoint(command)
 			_checkpoint_done = _sequence
 		"delay_grid_ack":
-			_delay_grid_ack = true
+			_grid_ack_delay_ms = int(command.get("milliseconds", 1300))
 		"local_fake_checkpoint":
 			var race := current_scene as LanRace
 			var manager := race._race_manager
@@ -436,10 +465,13 @@ func _visit_box(command: Dictionary) -> void:
 	for id: String in command.offsets:
 		var kart: Kart = racers[int(id)]
 		var offset: Array = command.offsets[id]
+		var target := box
+		if offset.size() == 3:
+			target = race._item_manager._boxes[int(offset[2])]
 		was_active[id] = kart.is_physics_processing()
 		kart.set_physics_process(false)
 		kart.velocity = Vector2.ZERO
-		kart.global_position = box.global_position + Vector2(offset[0], offset[1])
+		kart.global_position = target.global_position + Vector2(offset[0], offset[1])
 	for step in 4:
 		await physics_frame
 	for id: String in was_active:
@@ -508,7 +540,8 @@ func _grant_item(command: Dictionary) -> void:
 			(item as TimedItemData).duration = float(command.duration)
 		var equipped := racer.equip_item_data(item)
 		assert(equipped)
-	items.publish_state()
+	if command.get("publish", true):
+		items.publish_state()
 
 
 func _hold_effect(id: int, event: int) -> void:
@@ -637,6 +670,14 @@ func _observe_race() -> void:
 		_measure_motion()
 	if not _watch_race or (race == null and (current_scene == null or current_scene.scene_file_path != SINGLE_RACE)):
 		return
+	if _watch_items:
+		if race == null:
+			_observe_pickup_player((current_scene.get_node("Item1") as ItemBox).audio_coleta, true)
+		elif is_instance_valid(race._item_manager):
+			var items := race._item_manager
+			_observe_pickup_player(items._collection_audio, false)
+			for box in items._boxes:
+				_observe_pickup_player(box.audio_coleta, true)
 	if race != null:
 		for peer: int in race._karts:
 			var kart: Kart = race._karts[peer]
@@ -649,6 +690,23 @@ func _observe_race() -> void:
 	if Time.get_ticks_msec() >= _next_race_report:
 		_next_race_report = Time.get_ticks_msec() + 75
 		_queue_report()
+
+
+func _observe_pickup_player(player: Node, spatial: bool) -> void:
+	if not is_instance_valid(player) or not player.playing:
+		return
+	var playback: AudioStreamPlayback = player.get_stream_playback()
+	if playback == null:
+		return
+	var player_id := player.get_instance_id()
+	var playback_id := playback.get_instance_id()
+	if _pickup_playbacks.get(player_id) == playback_id:
+		return
+	_pickup_playbacks[player_id] = playback_id
+	_pickup_audio.append({
+		"spatial": spatial, "bus": String(player.bus), "stream": player.stream.resource_path.get_file(),
+		"volume_db": player.volume_db,
+	})
 
 
 func _measure_motion() -> void:
@@ -777,6 +835,8 @@ func _lan_item_state(race: LanRace) -> Dictionary:
 		"attempts": {} if _item_probe == null else _item_probe.attempts,
 		"activations": {} if _item_probe == null else _item_probe.activations,
 		"effects": effects, "hazard": _hazard_result, "hazards": hazards,
+		"pickup_audio": _pickup_audio,
+		"legacy_overlay_rpc": race._race_manager.kart.has_method("_rpc_trigger_raccoon_overlay"),
 	}
 
 
@@ -904,6 +964,10 @@ func _record_item_teardown(race: LanRace) -> void:
 		"respawns": items._respawns.size(), "local_item": items._local_item_id,
 		"sequence": items._sequence, "use_inputs": items._use_inputs.size(),
 		"local_grant": items._local_grant_revision, "sent_use": items._local_use_sequence,
+		"pickup_audio_clean": not items._collection_audio.playing and items._latest_local_grant == 0,
+		"pickup_audio_count": _pickup_audio.size(),
+		"grants_clean": race._race_manager._known_karts().all(
+			func(kart: Kart): return kart.inventory._grant_revision == 0),
 	}
 	if _watch_effects:
 		var clean := items._effect_revisions.is_empty() and items._effect_states.is_empty()
@@ -1041,9 +1105,10 @@ func _on_snapshot_changed() -> void:
 		_delay_phase = -1
 		# Suspende apenas esta instância antes do ACK para simular um participante sem resposta.
 		OS.delay_msec(1500)
-	if _delay_grid_ack and _lobby.phase == _lobby.Phase.RACING:
-		_delay_grid_ack = false
-		OS.delay_msec(1300)
+	if _grid_ack_delay_ms > 0 and _lobby.phase == _lobby.Phase.RACING:
+		var delay := _grid_ack_delay_ms
+		_grid_ack_delay_ms = 0
+		OS.delay_msec(delay)
 	_queue_report()
 
 
@@ -1087,6 +1152,8 @@ func _report() -> void:
 		"options": in_main and current_scene.get_node("Options").visible,
 		"palette": in_main and current_scene.get_node("MainButtons/MultiplayerButton").has_theme_stylebox_override("normal"),
 	}
+	if not _resource_probe.is_empty():
+		state["resources"] = _resource_probe
 	if in_main:
 		var disabled: Array[String] = []
 		for button: Button in current_scene.get_node("MainButtons").get_children():
@@ -1147,5 +1214,6 @@ func _report() -> void:
 				"box": _box_state(box), "equipped": "" if item == null else String(item.id),
 				"hud": _item_hud_state(current_scene._hud), "pose_done": _item_pose_done,
 				"used": _single_item_used,
+				"pickup_audio": _pickup_audio,
 			}
 	print("LOBBY_STATE " + JSON.stringify(state))
