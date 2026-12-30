@@ -11,7 +11,7 @@ extends Control
 @onready var pivot: Control = $RaccoonPivot
 @onready var sprite: AnimatedSprite2D = $RaccoonPivot/RaccoonSprite
 @onready var blur_layer: ColorRect = get_node_or_null("BlurLayer")
-@onready var overlay_audio: AudioStreamPlayer = get_node_or_null("OverlayAudio")
+@onready var overlay_audio: AudioStreamPlayer = get_node_or_null("AudioStreamPlayer")
 
 var _tween: Tween = null
 var _remaining_hold: float = 0.0
@@ -39,7 +39,7 @@ func is_local_target(kart: Kart) -> bool:
 		return false
 	if target_kart == null or not is_instance_valid(target_kart):
 		return false
-	return kart == target_kart or kart.get_path() == target_kart.get_path()
+	return kart == target_kart
 
 
 func try_trigger_for_kart(kart: Kart, data: RaccoonBagItemData, _world_pos: Vector2 = Vector2.ZERO) -> bool:
@@ -185,7 +185,12 @@ func reset_overlay() -> void:
 		_tween.kill()
 	set_process(false)
 	_is_active = false
+	_remaining_hold = 0.0
 	visible = false
+	if overlay_audio != null:
+		overlay_audio.stop()
+	if sprite != null:
+		sprite.stop()
 	if blur_layer != null:
 		blur_layer.visible = false
 		blur_layer.modulate.a = 0.0

@@ -107,7 +107,7 @@ func clear_effects() -> void:
 	bump_grip_timer = 0.0
 	external_velocity = Vector2.ZERO
 	_set_boost_active(false)
-	_clear_oil_slick()
+	clear_oil_slick()
 
 
 func step(delta: float) -> float:
@@ -125,7 +125,7 @@ func step(delta: float) -> float:
 	if _oil_timer > 0.0:
 		_oil_timer = maxf(_oil_timer - delta, 0.0)
 		if _oil_timer <= 0.0:
-			_clear_oil_slick()
+			clear_oil_slick()
 
 	var grip_scale: float = 1.0
 	if bump_grip_timer > 0.0:
@@ -138,7 +138,7 @@ func step(delta: float) -> float:
 	return grip_scale
 
 
-func _clear_oil_slick() -> void:
+func clear_oil_slick() -> void:
 	_oil_timer = 0.0
 	_oil_grip_scale = 1.0
 	_oil_spin_speed = 0.0

@@ -60,6 +60,10 @@ var _watch_effects := false
 var _effect_events: Dictionary = {}
 var _held_effect: Array = []
 var _hazard_result := false
+var _watch_hazards := false
+var _splash_history: Array[Dictionary] = []
+var _oil_history: Dictionary = {}
+var _saved_hazard_scene: PackedScene
 
 
 func _initialize() -> void:
@@ -168,6 +172,33 @@ func _poll_command() -> void:
 		"watch_effects":
 			_watch_effects = true
 			_effect_events.clear()
+		"watch_hazards":
+			_watch_hazards = true
+			_splash_history.clear()
+			_oil_history.clear()
+			if command.get("audio", false):
+				var bag: RaccoonBagItemData = LanItems.ITEMS["raccoon_bag"]
+				bag.trigger_audio = RaceManager.GO_BEEP
+				bag.cling_audio = KartPresentation.SFX_COLISAO_BARREIRA
+		"send_hazard_event":
+			_send_hazard_event(command)
+		"toggle_hazard_scene":
+			var data: DeployableItemData = LanItems.ITEMS[String(command.id)]
+			var before := data.hazard_scene
+			data.hazard_scene = _saved_hazard_scene
+			_saved_hazard_scene = before
+		"hazard_pose":
+			var race := current_scene as LanRace
+			var hazard: Area2D = race._item_manager._hazards._hazards[int(command.entity)]
+			var poses := {}
+			for id: String in command.offsets:
+				var offset: Array = command.offsets[id]
+				var point := hazard.global_position + Vector2(offset[0], offset[1])
+				poses[id] = [point.x, point.y, offset[2], offset[3], offset[4]]
+			_arrange_karts(poses, false)
+		"hazard_container_transform":
+			var entities: Node2D = current_scene._item_manager._hazards._entities
+			entities.transform = Transform2D(0.37, Vector2(1.4, 1.4), 0.0, Vector2(100, -160))
 		"shield_hazard":
 			var race := current_scene as LanRace
 			assert(race._local_peer == 1)
@@ -257,7 +288,7 @@ func _poll_command() -> void:
 		"raw_inputs":
 			_send_raw_inputs(command)
 		"arrange_karts":
-			_arrange_karts(command.poses)
+			_arrange_karts(command.poses, command.get("clear_effects", true))
 		"hold_snapshot":
 			_hold_snapshot()
 		"raw_snapshot":
@@ -497,6 +528,20 @@ func _send_effect(peer: int, overrides: Dictionary) -> void:
 		args[4], args[5], args[6], args[7])
 
 
+func _send_hazard_event(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var payload: Array = command.payload
+	for i in payload.size():
+		if payload[i] is float and i != payload.size() - 1:
+			payload[i] = int(payload[i])
+		elif payload[i] is String and payload[i] == "nan":
+			payload[i] = Vector2(NAN, 0.0)
+		elif payload[i] is Array:
+			payload[i] = Vector2(payload[i][0], payload[i][1])
+	race._item_manager._hazards._receive_event.rpc_id(int(command.peer), int(command.room),
+		int(command.start), int(command.revision), int(command.event), payload)
+
+
 func _send_raw_item_use(requests: Array) -> void:
 	var race := current_scene as LanRace
 	var items: LanItems
@@ -538,17 +583,24 @@ func _send_raw_inputs(command: Dictionary) -> void:
 		race._receive_input.rpc_id(1, race._room_id + int(message[3]), race._start_id, sequence, steering, message[2])
 
 
-func _arrange_karts(poses: Dictionary) -> void:
+func _arrange_karts(poses: Dictionary, clear_effects: bool = true) -> void:
 	var race := current_scene as LanRace
 	assert(race._local_peer == 1)
 	_contacts.clear()
 	for key: String in poses:
-		var kart: Kart = race._karts[int(key)]
+		var kart: Kart = race._karts.get(int(key))
+		if kart == null:
+			for record in race._race_manager._known_karts():
+				if record.race_id == int(key):
+					kart = record
+					break
+		assert(is_instance_valid(kart))
 		var pose: Array = poses[key]
 		kart.global_position = Vector2(pose[0], pose[1])
 		kart.global_rotation = pose[2]
 		kart.velocity = Vector2(pose[3], pose[4])
-		kart.effects.clear_effects()
+		if clear_effects:
+			kart.effects.clear_effects()
 		kart._was_colliding = false
 
 
@@ -715,6 +767,7 @@ func _lan_item_state(race: LanRace) -> Dictionary:
 	var record := _record_item_teardown.bind(race)
 	if not race.tree_exiting.is_connected(record):
 		race.tree_exiting.connect(record)
+	var hazards := _hazard_state(race) if _watch_hazards else {}
 	return {
 		"boxes": boxes, "inventories": inventories, "respawns": items._respawns.size(),
 		"sequence": items._sequence, "closed": items._closed, "pose_done": _item_pose_done,
@@ -723,8 +776,72 @@ func _lan_item_state(race: LanRace) -> Dictionary:
 		"use_sequences": use_sequences, "receipts": _item_command_receipts, "hud_changes": _item_hud_changes,
 		"attempts": {} if _item_probe == null else _item_probe.attempts,
 		"activations": {} if _item_probe == null else _item_probe.activations,
-		"effects": effects, "hazard": _hazard_result,
+		"effects": effects, "hazard": _hazard_result, "hazards": hazards,
 	}
+
+
+func _hazard_state(race: LanRace) -> Dictionary:
+	var manager := race._item_manager._hazards
+	var entities := {}
+	var fx_count := 0
+	if is_instance_valid(manager._entities):
+		var container := manager._entities
+		if not container.child_entered_tree.is_connected(_observe_hazard_child):
+			container.child_entered_tree.connect(_observe_hazard_child)
+		for child in container.get_children():
+			if child is GPUParticles2D or child is AudioStreamPlayer2D:
+				fx_count += 1
+	for id: int in manager._hazards:
+		var hazard: Area2D = manager._hazards[id]
+		var sprite: AnimatedSprite2D = hazard.anim_sprite
+		entities[id] = {"item": String(hazard.item_data.id), "owner": hazard.owner_race_id,
+			"position": [hazard.global_position.x, hazard.global_position.y],
+			"expected_position": hazard.get_meta(&"test_drop_pose", []),
+			"rotation": hazard.global_rotation, "monitoring": hazard.monitoring,
+			"processing": hazard.is_processing(), "animation": String(sprite.animation),
+			"visible": hazard.is_visible_in_tree(), "age": hazard._age}
+	var oil := {}
+	for id: int in race._karts:
+		var kart: Kart = race._karts[id]
+		var callback := _record_oil_state.bind(id)
+		if not kart.effects.oil_slick_state_changed.is_connected(callback):
+			kart.effects.oil_slick_state_changed.connect(callback)
+		oil[id] = {"active": kart.effects.is_oil_slick_active(), "left": kart.effects._oil_timer,
+			"events": _oil_history.get(id, [])}
+	var overlay := race._hud.raccoon_overlay
+	return {"sequence": manager._sequence, "closed": manager._closed, "entities": entities,
+		"splashes": _splash_history, "pending_fx": fx_count, "oil": oil,
+		"overlay": {"visible": overlay.visible, "blur": overlay.blur_layer.visible,
+			"animation": String(overlay.sprite.animation),
+			"audio": overlay.overlay_audio != null and overlay.overlay_audio.playing,
+			"stream": overlay.overlay_audio.stream.resource_path.get_file() \
+				if overlay.overlay_audio != null and overlay.overlay_audio.stream != null else "",
+			"hold": overlay._remaining_hold, "scale": overlay.pivot.scale.x,
+			"tween": overlay._tween != null and overlay._tween.is_valid()}}
+
+
+func _observe_hazard_child(child: Node) -> void:
+	if child is GPUParticles2D:
+		_record_splash.call_deferred(child)
+	elif child is OilSlick or child is RaccoonBag:
+		var race := current_scene as LanRace
+		if race._local_peer == 1:
+			var launcher: Kart = race._karts[child.owner_race_id]
+			var distance: float = child.item_data.drop_distance
+			var point := launcher.global_transform * Vector2(0, distance)
+			child.set_meta(&"test_drop_pose", [point.x, point.y])
+
+
+func _record_splash(particles: GPUParticles2D) -> void:
+	if is_instance_valid(particles):
+		var point := particles.global_position
+		_splash_history.append({"position": [point.x, point.y], "angle": particles.global_rotation,
+			"emitting": particles.emitting})
+
+
+func _record_oil_state(active: bool, _spin_speed: float, id: int) -> void:
+	var events: Array = _oil_history.get_or_add(id, [])
+	events.append(active)
 
 
 func _record_effect(event: Kart.ItemEffectEvent, sound: AudioStream, kart: Kart) -> void:
@@ -796,6 +913,14 @@ func _record_item_teardown(race: LanRace) -> void:
 				and state.visible_flames == 0 and not state.shield_visible \
 				and not state.turbo_playing and not state.shield_playing
 		_item_teardown["effects_clean"] = clean
+	if _watch_hazards:
+		var hazards := items._hazards
+		var overlay := race._hud.raccoon_overlay
+		_item_teardown["hazards_clean"] = hazards._sequence == 0 and hazards._hazards.is_empty() \
+			and hazards._participants.is_empty() \
+			and (not is_instance_valid(hazards._entities) or hazards._entities.is_queued_for_deletion()) \
+			and not overlay.visible and (overlay.overlay_audio == null or not overlay.overlay_audio.playing) \
+			and (overlay._tween == null or not overlay._tween.is_valid())
 
 
 func _menu_state(race: LanRace) -> Dictionary:

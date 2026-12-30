@@ -10,6 +10,7 @@ enum ItemEffectEvent {
 	INITIAL, NITRO_STARTED, NITRO_ENDED, SHIELD_ACTIVATED, SHIELD_BLOCKED,
 	SHIELD_BROKEN, SHIELD_EXPIRED, SHIELD_CLEARED, CLEANUP,
 }
+enum HazardImpact { INVALID, APPLIED, BLOCKED }
 
 @export_group("Identidade")
 @export var kart_name: String = "Kart"
@@ -52,6 +53,7 @@ enum ItemEffectEvent {
 
 ## ID estável na corrida LAN: peer ID humano, negativo para IA; 0 no single-player.
 var race_id: int = 0
+var deploy_race_hazard: Callable
 
 var surface_multiplier: float = 1.0
 var steer_input: float = 0.0
@@ -129,12 +131,15 @@ func get_equipped_item() -> ItemData:
 func use_item() -> bool:
 	return inventory.use_item(self)
 
-func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float, speed_multiplier: float = 1.0) -> void:
+func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float,
+		speed_multiplier: float = 1.0) -> HazardImpact:
+	if effects == null or duration <= 0.0:
+		return HazardImpact.INVALID
 	if try_absorb_hazard(null, global_position):
-		return
-	if effects != null:
-		var speed_cap: float = max_speed * surface_multiplier
-		effects.apply_oil_slick(duration, spin_speed, grip_scale, speed_multiplier, velocity, speed_cap)
+		return HazardImpact.BLOCKED
+	var speed_cap := max_speed * surface_multiplier
+	effects.apply_oil_slick(duration, spin_speed, grip_scale, speed_multiplier, velocity, speed_cap)
+	return HazardImpact.APPLIED
 
 func clear_item_effect() -> void:
 	inventory.clear_slot()
@@ -160,8 +165,7 @@ func get_shield_charges() -> int:
 
 
 func activate_shield(data: ShieldItemData = null) -> void:
-	_dismiss_raccoon_overlay()
-	_clear_oil_slick()
+	effects.clear_oil_slick()
 	
 	var cfg: ShieldItemData = data if data != null else default_shield_data
 	var duration: float = cfg.duration if cfg != null else 6.0
@@ -187,14 +191,6 @@ func _dismiss_raccoon_overlay() -> void:
 			if overlay.is_local_target(self):
 				overlay.dismiss_for_kart(self)
 				
-
-func _clear_oil_slick() -> void:
-	if effects == null:
-		return
-	if effects.has_method("clear_oil_slick"):
-		effects.call("clear_oil_slick")
-	elif effects.is_oil_slick_active():
-		effects.clear_effects()
 
 ## Retorna true se o escudo bloqueou o impacto (evitando stun/spin/overlay).
 func try_absorb_hazard(_source: Node = null, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
@@ -253,12 +249,14 @@ func present_item_effect(event: ItemEffectEvent, sound: AudioStream = null) -> v
 		ItemEffectEvent.NITRO_ENDED:
 			presentation.set_nitro_active(false)
 		ItemEffectEvent.SHIELD_ACTIVATED:
+			_dismiss_raccoon_overlay()
 			if shield_visual != null:
 				shield_visual.play_activate()
 		ItemEffectEvent.SHIELD_BROKEN, ItemEffectEvent.SHIELD_EXPIRED, ItemEffectEvent.SHIELD_CLEARED:
 			if shield_visual != null:
 				shield_visual.play_deactivate()
 		ItemEffectEvent.CLEANUP:
+			_dismiss_raccoon_overlay()
 			presentation.set_nitro_active(false, true)
 			turbo_audio.stop()
 			if shield_visual != null:
@@ -449,13 +447,6 @@ func _resolve_kart_collision(collision: KinematicCollision2D, is_initial_hit: bo
 func trigger_raccoon_overlay(data: RaccoonBagItemData, hit_pos: Vector2 = Vector2.ZERO) -> void:
 	if try_absorb_hazard(null, hit_pos):
 		return
-
-	# Futuro gancho multiplayer:
-	# if multiplayer != null and multiplayer.has_multiplayer_peer():
-	#     var peer_id := get_multiplayer_authority()
-	#     if peer_id != multiplayer.get_unique_id():
-	#         rpc_id(peer_id, "_rpc_trigger_raccoon_overlay", data.resource_path if data != null else "")
-	#         return
 
 	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
 	for node in overlays:

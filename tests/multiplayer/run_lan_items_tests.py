@@ -1,6 +1,7 @@
-"""Testa caixas, inventários, nitro e escudo em processos reais via ENet."""
+"""Testa caixas, inventários e os quatro itens em processos reais via ENet."""
 import argparse
-from math import pi
+from contextlib import nullcontext
+from math import dist, pi
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,6 +31,8 @@ SHIELD_SOUNDS = {
     SHIELD_BREAK: "colisao_barreira_pista.wav",
     SHIELD_EXPIRE: "largada_beep_contagem.wav",
 }
+HAZARD_INITIAL, HAZARD_SPAWN, HAZARD_IMPACT, HAZARD_CLOSE = range(4)
+APPLIED, BLOCKED = 1, 2
 
 
 def item_state(peer, predicate, description, timeout=12):
@@ -66,7 +69,7 @@ def verify_huds(host, clients, inventories):
             assert not any(state["inventories"].values()), "cliente mantém inventário oficial"
 
 
-def verify_teardown(peer, effects=False):
+def verify_teardown(peer, effects=False, hazards=False):
     assert_offline(peer)
     cleaned = peer.await_state(
         lambda s: s["scene"] == MENU and "item_teardown" in s,
@@ -77,10 +80,12 @@ def verify_teardown(peer, effects=False):
                 "local_grant": 0, "sent_use": 0}
     if effects:
         expected["effects_clean"] = True
+    if hazards:
+        expected["hazards_clean"] = True
     assert cleaned == expected
 
 
-def start_match(host, clients, fill=False, port=None, effects=False):
+def start_match(host, clients, fill=False, port=None, effects=False, hazards=False):
     if port is None:
         port = open_room(host)
     for index, peer in enumerate(clients):
@@ -93,6 +98,8 @@ def start_match(host, clients, fill=False, port=None, effects=False):
         peer.send("watch_items")
         if effects:
             peer.send("watch_effects")
+        if hazards:
+            peer.send("watch_hazards", audio=True)
     ready_all(host, clients)
     host.send("start")
     return assert_racing(host, clients)
@@ -155,8 +162,6 @@ def test_lan(godot):
         solo = box_state(host, 1, False)
         assert solo["inventories"][loser] in ICONS
         verify_huds(host, clients, solo["inventories"])
-        host.send("use_item")
-        client.send("use_item")
         assert box_state(host, 1, False)["inventories"] == solo["inventories"]
         print("OK - disputa no mesmo tick, slot ocupado, coleta do host e do cliente e HUD individual")
 
@@ -197,9 +202,8 @@ def test_lan(godot):
 def test_lan_ai(godot):
     with cluster(godot) as spawn:
         host, client = spawn("host-ai"), spawn("client-ai")
-        start_match(host, [client], fill=True, effects=True)
+        start_match(host, [client], fill=True, effects=True, hazards=True)
         host.await_state(lambda s: s["race"]["active"], "largada com IA")
-        host.send("ai_use_immediately", peer=-1)
         host.send("item_grant", box=0, id="oil_slick")
         pose(host, 0, {"-1": [0, 0]})
         collected = box_state(host, 0, False)
@@ -209,17 +213,35 @@ def test_lan_ai(godot):
             lambda s: sum(v*v for v in s["race"]["karts"]["-1"]["velocity"]) > 100,
             "IA voltou a dirigir com item equipado",
         )
-        retained = box_state(host, 0, False)
-        assert retained["inventories"]["-1"] == collected["inventories"]["-1"]
-        assert retained["respawns"] > 0
-        host.send("item_grant", peer=-1, id="raccoon_bag")
-        sleep(0.25)
-        assert items_now(host)["inventories"]["-1"] == "raccoon_bag"
-        host.send("item_grant", peer=-1, id="nitro", duration=8)
+        host.send("ai_use_immediately", peer=-1)
+        hazard_state(client, lambda s: any(entity["item"] == "oil_slick" and entity["owner"] == -1
+                                          for entity in s["entities"].values()), "óleo solto pela IA")
+        assert items_now(host)["inventories"]["-1"] == ""
+        host.send("item_grant", box=1, id="raccoon_bag")
+        pose(host, 1, {"-1": [0, 0]})
+        box_state(host, 1, False)
+        hazard_state(client, lambda s: any(entity["item"] == "raccoon_bag" and entity["owner"] == -1
+                                          for entity in s["entities"].values()), "Guaxinim solto pela IA")
+        assert items_now(host)["inventories"]["-1"] == ""
+        peers = (host, client)
+        entity, _ = launch_hazard(host, host, peers, "oil_slick")
+        collide(host, entity, ["-1"], velocity=140)
+        consumed(peers, entity)
+        hazard_state(host, lambda s: s["oil"]["-1"]["active"], "IA derrapou após colisão")
+        hazard_state(host, lambda s: not s["oil"]["-1"]["active"], "IA voltou a dirigir")
+        entity, _ = launch_hazard(host, host, peers, "raccoon_bag")
+        collide(host, entity, ["-1"])
+        assert all(not s["overlay"]["visible"] for s in consumed(peers, entity))
+
+        host.send("item_grant", box=2, id="nitro", duration=12)
+        pose(host, 2, {"-1": [0, 0]})
+        box_state(host, 2, False)
         for peer in (host, client):
             effect(peer, "-1", lambda state: state["nitro"] and state["visible_flames"], "Nitro da IA")
         assert items_now(host)["inventories"]["-1"] == ""
-        host.send("item_grant", peer=-1, id="shiled", duration=8)
+        host.send("item_grant", box=3, id="shiled", duration=12)
+        pose(host, 3, {"-1": [0, 0]})
+        box_state(host, 3, False)
         for peer in (host, client):
             effect(peer, "-1", lambda state: state["charges"] == 2 and state["shield_visible"] and state["nitro"],
                    "escudo da IA com Nitro ativo")
@@ -229,9 +251,9 @@ def test_lan_ai(godot):
         for peer in (host, client):
             effect(peer, "-1", effect_clean, "efeitos removidos na chegada da IA")
         host.send("race_leave")
-        verify_teardown(host, effects=True)
-        verify_teardown(client, effects=True)
-    print("OK - IA coleta, retém óleo/Guaxinim, usa Nitro e escudo e limpa efeitos ao chegar")
+        verify_teardown(host, effects=True, hazards=True)
+        verify_teardown(client, effects=True, hazards=True)
+    print("OK - IA coleta e usa os quatro itens, colide com as duas armadilhas e limpa efeitos ao chegar")
 
 
 def items_now(peer):
@@ -342,12 +364,13 @@ def verify_lan_item_input(host, client, snapshot):
 def verify_use_validation(host, client, snapshot, prior_grant):
     client_id = client.read()["race"]["local"]
     room, start = snapshot["room_id"], snapshot["start_id"]
-    for item in ("oil_slick", "raccoon_bag"):
-        equipped = grant(host, host, item)
-        host.send("use_item")
-        retained = slot(host, item)
-        assert retained["local_grant"] == equipped["local_grant"]
-        assert retained["use_sequences"]["1"] == equipped["sent_use"] + 1
+    equipped = grant(host, host, "oil_slick")
+    host.send("toggle_hazard_scene", id="oil_slick")
+    host.send("use_item")
+    retained = slot(host, "oil_slick")
+    assert retained["local_grant"] == equipped["local_grant"]
+    assert retained["use_sequences"]["1"] == equipped["sent_use"] + 1
+    host.send("toggle_hazard_scene", id="oil_slick")
     grant(host, host, "")
 
     tap(client, "E")
@@ -392,7 +415,7 @@ def verify_use_validation(host, client, snapshot, prior_grant):
     consumed = raw_use(host, client, [room, start, 114, current_grant], [room, start, 114, current_grant])
     assert consumed["activations"][client_id] == 3 and consumed["grants"][client_id] == 0
     slot(client, "")
-    print("OK - óleo e Guaxinim bloqueados, slot vazio, sessão inválida, repetição, atraso, limite e falha de ativação")
+    print("OK - slot vazio, sessão inválida, repetição, atraso, limite e falha de criação sem consumir o óleo")
 
 
 def test_authoritative_use(godot):
@@ -696,6 +719,376 @@ def test_impaired_effects(godot):
             verify_teardown(host, effects=True)
 
 
+def hazard_state(peer, predicate, description):
+    return item_state(peer, lambda items: bool(hazards := items["hazards"])
+                      and predicate(hazards), description)["hazards"]
+
+
+def launch_hazard(host, pilot, observers, item, *, moving=True, location=(-288, 1200)):
+    pilot.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "contagem liberou o uso")
+    pilot_id = pilot.read()["race"]["local"]
+    prior = items_now(host)["hazards"]["sequence"]
+    poses = {racer: [-288, 1090 - 85 * i, pi / 2, 0, 0]
+             for i, racer in enumerate(host.read()["race"]["karts"]) if int(racer) > 0}
+    poses[pilot_id] = [*location, pi / 2, 170 if moving else 0, 0]
+    grant(host, pilot, item)
+    host.send("arrange_karts", poses=poses, clear_effects=False)
+    pilot.send("use_item")
+    slot(pilot, "")
+    entity = str(prior + 1)
+    states = [hazard_state(peer, lambda s: entity in s["entities"], f"criação de {item}")
+              for peer in observers]
+    official = states[0]["entities"][entity]
+    assert abs(official["rotation"] - pi / 2) < 0.001
+    assert dist(official["position"], official["expected_position"]) < 0.01
+    for state, peer in zip(states, observers):
+        instance = state["entities"][entity]
+        assert instance["item"] == item and instance["owner"] == int(pilot_id)
+        assert instance["monitoring"] is (peer is host)
+        assert instance["processing"] is (peer is host) and instance["visible"]
+        assert dist(instance["position"], official["position"]) < 0.01
+        assert abs(instance["rotation"] - official["rotation"]) < 0.001
+    return entity, official
+
+
+def collide(host, entity, victims, *, velocity=0):
+    offsets = {victim: [i * 18, 0, pi / 2, velocity, 0] for i, victim in enumerate(victims)}
+    host.send("hazard_pose", entity=entity, offsets=offsets)
+
+
+def consumed(peers, entity):
+    return [hazard_state(peer, lambda s: s["sequence"] > int(entity) and entity not in s["entities"],
+                         "consumo da armadilha") for peer in peers]
+
+
+def overlay(peer, visible=True, animation="cling_active"):
+    return hazard_state(peer, lambda s: s["overlay"]["visible"] is visible
+                        and (not visible or s["overlay"]["animation"] == animation),
+                        f"overlay {animation if visible else 'limpo'}")["overlay"]
+
+
+def packet(sender, peer, match, revision, event, payload, **context):
+    sender.send("send_hazard_event", peer=peer, room=context.get("room", match["room_id"]),
+                start=context.get("start", match["start_id"]), revision=revision,
+                event=event, payload=payload)
+
+
+def check_splash(peers, before):
+    splashes = [hazard_state(peer, lambda s: len(s["splashes"]) > count, "respingo replicado")["splashes"]
+                for peer, count in zip(peers, before)]
+    for observed, count in zip(splashes, before):
+        assert len(observed) == count + 1 and observed[-1]["emitting"]
+        assert dist(observed[-1]["position"], splashes[0][-1]["position"]) < 0.01
+        assert abs(observed[-1]["angle"] - splashes[0][-1]["angle"]) < 0.001
+
+
+def splash_counts(peers):
+    return [len(items_now(peer)["hazards"]["splashes"]) for peer in peers]
+
+
+def verify_hazard_shield(host, client, peers, output=None, shield_ready=False):
+    racer = client.read()["race"]["local"]
+    if not shield_ready:
+        grant(host, client, "shiled", duration=12, shield_sounds=True)
+        client.send("use_item")
+        slot(client, "")
+    for peer in peers:
+        effect(peer, racer, lambda s: s["charges"] == 2, "duas cargas antes do impacto")
+    for item, charges, event in (("oil_slick", 1, SHIELD_BLOCK), ("raccoon_bag", 0, SHIELD_BREAK)):
+        counts = splash_counts(peers)
+        entity, _ = launch_hazard(host, host, peers, item)
+        collide(host, entity, [racer])
+        consumed(peers, entity)
+        for peer in peers:
+            blocked = effect(peer, racer, lambda s: s["charges"] == charges and count_event(s, event) == 1,
+                             "escudo absorveu a armadilha")
+            assert blocked["events"][-1]["audio"] == SHIELD_SOUNDS[event]
+            observed = items_now(peer)["hazards"]
+            assert not observed["oil"][racer]["active"] and not observed["overlay"]["visible"]
+        if item == "oil_slick":
+            check_splash(peers, counts)
+            if output:
+                capture(client, output, "escudo-bloqueia-oleo")
+
+
+def verify_selective_oil_cleanup(host, client, peers):
+    racer = client.read()["race"]["local"]
+    entity, _ = launch_hazard(host, host, peers, "oil_slick")
+    collide(host, entity, [racer])
+    consumed(peers, entity)
+    hazard_state(host, lambda s: s["oil"][racer]["active"], "óleo ativo antes do escudo")
+    grant(host, client, "shiled", duration=12, shield_sounds=True)
+    client.send("use_item")
+    slot(client, "")
+    hazard_state(host, lambda s: not s["oil"][racer]["active"], "escudo removeu o óleo")
+    assert items_now(host)["effects"][racer]["sim_nitro"]
+
+
+def verify_oil(host, client, peers, output=None):
+    racer = client.read()["race"]["local"]
+    counts = splash_counts(peers)
+    entity, deployment = launch_hazard(host, host, peers, "oil_slick")
+    if output:
+        host.send("hazard_pose", entity=entity, offsets={racer: [-95, 0, pi / 2, 0, 0]})
+        client.await_state(lambda s: 80 < dist(s["race"]["karts"][racer]["position"],
+                                              deployment["position"]) < 110, "óleo visível à frente do kart")
+        capture(client, output, "oleo-do-host-no-cliente")
+    grant(host, client, "nitro", duration=12)
+    client.send("use_item")
+    slot(client, "")
+    collide(host, entity, [racer], velocity=145)
+    consumed(peers, entity)
+    check_splash(peers, counts)
+    state = host.await_state(
+        lambda s: s["race"]["rules"]["items"]["hazards"]["oil"][racer]["active"]
+        and abs(s["race"]["karts"][racer]["rotation"] - pi / 2) > 0.25, "giro físico por óleo",
+    )
+    assert state["race"]["rules"]["items"]["effects"][racer]["sim_nitro"]
+    client.await_state(lambda s: abs(s["race"]["karts"][racer]["rotation"] - pi / 2) > 0.25
+                       and s["race"]["karts"][racer]["samples"] > 0, "rotação no snapshot do cliente")
+    if output:
+        capture(client, output, "derrapagem-e-respingo")
+    assert not items_now(client)["hazards"]["oil"][racer]["events"]
+    hazard_state(host, lambda s: s["oil"][racer]["events"][-2:] == [True, False], "fim natural do óleo")
+    assert items_now(host)["effects"][racer]["sim_nitro"]
+
+    entity, _ = launch_hazard(host, client, peers, "oil_slick")
+    collide(host, entity, ["1"], velocity=120)
+    consumed(peers, entity)
+    hazard_state(host, lambda s: s["oil"]["1"]["active"], "óleo do cliente atingiu o host")
+    hazard_state(host, lambda s: s["oil"]["1"]["events"][-2:] == [True, False], "host voltou a dirigir")
+
+
+def verify_bag(host, client, peers, match, output=None, full=True):
+    client_id = client.read()["race"]["local"]
+    entity, deployment = launch_hazard(host, host, peers, "raccoon_bag")
+    collide(host, entity, [client_id])
+    states = consumed(peers, entity)
+    first = overlay(client)
+    assert first["blur"] and first["scale"] == 8.0
+    assert first["stream"] == SHIELD_SOUNDS[SHIELD_BLOCK]
+    assert all(not state["overlay"]["visible"] for peer, state in zip(peers, states) if peer is not client)
+    if output:
+        capture(client, output, "guaxinim-na-vitima")
+        capture(host, output, "guaxinim-ausente-no-observador")
+    if full:
+        sleep(0.4)
+        earlier = overlay(client)["hold"]
+        packet(host, int(client_id), match, int(entity), HAZARD_SPAWN,
+               ["raccoon_bag", 1, deployment["position"], deployment["rotation"]])
+        packet(host, int(client_id), match, int(entity) + 1, HAZARD_IMPACT,
+               [int(entity), int(client_id), APPLIED, deployment["position"], deployment["rotation"]])
+        collect(host, client, 0, "nitro", duration=12)
+        assert overlay(client)["hold"] < earlier and entity not in items_now(client)["hazards"]["entities"]
+        client.send("use_item")
+        slot(client, "")
+        assert overlay(client)["visible"]
+        effect(client, client_id, lambda s: s["nitro"], "Nitro durante o Guaxinim")
+
+        renewed, _ = launch_hazard(host, host, peers, "raccoon_bag")
+        collide(host, renewed, [client_id])
+        consumed(peers, renewed)
+        assert overlay(client)["hold"] > earlier
+        leaving = overlay(client, animation="slide_out")
+        assert not leaving["blur"] and leaving["hold"] <= 0 and leaving["tween"]
+    assert not overlay(client, False)["tween"]
+
+    entity, deployment = launch_hazard(host, client, peers, "raccoon_bag")
+    collide(host, entity, ["1"])
+    consumed(peers, entity)
+    assert overlay(host)["blur"]
+    assert all(not items_now(peer)["hazards"]["overlay"]["visible"] for peer in peers[1:])
+    grant(host, host, "shiled", shield_sounds=True)
+    host.send("use_item")
+    slot(host, "")
+    assert not overlay(host, False)["tween"]
+
+    entity, deployment = launch_hazard(host, host, peers, "raccoon_bag")
+    collide(host, entity, [client_id])
+    consumed(peers, entity)
+    overlay(client)
+    grant(host, client, "shiled", shield_sounds=True)
+    client.send("use_item")
+    slot(client, "")
+    cleared = overlay(client, False)
+    assert not cleared["blur"] and not cleared["audio"] and not cleared["tween"]
+    packet(host, int(client_id), match, int(entity) + 1, HAZARD_IMPACT,
+           [int(entity), int(client_id), APPLIED, deployment["position"], deployment["rotation"]])
+    grant(host, client, "")
+    assert not items_now(client)["hazards"]["overlay"]["visible"]
+
+
+def verify_hazard_validation(host, client, third, match):
+    peers = (host, client, third)
+    client_id, third_id = (peer.read()["race"]["local"] for peer in peers[1:])
+    prior = items_now(host)["hazards"]["sequence"]
+    example = ["raccoon_bag", 1, [-300, 1200], 0.0]
+    for event, payload, context in (
+        (HAZARD_SPAWN, example, {"room": match["room_id"] + 1}),
+        (HAZARD_SPAWN, example, {"start": match["start_id"] + 1}),
+        (HAZARD_SPAWN, ["nitro", *example[1:]], {}),
+        (HAZARD_SPAWN, [example[0], -72, *example[2:]], {}),
+        (HAZARD_SPAWN, [*example[:2], "nan", 0.0], {}),
+        (HAZARD_SPAWN, [*example[:3], 800.0], {}),
+        (HAZARD_IMPACT, [999, int(client_id), APPLIED, example[2], 0.0], {}),
+    ):
+        packet(host, int(client_id), match, prior + 1, event, payload, **context)
+    grant(host, client, "oil_slick")
+    assert items_now(client)["hazards"]["sequence"] == prior
+    request = [match["room_id"], match["start_id"], items_now(client)["sent_use"] + 1,
+               items_now(client)["local_grant"]]
+    # O cliente tenta publicar o lançamento e o impacto de um Guaxinim em outra HUD.
+    packet(client, int(third_id), match, prior + 1, HAZARD_SPAWN, example)
+    packet(client, int(third_id), match, prior + 2, HAZARD_IMPACT,
+           [prior + 1, int(third_id), APPLIED, example[2], 0.0])
+    grant(host, third, "nitro")
+    assert items_now(third)["hazards"]["sequence"] == prior
+    assert not items_now(third)["hazards"]["overlay"]["visible"]
+    host.send("arrange_karts", poses={
+        "1": [-288, 1005, pi / 2, 0, 0],
+        client_id: [-288, 1200, pi / 2, 190, 0],
+        third_id: [-288, 920, pi / 2, 0, 0],
+    })
+    client.send("use_item")
+    slot(client, "")
+    raw_use(host, client, request, request)
+    entity = str(prior + 1)
+    for peer in peers:
+        hazard_state(peer, lambda s: s["sequence"] == prior + 1 and entity in s["entities"],
+                     "um lançamento para o comando duplicado")
+    counts = splash_counts(peers)
+    collide(host, entity, ["1", third_id])
+    consumed(peers, entity)
+    check_splash(peers, counts)
+    history = items_now(host)["hazards"]["oil"]
+    assert sum(history[racer]["events"].count(True) for racer in ("1", third_id)) == 1
+    print("OK - validação de eventos, autoridade do host, criação e consumo únicos")
+
+
+def verify_hazard_lifecycle(host, client, third, match, port):
+    peers = (host, client, third)
+    client_id, gone = (peer.read()["race"]["local"] for peer in peers[1:])
+    abandoned, _ = launch_hazard(host, third, peers, "oil_slick", location=(150, 1200))
+    target, _ = launch_hazard(host, host, peers, "raccoon_bag")
+    collide(host, target, [gone])
+    consumed(peers, target)
+    overlay(third)
+    third.send("race_leave")
+    verify_teardown(third, effects=True, hazards=True)
+    roster(host, [client])
+    collide(host, abandoned, [gone])
+    third.send("join", port=port, name="Entrada tardia", connection_timeout=1.5)
+    assert_offline(third)
+    for peer in (host, client):
+        state = hazard_state(peer, lambda s: abandoned in s["entities"], "óleo do proprietário que saiu")
+        assert state["entities"][abandoned]["owner"] == int(gone)
+    effect(host, client_id, lambda s: s["charges"] == 0, "escudo do cliente expirou")
+    collide(host, abandoned, [client_id])
+    consumed((host, client), abandoned)
+    hazard_state(host, lambda s: s["oil"][client_id]["active"], "óleo do proprietário desconectado")
+    hazard_state(host, lambda s: not s["oil"][client_id]["active"], "fim do óleo anterior")
+
+    remaining, _ = launch_hazard(host, host, (host, client), "raccoon_bag", location=(150, 1200))
+    checkpoint(host, 1, 0)
+    lap_sequence(host, [client], 1, 2, [])
+    for index in range(1, host.read()["race"]["rules"]["checkpoints"]):
+        checkpoint(host, 1, index)
+    oil, _ = launch_hazard(host, client, (host, client), "oil_slick")
+    effect(host, "1", lambda s: s["charges"] == 0, "escudo do host expirou")
+    collide(host, oil, ["1"])
+    consumed((host, client), oil)
+    hazard_state(host, lambda s: s["oil"]["1"]["active"], "óleo antes da chegada")
+    checkpoint(host, 1, 0)
+    host.await_state(lambda s: s["race"]["rules"]["state"]["finished"] == [1], "chegada do host")
+    assert not items_now(host)["hazards"]["oil"]["1"]["active"]
+    collide(host, remaining, ["1"])
+    sleep(0.2)
+    for peer in (host, client):
+        assert remaining in items_now(peer)["hazards"]["entities"]
+
+    checkpoint(host, int(client_id), 0)
+    lap_sequence(host, [client], int(client_id), 3, [1, int(client_id)])
+    for peer in (host, client):
+        state = hazard_state(peer, lambda s: s["closed"] and s["pending_fx"] == 0, "fim da corrida")
+        assert not state["entities"] and not state["overlay"]["visible"]
+    host.send("race_exit")
+    for peer in (host, client):
+        verify_teardown(peer, effects=True, hazards=True)
+
+    second = start_match(host, [client], effects=True, hazards=True)
+    assert second["room_id"] != match["room_id"]
+    wait_effect_grid(host, [client])
+    new_client_id = int(client.read()["race"]["local"])
+    packet(host, new_client_id, match, 2, HAZARD_SPAWN, ["oil_slick", 1, [-300, 1200], 0.0])
+    counts = splash_counts((host, client))
+    host.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "contagem da nova corrida")
+    grant(host, host, "oil_slick")
+    host.send("arrange_karts", poses={
+        "1": [-288, 1200, pi / 2, 170, 0],
+        str(new_client_id): [-288, 1005, pi / 2, 0, 0],
+    })
+    host.send("use_item")
+    entity = "2"
+    hazard_state(host, lambda s: entity in s["entities"], "óleo lançado na nova corrida")
+    collide(host, entity, [str(new_client_id)])
+    for state in consumed((host, client), entity):
+        assert state["sequence"] == 3 and not state["entities"]
+    check_splash((host, client), counts)
+    hazard_state(host, lambda s: s["pending_fx"] > 0, "partículas pendentes ao sair")
+    host.send("race_leave")
+    for peer in (host, client):
+        verify_teardown(peer, effects=True, hazards=True)
+    print("OK - proprietário e vítima desconectados, chegadas, encerramento com respingo e nova sessão")
+
+
+def test_hazards(godot, impaired=False, output=None):
+    with cluster(godot, graphical=output is not None) as spawn:
+        host, client = spawn("host-hazards"), spawn("client-hazards")
+        full = not impaired and output is None
+        clients = (client, spawn("third-hazards")) if full else (client,)
+        peers = (host, *clients)
+        port = open_room(host, scene_timeout=12)
+        link = impaired_link(port) if impaired else nullcontext((port, None))
+        with link as (port, counts):
+            match = start_match(host, clients, port=port, effects=True, hazards=True)
+            wait_effect_grid(host, clients)
+            for peer in peers:
+                peer.await_state(lambda s: s["race"]["rules"]["countdown"] == "", "HUD liberou os itens")
+                initial = hazard_state(peer, lambda s: s["sequence"] == 1, "estado inicial vazio")
+                assert not initial["entities"] and not initial["overlay"]["visible"]
+            host.send("hazard_container_transform")
+            if full:
+                verify_hazard_validation(host, client, clients[1], match)
+                hazard_state(host, lambda s: not any(oil["active"] for oil in s["oil"].values()),
+                             "fim do óleo da disputa")
+                entity, _ = launch_hazard(host, host, peers, "oil_slick", moving=False)
+                protected = hazard_state(host, lambda s: entity in s["entities"]
+                                         and 0.06 < s["entities"][entity]["age"] < 0.35, "imunidade do dono")
+                assert not protected["oil"]["1"]["active"]
+                consumed(peers, entity)
+                hazard_state(host, lambda s: s["oil"]["1"]["active"], "dono atingido após imunidade")
+                hazard_state(host, lambda s: not s["oil"]["1"]["active"], "fim do óleo do dono")
+            verify_oil(host, client, peers, output)
+            if full:
+                verify_selective_oil_cleanup(host, client, peers)
+            verify_hazard_shield(host, client, peers, output, shield_ready=full)
+            for peer in peers:
+                effect(peer, client.read()["race"]["local"], lambda s: s["charges"] == 0, "escudo sem cargas")
+            verify_bag(host, client, peers, match, output, full)
+            if full:
+                verify_hazard_lifecycle(host, client, clients[1], match, port)
+            else:
+                host.send("race_leave")
+                for peer in peers:
+                    verify_teardown(peer, effects=True, hazards=True)
+                    if output:
+                        capture(peer, output, f"limpeza-{peer.label}")
+            if impaired:
+                assert counts["dropped"] > 10 and counts["sent"] > 100, counts
+                print(f"OK - óleo e Guaxinim com 45–75 ms por sentido e 12% de perda: {counts}")
+    print("OK - óleo, Guaxinim, escudo, HUD, transformações oficiais e limpeza")
+
+
 def test_graphical_effects(godot, output):
     output.mkdir(parents=True, exist_ok=True)
     with cluster(godot, graphical=True) as spawn:
@@ -767,10 +1160,13 @@ if __name__ == "__main__":
             environ, PIXEL_BROS_TEST_SETTINGS=str(Path(temp) / "settings.cfg")):
         if args.captures is not None:
             test_graphical_effects(args.godot, args.captures)
+            test_hazards(args.godot, output=args.captures)
         else:
             test_lan(args.godot)
             test_lan_ai(args.godot)
             test_authoritative_use(args.godot)
             test_effects(args.godot)
             test_impaired_effects(args.godot)
+            test_hazards(args.godot)
+            test_hazards(args.godot, impaired=True)
             test_single_player(args.godot)

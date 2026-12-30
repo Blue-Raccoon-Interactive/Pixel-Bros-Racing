@@ -5,6 +5,7 @@ signal local_item_changed(item: ItemData)
 
 const BOX_SCENE := preload("res://scenes/itens/item_box.tscn")
 const RaceInput := preload("res://scripts/network/lan_race_input.gd")
+const Hazards := preload("res://scripts/network/lan_hazard_manager.gd")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 const BOX_COUNT := 10 # Mesma quantidade da cena single-player.
 const USE_MESSAGES_PER_SECOND := 6.0
@@ -17,8 +18,8 @@ const ITEMS := {
 }
 
 var _catalog := ITEMS.duplicate()
-# Adicionar o ID quando o efeito correspondente estiver integrado à LAN.
-var _enabled_item_ids: Array[String] = ["nitro", "shiled"]
+var _enabled_item_ids: Array[String] = ["nitro", "shiled", "oil_slick", "raccoon_bag"]
+var _hazards: Hazards
 var _rules: RaceManager
 var _racers: Dictionary[int, Kart]
 var _room_id := 0
@@ -37,7 +38,8 @@ var _effect_revisions: Dictionary[int, int] = {}
 var _effect_states: Dictionary[int, Dictionary] = {}
 
 
-func configure(rules: RaceManager, racers: Dictionary[int, Kart], room_id: int, start_id: int) -> bool:
+func configure(rules: RaceManager, racers: Dictionary[int, Kart], room_id: int, start_id: int,
+		overlay: RaccoonHudOverlay) -> bool:
 	if rules.track.get_waypoints().size() < 2:
 		push_warning("LanItemManager: a pista precisa de pelo menos dois waypoints.")
 		return false
@@ -46,6 +48,10 @@ func configure(rules: RaceManager, racers: Dictionary[int, Kart], room_id: int, 
 	_room_id = room_id
 	_start_id = start_id
 	set_process(false)
+	_hazards = Hazards.new()
+	_hazards.name = "LanHazardManager"
+	add_child(_hazards)
+	_hazards.configure(rules, racers, _catalog, overlay, room_id, start_id)
 
 	for id in BOX_COUNT:
 		var box := BOX_SCENE.instantiate() as ItemBox
@@ -66,6 +72,7 @@ func configure(rules: RaceManager, racers: Dictionary[int, Kart], room_id: int, 
 
 func begin_sync() -> void:
 	_synchronizing = true
+	_hazards.begin_sync()
 
 
 func publish_state() -> void:
@@ -179,12 +186,14 @@ func _process(delta: float) -> void:
 
 ## Chamado na chegada de um kart ou após sua remoção do roster.
 func remove_racer(kart: Kart) -> void:
+	_hazards.remove_racer(kart)
 	_use_inputs.erase(kart.race_id)
 	if _rules.is_mirror:
 		kart.present_item_effect(Kart.ItemEffectEvent.CLEANUP)
 		_effect_states.erase(kart.race_id)
 		_effect_revisions.erase(kart.race_id)
 	else:
+		_disconnect_effects(kart)
 		kart.clear_race_effects()
 		if _synchronizing and not _closed and _racers.has(kart.race_id):
 			_publish_effect(kart, Kart.ItemEffectEvent.CLEANUP)
@@ -202,6 +211,7 @@ func remove_racer(kart: Kart) -> void:
 
 	# Os demais pilotos continuam coletando até o último terminar ou sair.
 	_closed = true
+	_hazards.close()
 	_respawns.clear()
 	set_process(false)
 	for box in _boxes:
@@ -210,6 +220,8 @@ func remove_racer(kart: Kart) -> void:
 
 
 func stop() -> void:
+	if is_instance_valid(_hazards):
+		_hazards.stop()
 	_synchronizing = false
 	_closed = true
 	_use_inputs.clear()
@@ -220,6 +232,7 @@ func stop() -> void:
 		if _rules.is_mirror:
 			kart.present_item_effect(Kart.ItemEffectEvent.CLEANUP)
 		else:
+			_disconnect_effects(kart)
 			kart.clear_race_effects()
 	_effect_revisions.clear()
 	_effect_states.clear()
@@ -273,9 +286,16 @@ func _receive_state(room_id: Variant, start_id: Variant, sequence: Variant, boxe
 
 ## A grade completa já foi confirmada por todos. Antes da largada, os efeitos estão inativos.
 func publish_initial_effects() -> void:
+	_hazards.publish_initial()
 	for kart in _racers.values():
 		kart.item_effect_presented.connect(_on_item_effect_presented.bind(kart))
 		_publish_effect(kart, Kart.ItemEffectEvent.INITIAL)
+
+
+func _disconnect_effects(kart: Kart) -> void:
+	var callback := _on_item_effect_presented.bind(kart)
+	if kart.item_effect_presented.is_connected(callback):
+		kart.item_effect_presented.disconnect(callback)
 
 
 func _on_item_effect_presented(event: Kart.ItemEffectEvent, sound: AudioStream, kart: Kart) -> void:

@@ -4,7 +4,7 @@ Base: develop, merge #63 (commit `4e08c3b`). A corrida usa os karts e a pista ex
 
 ## Como usar
 
-1. Importe o projeto no Godot. Host e clientes devem executar a **mesma build**, com protocolo LAN **7** (incompatível com versões antigas).
+1. Importe o projeto no Godot. Host e clientes devem executar a **mesma build**, com protocolo LAN **8**. A admissão rejeita builds v7.
 2. No multiplayer, crie uma sala, conecte os clientes, selecione os karts e configure a opção **PREENCHER COM IA** no painel da pista. Só depois marque todos como prontos e inicie a partida.
 3. A contagem 3 → 2 → 1 → VAI! é publicada pelo host após as confirmações da cena e da grade. Os clientes não liberam sua própria física.
 4. Complete as voltas da pista (o Autódromo tem três). A HUD acompanha o progresso e a posição do kart local. A classificação abre quando o jogador local chega e é atualizada conforme os demais terminam.
@@ -39,11 +39,21 @@ Base: develop, merge #63 (commit `4e08c3b`). A corrida usa os karts e a pista ex
 
 ## Nitro e escudo LAN — issue #54, etapa 3
 
-- O host autoriza o uso de `nitro` e `shiled` pelos pilotos humanos e pela IA. A IA usa a rotina de decisão existente e solicita o uso diretamente ao `LanItemManager`. Óleo e Guaxinim continuam equipáveis, com uso bloqueado na LAN.
+- O host autoriza o uso dos itens pelos pilotos humanos e pela IA. A IA usa a rotina de decisão existente e solicita o uso diretamente ao `LanItemManager`. Nitro e escudo usam os IDs `nitro` e `shiled`.
 - `KartInventory` consome o slot quando o `ItemData` confirma a ativação. O efeito vive no kart do host. O Nitro usa `KartEffects` para aplicar e renovar o multiplicador e a duração. Renovar durante um Nitro ativo mantém as maiores magnitudes e não repete a apresentação de início. O escudo restaura duração e cargas conforme o recurso da coleta. O host usa `try_absorb_hazard()` para bloquear perigos e determina quebra ou expiração.
-- Na versão 7, `_receive_effect` é um RPC confiável da autoridade. A grade recebe um estado inicial inativo após os ACKs. Cada transição subsequente inclui sala, início, ID do kart, revisão crescente por kart, estado de Nitro, cargas de escudo, evento e, quando configurado, o recurso de áudio do escudo. O cliente valida contexto, ID no roster atual, revisão e consistência do evento. Mudanças no roster de outros pilotos preservam a sequência do kart ainda ativo.
+- A versão 7 introduziu `_receive_effect`, um RPC confiável da autoridade mantido na versão 8. A grade recebe um estado inicial inativo após os ACKs. Cada transição subsequente inclui sala, início, ID do kart, revisão crescente por kart, estado de Nitro, cargas de escudo, evento e, quando configurado, o recurso de áudio do escudo. O cliente valida contexto, ID no roster atual, revisão e consistência do evento. Mudanças no roster de outros pilotos preservam a sequência do kart ainda ativo.
 - O host e as réplicas usam a mesma apresentação de chamas, `TurboAudio` e `ShieldVisual`. A replicação usa transições discretas, inclusive fim, bloqueio e quebra. Os temporizadores ficam no host. O bloqueio de uma carga não reinicia a animação do escudo. Os sons configurados no item são reproduzidos nos eventos correspondentes, com som de bloqueio também na última carga. O recurso padrão do escudo está sem sons atribuídos.
 - A chegada limpa o efeito do piloto, e a desconexão limpa a réplica removida. O encerramento da corrida descarta revisões, chamas, proteção e áudio. Os snapshots de movimento mantêm o contrato existente.
+
+## Óleo e Guaxinim LAN — issue #54, etapa 4
+
+- O `LanItemManager` valida a solicitação e dispara o fluxo de ativação de `KartInventory`. O `DeployableItemData` calcula a pose mundial e instancia a cena do catálogo. Na LAN ele delega o ciclo de vida ao `LanHazardManager`, deixando inventário, boxes e transições de Nitro e escudo no gerenciador de itens. O slot só é consumido após a criação bem-sucedida.
+- O host é o único a monitorar áreas, aplicar a imunidade do proprietário, validar vítimas, consumir armadilhas e aplicar efeitos. As réplicas usam os mesmos sprites com monitoramento e processamento de colisão desativados. Os IDs positivos são de humanos e os negativos, de IA. O contêiner `TrackEntities` pertence à corrida e contém armadilhas, respingos e áudios temporários, com a pose preservada em coordenadas mundiais.
+- O RPC `LanHazardManager._receive_event(sala, início, sequência, evento, dados)` é confiável e restrito à autoridade. `INITIAL []` confirma a pista vazia após os ACKs da grade e antes da contagem. O lobby já fechou a admissão nesse ponto. `SPAWN [item, proprietário, posição, rotação]` usa a sequência da criação como ID. `IMPACT [entidade, vítima, resultado, posição, ângulo]` consome a entidade e apresenta o resultado. `CLOSE []` remove as entidades restantes no fim da participação ativa.
+- O receptor valida a sessão, a fase, a sequência seguinte esperada, o catálogo de `oil_slick` e `raccoon_bag`, os IDs da grade confirmada, a existência da entidade, os resultados aplicado/bloqueado e os tipos e limites da pose. A ordenação confiável e a sequência rejeitam repetições e eventos antigos. O payload de armadilhas usa IDs e valores simples, sem caminhos de recursos.
+- O óleo usa a derrapagem existente no host e o movimento chega aos clientes pelos snapshots. O impacto publica a origem e o ângulo do respingo, inclusive quando o escudo absorve a poça. A ativação de escudo limpa seletivamente a derrapagem, preservando o Nitro.
+- O Guaxinim usa o som posicional configurado na armadilha e exibe o overlay somente na HUD vinculada à vítima humana. Cada impacto autorizado inicia ou renova a apresentação local com os tempos e animações existentes. O evento confiável de ativação do escudo cancela o overlay, incluindo desfoque, tween e áudio. As transições de escudo e os impactos compartilham o mesmo canal confiável, sem depender da comparação de relógios entre máquinas. A IA consome o saco sem acionar HUD humana.
+- A chegada ou saída de um piloto bloqueia novos impactos naquele kart e limpa seus efeitos. Armadilhas já lançadas continuam válidas mesmo após a saída ou chegada do proprietário. O encerramento do último participante ativo ou a saída da cena limpa as entidades, efeitos temporários e overlays. Uma nova corrida começa com uma sequência própria e pista vazia.
 
 ## Reproduzir testes automatizados
 
@@ -64,7 +74,7 @@ python -B tests/multiplayer/run_lan_items_tests.py --godot godot --captures capt
 
 A suíte da corrida completa usa processos reais do jogo em loopback com ENet. Para validar três voltas em tempo curto e reproduzível, o **driver exclusivo de teste** posiciona os karts nas áreas reais dos checkpoints, aguardando os sinais de colisão. Verifica o bloqueio antes da largada, ordem incorreta de checkpoints, autoridade, estado e HUD final iguais, desconexão antes/depois da chegada, opção de IA no lobby e IA apenas no host e três voltas/resultados no single-player.
 
-A suíte de itens posiciona os karts nas áreas reais das caixas e verifica coleta concorrente, slot ocupado, respawn, HUD por piloto, rejeição de estados inválidos e limpeza. Ela envia entradas de teclado e controle e RPCs para testar consumo único, concessões antigas, excesso de pedidos, menus, chegada e troca de sessão. Verifica Nitro e escudo de humanos e IA, chama `try_absorb_hazard()` apenas no host via driver de testes e exercita ambos os efeitos através do proxy UDP com 45–75 ms por sentido e 12% de perda configurada. Também verifica a reprodução solicitada pelo motor e preserva os testes dos itens no single-player.
+A suíte de itens posiciona karts nas áreas reais das caixas e armadilhas. Verifica coleta e consumo concorrentes, slot ocupado, respawn, HUD por piloto, imunidade do dono, replicação, colisão, efeitos e limpeza. Usa teclado, controle e RPCs de teste para verificar concessões antigas, excesso de pedidos, mensagens inválidas, menus, chegada e troca de sessão. Exercita os quatro itens com humanos e IA, preserva os testes do single-player e repete os efeitos no proxy UDP com 45–75 ms por sentido e 12% de perda configurada. A suíte observa a reprodução de áudio no motor. A escuta fica no roteiro manual.
 
 A saída da validação anterior está em [evidências da corrida completa](../evidencias/lan_full_race_tests.txt). A revalidação após adicionar a opção ao lobby está em [evidências da configuração de IA](../evidencias/lan_lobby_ai_tests.txt).
 
@@ -76,11 +86,13 @@ A saída da validação anterior está em [evidências da corrida completa](../e
 - [ ] Com a opção ativa, conferir que as vagas são preenchidas na largada, que a IA se desloca e finaliza a corrida naturalmente.
 - [ ] Sair em uma janela durante a corrida; confirmar que a outra prossegue e finaliza. Sair após terminar e confirmar que o resultado fica preservado.
 - [ ] Abrir opções no host e conferir que os outros pilotos continuam se movimentando.
-- [ ] Coletar e usar Nitro e escudo com o host e o cliente. Conferir o slot vazio após o uso, os efeitos no kart correspondente e o término visto nas duas janelas. Renovar os efeitos durante a vigência. Confirmar que óleo e Guaxinim mantêm o ícone ao tentar usar.
+- [ ] Coletar e usar os quatro itens com host e cliente. Conferir o slot vazio e a pose das armadilhas nas duas janelas. Cruzar o óleo com Nitro ativo e verificar derrapagem, respingo e retorno à condução.
+- [ ] Em três janelas, acertar cada piloto com o Guaxinim e conferir a HUD individual, a renovação e a saída. Bloquear as duas armadilhas com o escudo, conferir as cargas e ativar escudo durante óleo e Guaxinim. Verificar os sons dos recursos configurados.
+- [ ] Lançar uma armadilha e sair com seu proprietário. Verificar que ela ainda colide com pilotos ativos. Encerrar a corrida com armadilhas e efeitos na pista e confirmar que a próxima sala começa limpa.
 - [ ] Continuar pelo botão A com item equipado, testar a tecla remapeada e conferir a limpeza do slot e efeitos na chegada, na desconexão e ao abrir outra corrida.
 - [ ] Jogar single-player, inclusive três voltas, resultados, tentar novamente e voltar ao menu.
 - [ ] Conferir layout da HUD e sons, capturar imagens/vídeo para anexar à issue.
 
 ## Fora do escopo
 
-Internet pública, matchmaking, servidores dedicados, migração de host, revanche automática, replicação de óleo e Guaxinim e alterações na direção da IA. Os resultados continuam parciais enquanto houver pilotos ativos.
+Internet pública, matchmaking, servidores dedicados, migração de host, revanche automática e alterações na direção da IA. Os resultados continuam parciais enquanto houver pilotos ativos.

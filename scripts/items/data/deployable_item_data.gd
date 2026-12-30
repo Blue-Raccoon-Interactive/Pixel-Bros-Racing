@@ -15,27 +15,37 @@ func activate(kart: Kart) -> bool:
 	if not is_instance_valid(kart) or not kart.is_inside_tree() or hazard_scene == null:
 		return false
 
-	var hazard := hazard_scene.instantiate()
-	if hazard == null:
-		return false
+	var angle := kart.global_rotation
+	var position := kart.global_position + Vector2(0.0, drop_distance).rotated(angle)
+	if kart.race_id != 0:
+		return kart.deploy_race_hazard.is_valid() and kart.deploy_race_hazard.call(self, position, angle, kart)
 
 	var parent_node: Node = kart.get_tree().current_scene
 	if parent_node == null:
 		parent_node = kart.get_parent()
+	return create_hazard(parent_node, position, angle, kart) != null
 
-	var offset := Vector2(0.0, drop_distance).rotated(kart.global_rotation)
-	if hazard is Node2D:
-		var node_2d := hazard as Node2D
-		node_2d.global_position = kart.global_position + offset
-		node_2d.rotation = kart.global_rotation
 
-	if hazard.has_method("setup"):
-		if self is OilSlickItemData and hazard is OilSlick:
-			(hazard as OilSlick).setup(self as OilSlickItemData, kart)
-		else:
-			hazard.call("setup", self, kart)
-	elif "owner_kart" in hazard:
-		hazard.set("owner_kart", kart)
+func create_hazard(parent_node: Node, position: Vector2, angle: float, creator: Kart,
+		can_hit: Callable = Callable(), replica: bool = false) -> Area2D:
+	if hazard_scene == null:
+		return null
+	var node = hazard_scene.instantiate()
+	if node == null:
+		return null
+	if self is OilSlickItemData and node is OilSlick:
+		node.setup(self as OilSlickItemData, creator if not can_hit.is_valid() else null)
+	elif self is RaccoonBagItemData and node is RaccoonBag:
+		node.setup(self as RaccoonBagItemData, creator if not can_hit.is_valid() else null)
+	else:
+		node.free()
+		return null
 
-	parent_node.add_child(hazard)
-	return true
+	node.can_hit = can_hit
+	node.visual_replica = replica
+	if can_hit.is_valid():
+		node.owner_race_id = creator.race_id
+	var world := Transform2D(angle, node.scale, node.skew, position)
+	node.transform = parent_node.global_transform.affine_inverse() * world if parent_node is Node2D else world
+	parent_node.add_child(node)
+	return node
