@@ -24,6 +24,8 @@ signal impacted(kart: Kart, result: Kart.HazardImpact, origin: Vector2, angle: f
 @onready var anim_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 @onready var collision_shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
 @onready var splash_particles: GPUParticles2D = get_node_or_null("SplashParticles")
+@onready var audio_soltar: AudioStreamPlayer2D = $AudioSoltarOleo
+@onready var audio_derrapar: AudioStreamPlayer2D = $AudioDerraparOleo
 
 var owner_kart: Kart = null
 var item_data: OilSlickItemData = null
@@ -64,6 +66,7 @@ func _ready() -> void:
 		splash_particles.local_coords = false
 
 	_setup_animations()
+	audio_soltar.play()
 
 
 func _setup_animations() -> void:
@@ -182,7 +185,18 @@ func _splash_angle(kart: Kart) -> float:
 
 
 func play_splash(parent_node: Node, origin: Vector2, angle: float) -> void:
-	if splash_particles == null or parent_node == null:
+	if parent_node == null:
+		return
+
+	# Deixa o som terminar mesmo depois que a poça for removida.
+	if audio_derrapar != null and audio_derrapar.stream != null:
+		audio_derrapar.reparent(parent_node, false)
+		audio_derrapar.global_position = origin
+		audio_derrapar.finished.connect(audio_derrapar.queue_free)
+		audio_derrapar.play()
+		audio_derrapar = null
+
+	if splash_particles == null:
 		return
 	var lifetime: float = maxf(splash_particles.lifetime, 0.1)
 
