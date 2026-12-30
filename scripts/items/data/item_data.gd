@@ -6,5 +6,7 @@ extends Resource
 @export var icon: Texture2D
 
 
-func activate(_kart: Kart) -> void:
+## Retorna true quando a ativação foi executada e o slot pode ser consumido.
+func activate(_kart: Kart) -> bool:
 	push_warning("ItemData '%s' não implementa activate()." % String(id))
+	return false

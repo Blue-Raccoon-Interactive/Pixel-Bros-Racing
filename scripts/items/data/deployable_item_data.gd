@@ -11,13 +11,13 @@ extends ItemData
 @export var owner_grace_time: float = 0.35
 
 
-func activate(kart: Kart) -> void:
-	if kart == null or hazard_scene == null:
-		return
+func activate(kart: Kart) -> bool:
+	if not is_instance_valid(kart) or not kart.is_inside_tree() or hazard_scene == null:
+		return false
 
 	var hazard := hazard_scene.instantiate()
 	if hazard == null:
-		return
+		return false
 
 	var parent_node: Node = kart.get_tree().current_scene
 	if parent_node == null:
@@ -38,3 +38,4 @@ func activate(kart: Kart) -> void:
 		hazard.set("owner_kart", kart)
 
 	parent_node.add_child(hazard)
+	return true

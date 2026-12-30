@@ -1,5 +1,5 @@
 extends RefCounted
-## Estado dos comandos de um participante remoto, mantido somente no host.
+## Sequência e limite de frequência de uma fonte de comandos, mantidos no host.
 
 const MAX_SEQUENCE := 0x7fffffff
 
@@ -25,12 +25,17 @@ func allow_message(now: int, messages_per_second: float, burst: int) -> bool:
 
 
 func accept(next_sequence: Variant, steering: Variant, throttle: Variant, now: int) -> void:
-	if not next_sequence is int or next_sequence <= sequence or next_sequence > MAX_SEQUENCE \
-			or not valid_axis(steering) or not valid_axis(throttle):
+	if not valid_axis(steering) or not valid_axis(throttle) or not accept_sequence(next_sequence):
 		return
-	sequence = next_sequence
 	_controls = Vector2(steering, throttle)
 	_received_at = now
+
+
+func accept_sequence(next_sequence: Variant) -> bool:
+	if not next_sequence is int or next_sequence <= sequence or next_sequence > MAX_SEQUENCE:
+		return false
+	sequence = next_sequence
+	return true
 
 
 func controls(now: int, expiry_ms: int) -> Vector2:

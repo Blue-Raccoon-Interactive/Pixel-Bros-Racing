@@ -11,7 +11,8 @@ func _init() -> void:
 		display_name = "Nitro"
 
 
-func activate(kart: Kart) -> void:
-	if kart == null or not is_instance_valid(kart) or kart.effects == null:
-		return
+func activate(kart: Kart) -> bool:
+	if not is_instance_valid(kart) or kart.effects == null:
+		return false
 	kart.effects.apply_speed_multiplier(speed_multiplier, duration)
+	return true

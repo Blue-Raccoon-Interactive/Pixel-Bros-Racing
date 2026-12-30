@@ -128,6 +128,7 @@ func _setup_race() -> bool:
 	if not _item_manager.configure(_race_manager, _karts, _room_id, _start_id):
 		return false
 	_item_manager.local_item_changed.connect(_hud.set_equipped_item)
+	_local_controls.use_item_requested.connect(_item_manager.request_local_use)
 	_hud.set_equipped_item(null)
 	if _race_manager.is_mirror:
 		_hud.set_position(0)

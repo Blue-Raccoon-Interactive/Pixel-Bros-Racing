@@ -5,6 +5,28 @@ const MAIN := "res://scenes/main/main_menu.tscn"
 const MENU := "res://scenes/ui/multiplayer_menu.tscn"
 const SINGLE_RACE := "res://scenes/race/race_test.tscn"
 const KART_CATALOG := preload("res://scripts/network/lobby_catalog.gd")
+const LanItems := preload("res://scripts/network/lan_item_manager.gd")
+
+
+class UseProbe extends ItemData:
+	var succeeds := true
+	var attempts: Dictionary[int, int] = {}
+	var activations: Dictionary[int, int] = {}
+
+	func _init() -> void:
+		id = &"test_use_probe"
+		display_name = "Sonda de uso LAN"
+		icon = LanItems.ITEMS["nitro"].icon
+
+	func activate(kart: Kart) -> bool:
+		var peer := kart.race_id
+		attempts[peer] = attempts.get(peer, 0) + 1
+		if not succeeds:
+			return false
+		var used_again := kart.use_item()
+		assert(not used_again, "A mesma concessão não pode ser usada durante activate().")
+		activations[peer] = activations.get(peer, 0) + 1
+		return true
 
 var _lobby: Node
 var _network: Node
@@ -30,6 +52,10 @@ var _capture_png := ""
 var _watch_items := false
 var _item_pose_done := 0
 var _item_teardown: Dictionary = {}
+var _item_probe: UseProbe
+var _item_command_receipts: Dictionary[int, int] = {}
+var _item_hud_changes := 0
+var _single_item_used: Dictionary[String, String] = {}
 
 
 func _initialize() -> void:
@@ -47,6 +73,7 @@ func _setup() -> void:
 	_lobby.request_failed.connect(_on_failure)
 	_lobby.session_ended.connect(_on_ending)
 	_network.connection_state_changed.connect(func(_state: int): _queue_report())
+	(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_item_command_receipt)
 	scene_changed.connect(_queue_report)
 	process_frame.connect(_poll_command)
 	process_frame.connect(_observe_race)
@@ -59,7 +86,10 @@ func _poll_command() -> void:
 	var filename := _directory.path_join("%s-%d.json" % [_peer_label, _sequence + 1])
 	if not FileAccess.file_exists(filename):
 		return
-	var command: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(filename))
+	var content := FileAccess.get_file_as_string(filename)
+	if content.is_empty():
+		return # O arquivo publicado pelo Python pode ainda estar indisponível para leitura.
+	var command: Dictionary = JSON.parse_string(content)
 	_sequence += 1
 	match command.action:
 		"host", "join":
@@ -115,21 +145,44 @@ func _poll_command() -> void:
 			_item_pose_done = sequence
 		"invalid_item_states":
 			_send_invalid_item_states(int(command.peer))
+		"install_use_probe":
+			var race := current_scene as LanRace
+			_item_probe = UseProbe.new()
+			race._item_manager._catalog[String(_item_probe.id)] = _item_probe
+			race._item_manager._enabled_item_ids.append(String(_item_probe.id))
+			_item_hud_changes = 0
+			race._item_manager.local_item_changed.connect(func(_item: ItemData): _item_hud_changes += 1)
+			_item_command_receipts.clear()
+		"allow_unadmitted_enet":
+			# Exercita a validação do RPC mesmo com o bloqueio de transporte suspenso no teste.
+			assert(get_multiplayer().is_server())
+			get_multiplayer().multiplayer_peer.refuse_new_connections = not command.value
+		"probe_succeeds":
+			_item_probe.succeeds = command.value
+		"item_grant":
+			_grant_item(command)
+		"raw_item_use":
+			_send_raw_item_use(command.requests)
 		"replica_respawn_immediately":
 			var race := current_scene as LanRace
 			assert(race._local_peer != 1)
 			race._item_manager._boxes[int(command.box)].respawn_time = 0.0
 		"ai_use_immediately":
 			var race := current_scene as LanRace
-			assert(race._local_peer == 1)
-			for child in race._karts[int(command.peer)].get_children():
+			var kart: Kart = race._karts[int(command.peer)] if race != null else _single_player_ai()
+			assert(race == null or race._local_peer == 1)
+			for child in kart.get_children():
 				if child is AiController:
 					child.item_use_interval = 0.0
 		"use_item":
-			Input.action_press(&"use_item")
-			await physics_frame
-			await physics_frame
-			Input.action_release(&"use_item")
+			if current_scene is LanRace:
+				for pressed in [true, false]:
+					_race_menu_input({"kind": "key", "code": "Space", "pressed": pressed})
+			else:
+				Input.action_press(&"use_item")
+				await physics_frame
+				await physics_frame
+				Input.action_release(&"use_item")
 		"fill_ai":
 			_lobby.set_fill_with_ai(command.value)
 		"show_lobby_ui":
@@ -354,15 +407,82 @@ func _send_invalid_item_states(peer: int) -> void:
 	var boxes := PackedByteArray()
 	boxes.resize(items._boxes.size())
 	var future := items._sequence + 100
-	items._receive_state.rpc_id(peer, race._room_id, race._start_id, items._sequence, boxes, "nitro")
-	items._receive_state.rpc_id(peer, race._room_id + 1, race._start_id, future, boxes, "nitro")
-	items._receive_state.rpc_id(peer, race._room_id, race._start_id + 1, future, boxes, "nitro")
-	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "item_inexistente")
-	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, PackedByteArray([1]), "")
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, items._sequence, boxes, "nitro", 1)
+	items._receive_state.rpc_id(peer, race._room_id + 1, race._start_id, future, boxes, "nitro", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id + 1, future, boxes, "nitro", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "item_inexistente", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, PackedByteArray([1]), "", 0)
 	boxes[0] = 2
-	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "")
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "", 0)
+	boxes[0] = 0
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "nitro", 0)
 	# Marca o fim da sequência no mesmo canal confiável.
 	items.publish_state()
+
+
+func _single_player_ai() -> Kart:
+	return current_scene._race_manager.get_racers()[1]
+
+
+func _grant_item(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var item_id: String = command.id
+	if race == null:
+		assert(current_scene.scene_file_path == SINGLE_RACE)
+		var pilot: String = command.get("pilot", "local")
+		var kart: Kart = _single_player_ai() if pilot == "ai" else current_scene._race_manager.kart
+		_single_item_used.erase(pilot)
+		kart.item_used.connect(func(item: ItemData) -> void:
+			_single_item_used[pilot] = String(item.id), CONNECT_ONE_SHOT)
+		kart.inventory.clear_slot()
+		var equipped := kart.equip_item_data(LanItems.ITEMS[item_id])
+		assert(equipped)
+		return
+	assert(race._local_peer == 1)
+	var items := race._item_manager
+	if command.has("box"):
+		items._boxes[int(command.box)].item_pool.assign([items._catalog[item_id]])
+		return
+	var racer := race._karts[int(command.peer)]
+	racer.inventory.clear_slot()
+	if not item_id.is_empty():
+		var equipped := racer.equip_item_data(items._catalog[item_id])
+		assert(equipped)
+	items.publish_state()
+
+
+func _send_raw_item_use(requests: Array) -> void:
+	var race := current_scene as LanRace
+	var items: LanItems
+	if race != null:
+		items = race._item_manager
+	else:
+		# O peer conectado ao ENet, sem admissão, precisa do caminho do RPC.
+		var rpc_root := Node2D.new()
+		rpc_root.name = "LanRace"
+		root.add_child(rpc_root)
+		items = LanItems.new()
+		items.name = "LanItemManager"
+		rpc_root.add_child(items)
+		rpc_root.queue_free()
+	for request: Array in requests:
+		for index in request.size():
+			if request[index] is float:
+				request[index] = int(request[index])
+		if get_multiplayer().is_server():
+			items._try_use_item(1, request[0], request[1], request[2], request[3])
+		else:
+			var sent := items.rpc_id(1, &"_request_use_item", request[0], request[1], request[2], request[3])
+			assert(sent == OK, error_string(sent))
+	if not get_multiplayer().is_server():
+		# Confirma no host que os RPCs anteriores chegaram pelo canal confiável.
+		(get_multiplayer() as SceneMultiplayer).send_bytes(str(_sequence).to_utf8_buffer(), 1,
+			MultiplayerPeer.TRANSFER_MODE_RELIABLE)
+
+
+func _on_item_command_receipt(peer: int, packet: PackedByteArray) -> void:
+	_item_command_receipts[peer] = packet.get_string_from_utf8().to_int()
 
 
 func _send_raw_inputs(command: Dictionary) -> void:
@@ -530,9 +650,14 @@ func _race_state(race: LanRace) -> Dictionary:
 func _lan_item_state(race: LanRace) -> Dictionary:
 	var items := race._item_manager
 	var inventories := {}
+	var grants := {}
 	for kart in race._race_manager._known_karts():
 		var item := kart.get_equipped_item()
 		inventories[kart.race_id] = "" if item == null else String(item.id)
+		grants[kart.race_id] = kart.inventory.get_grant_revision()
+	var use_sequences := {}
+	for peer: int in items._use_inputs:
+		use_sequences[peer] = items._use_inputs[peer].sequence
 	var boxes := {}
 	for index in items._boxes.size():
 		boxes[index] = _box_state(items._boxes[index])
@@ -543,6 +668,10 @@ func _lan_item_state(race: LanRace) -> Dictionary:
 		"boxes": boxes, "inventories": inventories, "respawns": items._respawns.size(),
 		"sequence": items._sequence, "closed": items._closed, "pose_done": _item_pose_done,
 		"local_item": items._local_item_id, "hud": _item_hud_state(race._hud),
+		"grants": grants, "local_grant": items._local_grant_revision, "sent_use": items._local_use_sequence,
+		"use_sequences": use_sequences, "receipts": _item_command_receipts, "hud_changes": _item_hud_changes,
+		"attempts": {} if _item_probe == null else _item_probe.attempts,
+		"activations": {} if _item_probe == null else _item_probe.activations,
 	}
 
 
@@ -574,7 +703,8 @@ func _record_item_teardown(race: LanRace) -> void:
 	_item_teardown = {
 		"room": items._room_id, "start": items._start_id, "boxes": items._boxes.size(),
 		"respawns": items._respawns.size(), "local_item": items._local_item_id,
-		"sequence": items._sequence,
+		"sequence": items._sequence, "use_inputs": items._use_inputs.size(),
+		"local_grant": items._local_grant_revision, "sent_use": items._local_use_sequence,
 	}
 
 
@@ -801,5 +931,6 @@ func _report() -> void:
 			state["single_race"]["items"] = {
 				"box": _box_state(box), "equipped": "" if item == null else String(item.id),
 				"hud": _item_hud_state(current_scene._hud), "pose_done": _item_pose_done,
+				"used": _single_item_used,
 			}
 	print("LOBBY_STATE " + JSON.stringify(state))
