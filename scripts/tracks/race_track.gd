@@ -64,6 +64,21 @@ func get_waypoints() -> Array[Marker2D]:
 	return result
 
 
+## Distribui as caixas pela polilinha fechada, começando depois da largada.
+func place_item_boxes(boxes: Array[ItemBox]) -> void:
+	var waypoints := get_waypoints()
+	if waypoints.size() < 2:
+		return
+	for index in boxes.size():
+		var scaled := (float(index) + 0.5) * waypoints.size() / boxes.size()
+		var segment := floori(scaled)
+		var start := waypoints[segment].global_position
+		var end := waypoints[(segment + 1) % waypoints.size()].global_position
+		var box := boxes[index]
+		var parent := box.get_parent() as Node2D
+		box.set_base_position(parent.to_local(start.lerp(end, scaled - segment)))
+
+
 func _get_configuration_warnings() -> PackedStringArray:
 	var warnings := PackedStringArray()
 

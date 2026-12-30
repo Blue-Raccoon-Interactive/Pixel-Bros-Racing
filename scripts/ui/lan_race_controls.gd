@@ -3,8 +3,10 @@ extends Node
 ## Coordena o menu local sem pausar a árvore da corrida LAN.
 
 signal leave_requested
+signal use_item_requested
 
 const DRIVING_ACTIONS: Array[StringName] = [&"accelerate", &"brake", &"steer_left", &"steer_right"]
+const USE_ITEM_ACTION := &"use_item"
 
 @onready var menu: RacePauseMenu = $RacePauseMenu
 @onready var options_menu: OptionsMenu = $RacePauseMenu/Options
@@ -55,6 +57,16 @@ func _input(event: InputEvent) -> void:
 	for action in _held_actions.duplicate():
 		if event.is_action(action) and Input.get_action_strength(action) == 0.0:
 			_held_actions.erase(action)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# A interface recebe o evento antes da corrida, inclusive ao continuar.
+	if menu.is_open() or not event.is_action_pressed(USE_ITEM_ACTION) \
+			or not Input.is_action_just_pressed_by_event(USE_ITEM_ACTION, event) \
+			or (event is InputEventKey and _settings.is_keyboard_action_suppressed(USE_ITEM_ACTION)):
+		return
+	get_viewport().set_input_as_handled()
+	use_item_requested.emit()
 
 
 func dismiss() -> void:

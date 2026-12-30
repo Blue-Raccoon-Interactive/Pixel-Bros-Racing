@@ -5,6 +5,28 @@ const MAIN := "res://scenes/main/main_menu.tscn"
 const MENU := "res://scenes/ui/multiplayer_menu.tscn"
 const SINGLE_RACE := "res://scenes/race/race_test.tscn"
 const KART_CATALOG := preload("res://scripts/network/lobby_catalog.gd")
+const LanItems := preload("res://scripts/network/lan_item_manager.gd")
+
+
+class UseProbe extends ItemData:
+	var succeeds := true
+	var attempts: Dictionary[int, int] = {}
+	var activations: Dictionary[int, int] = {}
+
+	func _init() -> void:
+		id = &"test_use_probe"
+		display_name = "Sonda de uso LAN"
+		icon = LanItems.ITEMS["nitro"].icon
+
+	func activate(kart: Kart) -> bool:
+		var peer := kart.race_id
+		attempts[peer] = attempts.get(peer, 0) + 1
+		if not succeeds:
+			return false
+		var used_again := kart.use_item()
+		assert(not used_again, "A mesma concessão não pode ser usada durante activate().")
+		activations[peer] = activations.get(peer, 0) + 1
+		return true
 
 var _lobby: Node
 var _network: Node
@@ -24,9 +46,27 @@ var _frame_probe: Dictionary = {}
 var _contacts: Dictionary = {}
 var _held_snapshot: Array = []
 var _checkpoint_done := 0
-var _delay_grid_ack := false
+var _grid_ack_delay_ms := 0
 var _watch_menu := false
 var _capture_png := ""
+var _watch_items := false
+var _item_pose_done := 0
+var _item_teardown: Dictionary = {}
+var _item_probe: UseProbe
+var _item_command_receipts: Dictionary[int, int] = {}
+var _item_hud_changes := 0
+var _pickup_playbacks: Dictionary[int, int] = {}
+var _pickup_audio: Array[Dictionary] = []
+var _resource_probe: Dictionary = {}
+var _single_item_used: Dictionary[String, String] = {}
+var _watch_effects := false
+var _effect_events: Dictionary = {}
+var _held_effect: Array = []
+var _hazard_result := false
+var _watch_hazards := false
+var _splash_history: Array[Dictionary] = []
+var _oil_history: Dictionary = {}
+var _saved_hazard_scene: PackedScene
 
 
 func _initialize() -> void:
@@ -44,6 +84,7 @@ func _setup() -> void:
 	_lobby.request_failed.connect(_on_failure)
 	_lobby.session_ended.connect(_on_ending)
 	_network.connection_state_changed.connect(func(_state: int): _queue_report())
+	(get_multiplayer() as SceneMultiplayer).peer_packet.connect(_on_item_command_receipt)
 	scene_changed.connect(_queue_report)
 	process_frame.connect(_poll_command)
 	process_frame.connect(_observe_race)
@@ -56,7 +97,10 @@ func _poll_command() -> void:
 	var filename := _directory.path_join("%s-%d.json" % [_peer_label, _sequence + 1])
 	if not FileAccess.file_exists(filename):
 		return
-	var command: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(filename))
+	var content := FileAccess.get_file_as_string(filename)
+	if content.is_empty():
+		return # O arquivo publicado pelo Python pode ainda estar indisponível para leitura.
+	var command: Dictionary = JSON.parse_string(content)
 	_sequence += 1
 	match command.action:
 		"host", "join":
@@ -103,6 +147,117 @@ func _poll_command() -> void:
 			_lobby.start_game()
 		"watch_race":
 			_watch_race = command.get("value", true)
+		"watch_items":
+			_watch_items = true
+			_watch_race = true
+			_pickup_playbacks.clear()
+			_pickup_audio.clear()
+		"item_pose":
+			var sequence := _sequence
+			await _visit_box(command)
+			_item_pose_done = sequence
+		"replay_item_state":
+			var race := current_scene as LanRace
+			var items := race._item_manager
+			var peer := int(command.peer)
+			var boxes := PackedByteArray()
+			for box in items._boxes:
+				boxes.append(int(box.is_available()))
+			items._receive_state.rpc_id(peer, items._room_id, items._start_id, items._sequence,
+				boxes, items._item_id(race._karts[peer]), race._karts[peer].inventory.get_grant_revision())
+		"leave_on_pickup":
+			var race := current_scene as LanRace
+			var items := race._item_manager
+			items.local_item_changed.connect(func(item: ItemData):
+				if item != null:
+					race._request_leave(), CONNECT_ONE_SHOT)
+		"sample_resources":
+			_resource_probe = {
+				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+				"orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+				"objects": Performance.get_monitor(Performance.OBJECT_COUNT),
+				"static_bytes": Performance.get_monitor(Performance.MEMORY_STATIC),
+				"process_ms": 1000.0 * Performance.get_monitor(Performance.TIME_PROCESS),
+				"physics_ms": 1000.0 * Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS),
+			}
+		"invalid_item_states":
+			_send_invalid_item_states(int(command.peer))
+		"install_use_probe":
+			var race := current_scene as LanRace
+			_item_probe = UseProbe.new()
+			race._item_manager._catalog[String(_item_probe.id)] = _item_probe
+			race._item_manager._enabled_item_ids.append(String(_item_probe.id))
+			_item_hud_changes = 0
+			race._item_manager.local_item_changed.connect(func(_item: ItemData): _item_hud_changes += 1)
+			_item_command_receipts.clear()
+		"allow_unadmitted_enet":
+			# Exercita a validação do RPC mesmo com o bloqueio de transporte suspenso no teste.
+			assert(get_multiplayer().is_server())
+			get_multiplayer().multiplayer_peer.refuse_new_connections = not command.value
+		"probe_succeeds":
+			_item_probe.succeeds = command.value
+		"item_grant":
+			_grant_item(command)
+		"watch_effects":
+			_watch_effects = true
+			_effect_events.clear()
+		"watch_hazards":
+			_watch_hazards = true
+			_splash_history.clear()
+			_oil_history.clear()
+			if command.get("audio", false):
+				var bag: RaccoonBagItemData = LanItems.ITEMS["raccoon_bag"]
+				bag.trigger_audio = RaceManager.GO_BEEP
+				bag.cling_audio = KartPresentation.SFX_COLISAO_BARREIRA
+		"send_hazard_event":
+			_send_hazard_event(command)
+		"toggle_hazard_scene":
+			var data: DeployableItemData = LanItems.ITEMS[String(command.id)]
+			var before := data.hazard_scene
+			data.hazard_scene = _saved_hazard_scene
+			_saved_hazard_scene = before
+		"hazard_pose":
+			var race := current_scene as LanRace
+			var hazard: Area2D = race._item_manager._hazards._hazards[int(command.entity)]
+			var poses := {}
+			for id: String in command.offsets:
+				var offset: Array = command.offsets[id]
+				var point := hazard.global_position + Vector2(offset[0], offset[1])
+				poses[id] = [point.x, point.y, offset[2], offset[3], offset[4]]
+			_arrange_karts(poses, false)
+		"hazard_container_transform":
+			var entities: Node2D = current_scene._item_manager._hazards._entities
+			entities.transform = Transform2D(0.37, Vector2(1.4, 1.4), 0.0, Vector2(100, -160))
+		"shield_hazard":
+			var race := current_scene as LanRace
+			assert(race._local_peer == 1)
+			_hazard_result = race._karts[int(command.peer)].try_absorb_hazard()
+		"hold_effect":
+			_hold_effect(int(command.peer), int(command.event))
+		"send_effect":
+			_send_effect(int(command.peer), command.get("overrides", {}))
+		"raw_item_use":
+			_send_raw_item_use(command.requests)
+		"replica_respawn_immediately":
+			var race := current_scene as LanRace
+			assert(race._local_peer != 1)
+			race._item_manager._boxes[int(command.box)].respawn_time = 0.0
+		"ai_use_immediately":
+			var race := current_scene as LanRace
+			var kart: Kart = race._karts[int(command.peer)] if race != null else _single_player_ai()
+			assert(race == null or race._local_peer == 1)
+			for child in kart.get_children():
+				if child is AiController:
+					child.item_use_interval = 0.0
+		"use_item":
+			if current_scene is LanRace:
+				for pressed in [true, false]:
+					_race_menu_input({"kind": "key", "code": "Space", "pressed": pressed})
+			else:
+				Input.action_press(&"use_item")
+				await physics_frame
+				await physics_frame
+				Input.action_release(&"use_item")
 		"fill_ai":
 			_lobby.set_fill_with_ai(command.value)
 		"show_lobby_ui":
@@ -113,7 +268,7 @@ func _poll_command() -> void:
 			await _visit_checkpoint(command)
 			_checkpoint_done = _sequence
 		"delay_grid_ack":
-			_delay_grid_ack = true
+			_grid_ack_delay_ms = int(command.get("milliseconds", 1300))
 		"local_fake_checkpoint":
 			var race := current_scene as LanRace
 			var manager := race._race_manager
@@ -162,7 +317,7 @@ func _poll_command() -> void:
 		"raw_inputs":
 			_send_raw_inputs(command)
 		"arrange_karts":
-			_arrange_karts(command.poses)
+			_arrange_karts(command.poses, command.get("clear_effects", true))
 		"hold_snapshot":
 			_hold_snapshot()
 		"raw_snapshot":
@@ -292,6 +447,167 @@ func _drive(command: Dictionary) -> void:
 			Input.action_release(action)
 
 
+## Posiciona todos os pilotos do comando no mesmo tick de física.
+func _visit_box(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var box_index := int(command.box)
+	var box: ItemBox
+	var racers: Dictionary = {}
+	if race != null:
+		assert(race._local_peer == 1)
+		box = race._item_manager._boxes[box_index]
+		racers = race._karts
+	else:
+		assert(current_scene.scene_file_path == SINGLE_RACE)
+		box = current_scene.get_node("Item%d" % (box_index + 1))
+		racers[0] = current_scene._race_manager.kart
+	var was_active := {}
+	for id: String in command.offsets:
+		var kart: Kart = racers[int(id)]
+		var offset: Array = command.offsets[id]
+		var target := box
+		if offset.size() == 3:
+			target = race._item_manager._boxes[int(offset[2])]
+		was_active[id] = kart.is_physics_processing()
+		kart.set_physics_process(false)
+		kart.velocity = Vector2.ZERO
+		kart.global_position = target.global_position + Vector2(offset[0], offset[1])
+	for step in 4:
+		await physics_frame
+	for id: String in was_active:
+		racers[int(id)].set_physics_process(was_active[id])
+
+
+func _send_invalid_item_states(peer: int) -> void:
+	var race := current_scene as LanRace
+	assert(race._local_peer == 1)
+	var items := race._item_manager
+	var boxes := PackedByteArray()
+	boxes.resize(items._boxes.size())
+	var future := items._sequence + 100
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, items._sequence, boxes, "nitro", 1)
+	items._receive_state.rpc_id(peer, race._room_id + 1, race._start_id, future, boxes, "nitro", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id + 1, future, boxes, "nitro", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "item_inexistente", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, PackedByteArray([1]), "", 0)
+	boxes[0] = 2
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "", 0)
+	boxes[0] = 0
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "", 1)
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "nitro", 0)
+	# Marca o fim da sequência no mesmo canal confiável.
+	items.publish_state()
+
+
+func _single_player_ai() -> Kart:
+	return current_scene._race_manager.get_racers()[1]
+
+
+func _grant_item(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var item_id: String = command.id
+	if race == null:
+		assert(current_scene.scene_file_path == SINGLE_RACE)
+		var pilot: String = command.get("pilot", "local")
+		var kart: Kart = _single_player_ai() if pilot == "ai" else current_scene._race_manager.kart
+		_single_item_used.erase(pilot)
+		kart.item_used.connect(func(item: ItemData) -> void:
+			_single_item_used[pilot] = String(item.id), CONNECT_ONE_SHOT)
+		kart.inventory.clear_slot()
+		var equipped := kart.equip_item_data(LanItems.ITEMS[item_id])
+		assert(equipped)
+		return
+	assert(race._local_peer == 1)
+	var items := race._item_manager
+	var item: ItemData = items._catalog.get(item_id)
+	if item != null and (command.has("duration") or command.get("shield_sounds", false)):
+		item = item.duplicate()
+		if command.get("shield_sounds", false):
+			var shield := item as ShieldItemData
+			shield.activate_audio = RaceManager.GO_BEEP
+			shield.block_audio = KartPresentation.SFX_COLISAO_BARREIRA
+			shield.expire_audio = RaceManager.COUNTDOWN_BEEP
+	if command.has("box"):
+		var box := items._boxes[int(command.box)]
+		box.item_pool.assign([item])
+		if command.has("duration"):
+			box.effect_duration_override = float(command.duration)
+		return
+	var racer := race._karts[int(command.peer)]
+	racer.inventory.clear_slot()
+	if item != null:
+		if command.has("duration"):
+			(item as TimedItemData).duration = float(command.duration)
+		var equipped := racer.equip_item_data(item)
+		assert(equipped)
+	if command.get("publish", true):
+		items.publish_state()
+
+
+func _hold_effect(id: int, event: int) -> void:
+	var race := current_scene as LanRace
+	var kart := race._karts[id]
+	_held_effect = [race._room_id, race._start_id, id, race._item_manager._effect_revisions[id],
+		kart.effects.is_boost_active(), kart.get_shield_charges(), event, ""]
+
+
+func _send_effect(peer: int, overrides: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var args := _held_effect.duplicate()
+	for index: String in overrides:
+		var value: Variant = overrides[index]
+		args[int(index)] = int(value) if value is float else value
+	race._item_manager._receive_effect.rpc_id(peer, args[0], args[1], args[2], args[3],
+		args[4], args[5], args[6], args[7])
+
+
+func _send_hazard_event(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var payload: Array = command.payload
+	for i in payload.size():
+		if payload[i] is float and i != payload.size() - 1:
+			payload[i] = int(payload[i])
+		elif payload[i] is String and payload[i] == "nan":
+			payload[i] = Vector2(NAN, 0.0)
+		elif payload[i] is Array:
+			payload[i] = Vector2(payload[i][0], payload[i][1])
+	race._item_manager._hazards._receive_event.rpc_id(int(command.peer), int(command.room),
+		int(command.start), int(command.revision), int(command.event), payload)
+
+
+func _send_raw_item_use(requests: Array) -> void:
+	var race := current_scene as LanRace
+	var items: LanItems
+	if race != null:
+		items = race._item_manager
+	else:
+		# O peer conectado ao ENet, sem admissão, precisa do caminho do RPC.
+		var rpc_root := Node2D.new()
+		rpc_root.name = "LanRace"
+		root.add_child(rpc_root)
+		items = LanItems.new()
+		items.name = "LanItemManager"
+		rpc_root.add_child(items)
+		rpc_root.queue_free()
+	for request: Array in requests:
+		for index in request.size():
+			if request[index] is float:
+				request[index] = int(request[index])
+		if get_multiplayer().is_server():
+			items._try_use_item(1, request[0], request[1], request[2], request[3])
+		else:
+			var sent := items.rpc_id(1, &"_request_use_item", request[0], request[1], request[2], request[3])
+			assert(sent == OK, error_string(sent))
+	if not get_multiplayer().is_server():
+		# Confirma no host que os RPCs anteriores chegaram pelo canal confiável.
+		(get_multiplayer() as SceneMultiplayer).send_bytes(str(_sequence).to_utf8_buffer(), 1,
+			MultiplayerPeer.TRANSFER_MODE_RELIABLE)
+
+
+func _on_item_command_receipt(peer: int, packet: PackedByteArray) -> void:
+	_item_command_receipts[peer] = packet.get_string_from_utf8().to_int()
+
+
 func _send_raw_inputs(command: Dictionary) -> void:
 	var race := current_scene as LanRace
 	for message: Array in command.messages:
@@ -300,17 +616,24 @@ func _send_raw_inputs(command: Dictionary) -> void:
 		race._receive_input.rpc_id(1, race._room_id + int(message[3]), race._start_id, sequence, steering, message[2])
 
 
-func _arrange_karts(poses: Dictionary) -> void:
+func _arrange_karts(poses: Dictionary, clear_effects: bool = true) -> void:
 	var race := current_scene as LanRace
 	assert(race._local_peer == 1)
 	_contacts.clear()
 	for key: String in poses:
-		var kart: Kart = race._karts[int(key)]
+		var kart: Kart = race._karts.get(int(key))
+		if kart == null:
+			for record in race._race_manager._known_karts():
+				if record.race_id == int(key):
+					kart = record
+					break
+		assert(is_instance_valid(kart))
 		var pose: Array = poses[key]
 		kart.global_position = Vector2(pose[0], pose[1])
 		kart.global_rotation = pose[2]
 		kart.velocity = Vector2(pose[3], pose[4])
-		kart.effects.clear_effects()
+		if clear_effects:
+			kart.effects.clear_effects()
 		kart._was_colliding = false
 
 
@@ -347,6 +670,14 @@ func _observe_race() -> void:
 		_measure_motion()
 	if not _watch_race or (race == null and (current_scene == null or current_scene.scene_file_path != SINGLE_RACE)):
 		return
+	if _watch_items:
+		if race == null:
+			_observe_pickup_player((current_scene.get_node("Item1") as ItemBox).audio_coleta, true)
+		elif is_instance_valid(race._item_manager):
+			var items := race._item_manager
+			_observe_pickup_player(items._collection_audio, false)
+			for box in items._boxes:
+				_observe_pickup_player(box.audio_coleta, true)
 	if race != null:
 		for peer: int in race._karts:
 			var kart: Kart = race._karts[peer]
@@ -359,6 +690,23 @@ func _observe_race() -> void:
 	if Time.get_ticks_msec() >= _next_race_report:
 		_next_race_report = Time.get_ticks_msec() + 75
 		_queue_report()
+
+
+func _observe_pickup_player(player: Node, spatial: bool) -> void:
+	if not is_instance_valid(player) or not player.playing:
+		return
+	var playback: AudioStreamPlayback = player.get_stream_playback()
+	if playback == null:
+		return
+	var player_id := player.get_instance_id()
+	var playback_id := playback.get_instance_id()
+	if _pickup_playbacks.get(player_id) == playback_id:
+		return
+	_pickup_playbacks[player_id] = playback_id
+	_pickup_audio.append({
+		"spatial": spatial, "bus": String(player.bus), "stream": player.stream.resource_path.get_file(),
+		"volume_db": player.volume_db,
+	})
 
 
 func _measure_motion() -> void:
@@ -443,6 +791,8 @@ func _race_state(race: LanRace) -> Dictionary:
 		}
 		if _watch_menu:
 			rules["menu"] = _menu_state(race)
+		if _watch_items and is_instance_valid(race._item_manager):
+			rules["items"] = _lan_item_state(race)
 	return {
 		"rules": rules,
 		"active": race._active, "local": str(race._local_peer), "karts": karts,
@@ -450,6 +800,191 @@ func _race_state(race: LanRace) -> Dictionary:
 		"motion_ms": _motion_ms, "frame": _frame_probe, "display": DisplayServer.get_name(),
 		"track": race.get_child(0).scene_file_path if not karts.is_empty() else "",
 	}
+
+
+func _lan_item_state(race: LanRace) -> Dictionary:
+	var items := race._item_manager
+	var inventories := {}
+	var grants := {}
+	var effects := {}
+	for kart in race._race_manager._known_karts():
+		var item := kart.get_equipped_item()
+		inventories[kart.race_id] = "" if item == null else String(item.id)
+		grants[kart.race_id] = kart.inventory.get_grant_revision()
+		if _watch_effects:
+			var record_effect := _record_effect.bind(kart)
+			if not kart.item_effect_presented.is_connected(record_effect):
+				kart.item_effect_presented.connect(record_effect)
+			effects[kart.race_id] = _effect_state(race, kart)
+	var use_sequences := {}
+	for peer: int in items._use_inputs:
+		use_sequences[peer] = items._use_inputs[peer].sequence
+	var boxes := {}
+	for index in items._boxes.size():
+		boxes[index] = _box_state(items._boxes[index])
+	var record := _record_item_teardown.bind(race)
+	if not race.tree_exiting.is_connected(record):
+		race.tree_exiting.connect(record)
+	var hazards := _hazard_state(race) if _watch_hazards else {}
+	return {
+		"boxes": boxes, "inventories": inventories, "respawns": items._respawns.size(),
+		"sequence": items._sequence, "closed": items._closed, "pose_done": _item_pose_done,
+		"local_item": items._local_item_id, "hud": _item_hud_state(race._hud),
+		"grants": grants, "local_grant": items._local_grant_revision, "sent_use": items._local_use_sequence,
+		"use_sequences": use_sequences, "receipts": _item_command_receipts, "hud_changes": _item_hud_changes,
+		"attempts": {} if _item_probe == null else _item_probe.attempts,
+		"activations": {} if _item_probe == null else _item_probe.activations,
+		"effects": effects, "hazard": _hazard_result, "hazards": hazards,
+		"pickup_audio": _pickup_audio,
+		"legacy_overlay_rpc": race._race_manager.kart.has_method("_rpc_trigger_raccoon_overlay"),
+	}
+
+
+func _hazard_state(race: LanRace) -> Dictionary:
+	var manager := race._item_manager._hazards
+	var entities := {}
+	var fx_count := 0
+	if is_instance_valid(manager._entities):
+		var container := manager._entities
+		if not container.child_entered_tree.is_connected(_observe_hazard_child):
+			container.child_entered_tree.connect(_observe_hazard_child)
+		for child in container.get_children():
+			if child is GPUParticles2D or child is AudioStreamPlayer2D:
+				fx_count += 1
+	for id: int in manager._hazards:
+		var hazard: Area2D = manager._hazards[id]
+		var sprite: AnimatedSprite2D = hazard.anim_sprite
+		entities[id] = {"item": String(hazard.item_data.id), "owner": hazard.owner_race_id,
+			"position": [hazard.global_position.x, hazard.global_position.y],
+			"expected_position": hazard.get_meta(&"test_drop_pose", []),
+			"rotation": hazard.global_rotation, "monitoring": hazard.monitoring,
+			"processing": hazard.is_processing(), "animation": String(sprite.animation),
+			"visible": hazard.is_visible_in_tree(), "age": hazard._age}
+	var oil := {}
+	for id: int in race._karts:
+		var kart: Kart = race._karts[id]
+		var callback := _record_oil_state.bind(id)
+		if not kart.effects.oil_slick_state_changed.is_connected(callback):
+			kart.effects.oil_slick_state_changed.connect(callback)
+		oil[id] = {"active": kart.effects.is_oil_slick_active(), "left": kart.effects._oil_timer,
+			"events": _oil_history.get(id, [])}
+	var overlay := race._hud.raccoon_overlay
+	return {"sequence": manager._sequence, "closed": manager._closed, "entities": entities,
+		"splashes": _splash_history, "pending_fx": fx_count, "oil": oil,
+		"overlay": {"visible": overlay.visible, "blur": overlay.blur_layer.visible,
+			"animation": String(overlay.sprite.animation),
+			"audio": overlay.overlay_audio != null and overlay.overlay_audio.playing,
+			"stream": overlay.overlay_audio.stream.resource_path.get_file() \
+				if overlay.overlay_audio != null and overlay.overlay_audio.stream != null else "",
+			"hold": overlay._remaining_hold, "scale": overlay.pivot.scale.x,
+			"tween": overlay._tween != null and overlay._tween.is_valid()}}
+
+
+func _observe_hazard_child(child: Node) -> void:
+	if child is GPUParticles2D:
+		_record_splash.call_deferred(child)
+	elif child is OilSlick or child is RaccoonBag:
+		var race := current_scene as LanRace
+		if race._local_peer == 1:
+			var launcher: Kart = race._karts[child.owner_race_id]
+			var distance: float = child.item_data.drop_distance
+			var point := launcher.global_transform * Vector2(0, distance)
+			child.set_meta(&"test_drop_pose", [point.x, point.y])
+
+
+func _record_splash(particles: GPUParticles2D) -> void:
+	if is_instance_valid(particles):
+		var point := particles.global_position
+		_splash_history.append({"position": [point.x, point.y], "angle": particles.global_rotation,
+			"emitting": particles.emitting})
+
+
+func _record_oil_state(active: bool, _spin_speed: float, id: int) -> void:
+	var events: Array = _oil_history.get_or_add(id, [])
+	events.append(active)
+
+
+func _record_effect(event: Kart.ItemEffectEvent, sound: AudioStream, kart: Kart) -> void:
+	var events: Array = _effect_events.get_or_add(kart.race_id, [])
+	var audio := ""
+	if event == Kart.ItemEffectEvent.NITRO_STARTED and kart.turbo_audio.playing:
+		audio = kart.turbo_audio.stream.resource_path.get_file()
+	elif sound != null and kart.shield_audio.playing and kart.shield_audio.stream == sound:
+		audio = sound.resource_path.get_file()
+	events.append({"event": event, "audio": audio, "time": Time.get_ticks_msec()})
+
+
+func _effect_state(race: LanRace, kart: Kart) -> Dictionary:
+	var items := race._item_manager
+	var mirror: Dictionary = items._effect_states.get(kart.race_id, {})
+	return {
+		"revision": items._effect_revisions.get(kart.race_id, 0),
+		"nitro": mirror.get("nitro", kart.effects.is_boost_active()),
+		"charges": mirror.get("charges", kart.get_shield_charges()),
+		"sim_nitro": kart.effects.is_boost_active(), "sim_charges": kart.get_shield_charges(),
+		"multiplier": kart.effects.get_speed_multiplier(), "nitro_left": kart.effects._speed_timer,
+		"shield_left": kart._shield_time_left, "shield_duration": kart._shield_duration,
+		"speed": kart.velocity.length(), "base_speed": kart.max_speed * kart.surface_multiplier,
+		"flames": kart.presentation._flame_instances.size(),
+		"visible_flames": kart.presentation._flame_instances.filter(func(flame: Node2D) -> bool: return flame.visible).size(),
+		"shield_visible": kart.shield_visual.visible, "shield_animation": kart.shield_visual.animation,
+		"turbo_playing": kart.turbo_audio.playing,
+		"shield_playing": kart.shield_audio != null and kart.shield_audio.playing,
+		"events": _effect_events.get(kart.race_id, []),
+	}
+
+
+func _box_state(box: ItemBox) -> Dictionary:
+	var overlapping: Array[int] = []
+	if box.monitoring:
+		for body in box.get_overlapping_bodies():
+			if body is Kart:
+				overlapping.append(body.race_id)
+	return {
+		"position": [box._base_position.x, box._base_position.y],
+		"available": box.is_available(), "visible": box.visible, "monitoring": box.monitoring,
+		"overlapping": overlapping,
+	}
+
+
+func _item_hud_state(hud: Hud) -> Dictionary:
+	var texture := hud.item_icon.texture
+	if texture is AtlasTexture:
+		texture = texture.atlas
+	return {
+		"slot": hud.item_slot.visible, "icon_visible": hud.item_icon.visible,
+		"texture": "" if texture == null else texture.resource_path,
+	}
+
+
+func _record_item_teardown(race: LanRace) -> void:
+	var items := race._item_manager
+	_item_teardown = {
+		"room": items._room_id, "start": items._start_id, "boxes": items._boxes.size(),
+		"respawns": items._respawns.size(), "local_item": items._local_item_id,
+		"sequence": items._sequence, "use_inputs": items._use_inputs.size(),
+		"local_grant": items._local_grant_revision, "sent_use": items._local_use_sequence,
+		"pickup_audio_clean": not items._collection_audio.playing and items._latest_local_grant == 0,
+		"pickup_audio_count": _pickup_audio.size(),
+		"grants_clean": race._race_manager._known_karts().all(
+			func(kart: Kart): return kart.inventory._grant_revision == 0),
+	}
+	if _watch_effects:
+		var clean := items._effect_revisions.is_empty() and items._effect_states.is_empty()
+		for kart in race._race_manager._known_karts():
+			var state := _effect_state(race, kart)
+			clean = clean and state.nitro_left == 0 and state.shield_left == 0 \
+				and state.visible_flames == 0 and not state.shield_visible \
+				and not state.turbo_playing and not state.shield_playing
+		_item_teardown["effects_clean"] = clean
+	if _watch_hazards:
+		var hazards := items._hazards
+		var overlay := race._hud.raccoon_overlay
+		_item_teardown["hazards_clean"] = hazards._sequence == 0 and hazards._hazards.is_empty() \
+			and hazards._participants.is_empty() \
+			and (not is_instance_valid(hazards._entities) or hazards._entities.is_queued_for_deletion()) \
+			and not overlay.visible and (overlay.overlay_audio == null or not overlay.overlay_audio.playing) \
+			and (overlay._tween == null or not overlay._tween.is_valid())
 
 
 func _menu_state(race: LanRace) -> Dictionary:
@@ -570,9 +1105,10 @@ func _on_snapshot_changed() -> void:
 		_delay_phase = -1
 		# Suspende apenas esta instância antes do ACK para simular um participante sem resposta.
 		OS.delay_msec(1500)
-	if _delay_grid_ack and _lobby.phase == _lobby.Phase.RACING:
-		_delay_grid_ack = false
-		OS.delay_msec(1300)
+	if _grid_ack_delay_ms > 0 and _lobby.phase == _lobby.Phase.RACING:
+		var delay := _grid_ack_delay_ms
+		_grid_ack_delay_ms = 0
+		OS.delay_msec(delay)
 	_queue_report()
 
 
@@ -616,6 +1152,8 @@ func _report() -> void:
 		"options": in_main and current_scene.get_node("Options").visible,
 		"palette": in_main and current_scene.get_node("MainButtons/MultiplayerButton").has_theme_stylebox_override("normal"),
 	}
+	if not _resource_probe.is_empty():
+		state["resources"] = _resource_probe
 	if in_main:
 		var disabled: Array[String] = []
 		for button: Button in current_scene.get_node("MainButtons").get_children():
@@ -649,6 +1187,8 @@ func _report() -> void:
 		}
 	if current_scene is LanRace:
 		state["race"] = _race_state(current_scene)
+	if not _item_teardown.is_empty():
+		state["item_teardown"] = _item_teardown
 	if scene_path == SINGLE_RACE:
 		var manager := current_scene.get_node("RaceManager") as RaceManager
 		var results := current_scene.get_node("RaceResultsPanel") as RaceResultsPanel
@@ -667,4 +1207,13 @@ func _report() -> void:
 			"controller": kart.has_node("PlayerController"),
 			"camera": root.get_camera_2d() == kart.get_node("Camera2D"),
 		}
+		if _watch_items:
+			var box := current_scene.get_node("Item1") as ItemBox
+			var item := kart.get_equipped_item()
+			state["single_race"]["items"] = {
+				"box": _box_state(box), "equipped": "" if item == null else String(item.id),
+				"hud": _item_hud_state(current_scene._hud), "pose_done": _item_pose_done,
+				"used": _single_item_used,
+				"pickup_audio": _pickup_audio,
+			}
 	print("LOBBY_STATE " + JSON.stringify(state))
