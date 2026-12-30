@@ -18,6 +18,8 @@ signal lap_completed(kart: Node2D, lap: int)
 signal placement_changed(rank: int, total_racers: int)
 ## O kart do jogador terminou a corrida.
 signal race_finished
+## Um kart terminou na simulação autoritativa.
+signal racer_finished(racer: Kart)
 ## Abre a tela de classificação final assim que o jogador cruza a linha na última volta.
 signal finish_results_opened(finished_karts: Array[Kart])
 ## Atualiza a tela de classificação conforme outros karts vão cruzando a linha final.
@@ -458,6 +460,7 @@ func _on_checkpoint_passed(checkpoint: Area2D, passed_kart: Node2D) -> void:
 			racer.brake_audio.stop()
 			racer.set_deferred("collision_layer", 0)
 			racer.set_deferred("collision_mask", 0)
+		racer_finished.emit(racer)
 		_update_local_lap()
 		_update_local_placement()
 		_publish_local_finish(true)

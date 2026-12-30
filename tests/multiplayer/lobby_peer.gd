@@ -27,6 +27,9 @@ var _checkpoint_done := 0
 var _delay_grid_ack := false
 var _watch_menu := false
 var _capture_png := ""
+var _watch_items := false
+var _item_pose_done := 0
+var _item_teardown: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -103,6 +106,30 @@ func _poll_command() -> void:
 			_lobby.start_game()
 		"watch_race":
 			_watch_race = command.get("value", true)
+		"watch_items":
+			_watch_items = true
+			_watch_race = true
+		"item_pose":
+			var sequence := _sequence
+			await _visit_box(command)
+			_item_pose_done = sequence
+		"invalid_item_states":
+			_send_invalid_item_states(int(command.peer))
+		"replica_respawn_immediately":
+			var race := current_scene as LanRace
+			assert(race._local_peer != 1)
+			race._item_manager._boxes[int(command.box)].respawn_time = 0.0
+		"ai_use_immediately":
+			var race := current_scene as LanRace
+			assert(race._local_peer == 1)
+			for child in race._karts[int(command.peer)].get_children():
+				if child is AiController:
+					child.item_use_interval = 0.0
+		"use_item":
+			Input.action_press(&"use_item")
+			await physics_frame
+			await physics_frame
+			Input.action_release(&"use_item")
 		"fill_ai":
 			_lobby.set_fill_with_ai(command.value)
 		"show_lobby_ui":
@@ -292,6 +319,52 @@ func _drive(command: Dictionary) -> void:
 			Input.action_release(action)
 
 
+## Posiciona todos os pilotos do comando no mesmo tick de física.
+func _visit_box(command: Dictionary) -> void:
+	var race := current_scene as LanRace
+	var box_index := int(command.box)
+	var box: ItemBox
+	var racers: Dictionary = {}
+	if race != null:
+		assert(race._local_peer == 1)
+		box = race._item_manager._boxes[box_index]
+		racers = race._karts
+	else:
+		assert(current_scene.scene_file_path == SINGLE_RACE)
+		box = current_scene.get_node("Item%d" % (box_index + 1))
+		racers[0] = current_scene._race_manager.kart
+	var was_active := {}
+	for id: String in command.offsets:
+		var kart: Kart = racers[int(id)]
+		var offset: Array = command.offsets[id]
+		was_active[id] = kart.is_physics_processing()
+		kart.set_physics_process(false)
+		kart.velocity = Vector2.ZERO
+		kart.global_position = box.global_position + Vector2(offset[0], offset[1])
+	for step in 4:
+		await physics_frame
+	for id: String in was_active:
+		racers[int(id)].set_physics_process(was_active[id])
+
+
+func _send_invalid_item_states(peer: int) -> void:
+	var race := current_scene as LanRace
+	assert(race._local_peer == 1)
+	var items := race._item_manager
+	var boxes := PackedByteArray()
+	boxes.resize(items._boxes.size())
+	var future := items._sequence + 100
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, items._sequence, boxes, "nitro")
+	items._receive_state.rpc_id(peer, race._room_id + 1, race._start_id, future, boxes, "nitro")
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id + 1, future, boxes, "nitro")
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "item_inexistente")
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, PackedByteArray([1]), "")
+	boxes[0] = 2
+	items._receive_state.rpc_id(peer, race._room_id, race._start_id, future, boxes, "")
+	# Marca o fim da sequência no mesmo canal confiável.
+	items.publish_state()
+
+
 func _send_raw_inputs(command: Dictionary) -> void:
 	var race := current_scene as LanRace
 	for message: Array in command.messages:
@@ -443,12 +516,65 @@ func _race_state(race: LanRace) -> Dictionary:
 		}
 		if _watch_menu:
 			rules["menu"] = _menu_state(race)
+		if _watch_items and is_instance_valid(race._item_manager):
+			rules["items"] = _lan_item_state(race)
 	return {
 		"rules": rules,
 		"active": race._active, "local": str(race._local_peer), "karts": karts,
 		"revision": race._roster_revision, "snapshot_time": race._last_snapshot_at,
 		"motion_ms": _motion_ms, "frame": _frame_probe, "display": DisplayServer.get_name(),
 		"track": race.get_child(0).scene_file_path if not karts.is_empty() else "",
+	}
+
+
+func _lan_item_state(race: LanRace) -> Dictionary:
+	var items := race._item_manager
+	var inventories := {}
+	for kart in race._race_manager._known_karts():
+		var item := kart.get_equipped_item()
+		inventories[kart.race_id] = "" if item == null else String(item.id)
+	var boxes := {}
+	for index in items._boxes.size():
+		boxes[index] = _box_state(items._boxes[index])
+	var record := _record_item_teardown.bind(race)
+	if not race.tree_exiting.is_connected(record):
+		race.tree_exiting.connect(record)
+	return {
+		"boxes": boxes, "inventories": inventories, "respawns": items._respawns.size(),
+		"sequence": items._sequence, "closed": items._closed, "pose_done": _item_pose_done,
+		"local_item": items._local_item_id, "hud": _item_hud_state(race._hud),
+	}
+
+
+func _box_state(box: ItemBox) -> Dictionary:
+	var overlapping: Array[int] = []
+	if box.monitoring:
+		for body in box.get_overlapping_bodies():
+			if body is Kart:
+				overlapping.append(body.race_id)
+	return {
+		"position": [box._base_position.x, box._base_position.y],
+		"available": box.is_available(), "visible": box.visible, "monitoring": box.monitoring,
+		"overlapping": overlapping,
+	}
+
+
+func _item_hud_state(hud: Hud) -> Dictionary:
+	var texture := hud.item_icon.texture
+	if texture is AtlasTexture:
+		texture = texture.atlas
+	return {
+		"slot": hud.item_slot.visible, "icon_visible": hud.item_icon.visible,
+		"texture": "" if texture == null else texture.resource_path,
+	}
+
+
+func _record_item_teardown(race: LanRace) -> void:
+	var items := race._item_manager
+	_item_teardown = {
+		"room": items._room_id, "start": items._start_id, "boxes": items._boxes.size(),
+		"respawns": items._respawns.size(), "local_item": items._local_item_id,
+		"sequence": items._sequence,
 	}
 
 
@@ -649,6 +775,8 @@ func _report() -> void:
 		}
 	if current_scene is LanRace:
 		state["race"] = _race_state(current_scene)
+	if not _item_teardown.is_empty():
+		state["item_teardown"] = _item_teardown
 	if scene_path == SINGLE_RACE:
 		var manager := current_scene.get_node("RaceManager") as RaceManager
 		var results := current_scene.get_node("RaceResultsPanel") as RaceResultsPanel
@@ -667,4 +795,11 @@ func _report() -> void:
 			"controller": kart.has_node("PlayerController"),
 			"camera": root.get_camera_2d() == kart.get_node("Camera2D"),
 		}
+		if _watch_items:
+			var box := current_scene.get_node("Item1") as ItemBox
+			var item := kart.get_equipped_item()
+			state["single_race"]["items"] = {
+				"box": _box_state(box), "equipped": "" if item == null else String(item.id),
+				"hud": _item_hud_state(current_scene._hud), "pose_done": _item_pose_done,
+			}
 	print("LOBBY_STATE " + JSON.stringify(state))

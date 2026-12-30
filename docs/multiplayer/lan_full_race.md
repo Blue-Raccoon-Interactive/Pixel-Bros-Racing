@@ -4,7 +4,7 @@ Base: develop, merge #63 (commit `4e08c3b`). A corrida usa os karts e a pista ex
 
 ## Como usar
 
-1. Importe o projeto no Godot. Host e clientes devem executar a **mesma build**, com protocolo LAN **4** (incompatível com versões antigas).
+1. Importe o projeto no Godot. Host e clientes devem executar a **mesma build**, com protocolo LAN **5** (incompatível com versões antigas).
 2. No multiplayer, crie uma sala, conecte os clientes, selecione os karts e configure a opção **PREENCHER COM IA** no painel da pista. Só depois marque todos como prontos e inicie a partida.
 3. A contagem 3 → 2 → 1 → VAI! é publicada pelo host após as confirmações da cena e da grade. Os clientes não liberam sua própria física.
 4. Complete as voltas da pista (o Autódromo tem três). A HUD acompanha o progresso e a posição do kart local. A classificação abre quando o jogador local chega e é atualizada conforme os demais terminam.
@@ -22,6 +22,14 @@ Base: develop, merge #63 (commit `4e08c3b`). A corrida usa os karts e a pista ex
 - Após chegar, um kart deixa de receber comandos e simular movimento LAN, não bloqueia a passagem de outros karts e sua posição final é armazenada. Karts desconectados deixam de existir no conjunto de snapshots; os registros ocultos são liberados na saída da cena. Resultados de finalistas que saíram são preservados.
 - Opções e confirmação de saída não pausam a árvore na LAN: neutralizam apenas os controles locais. A pausa e o botão de tentar novamente continuam disponíveis no single-player.
 
+## Caixas e inventário LAN — issue #54, etapa 1
+
+- O `LanRace` cria o `LanItemManager` durante o carregamento, antes do ACK da cena. Cada máquina instancia dez caixas da mesma cena do single-player. O `RaceTrack` usa a ordem dos waypoints para calcular as posições. O índice de cada caixa, de 0 a 9, é seu ID na corrida.
+- Na largada, o host liga o monitoramento das áreas. Uma colisão só vale para um participante ativo com slot livre. O host sorteia um item do pool da caixa, equipa o `KartInventory` e marca a caixa indisponível no mesmo callback. Só o host conta o tempo de respawn e reativa a área. As caixas dos clientes exibem os estados recebidos e animam o sprite localmente.
+- O RPC confiável `LanItemManager._receive_state` envia sala, início, sequência crescente, disponibilidade de cada caixa por índice e o ID do item do destinatário. O primeiro estado sai depois dos ACKs da grade, antes da contagem. O host publica as alterações aos participantes conectados. O receptor valida o contexto da corrida, a sequência, o tamanho e os valores do vetor e o ID do item antes de aplicar o pacote. A autoridade do RPC é o host.
+- O catálogo aceita `nitro`, `oil_slick`, `raccoon_bag` e `shiled` (ID do recurso do escudo). O host mantém os inventários; cada cliente resolve apenas o ID de seu próprio slot em um `ItemData` para `Hud.set_equipped_item()`. O controle de uso de itens da IA fica desativado na LAN durante esta etapa.
+- A chegada e a desconexão limpam o slot do piloto. As caixas continuam disponíveis para quem ainda está correndo. Quando o último participante ativo termina ou sai, o host cancela os respawns e oculta as caixas. A saída da corrida limpa os estados de itens da cena.
+
 ## Reproduzir testes automatizados
 
 Na raiz do projeto, com Godot e Python 3 instalados, importe os recursos e execute (substitua `godot` pelo caminho do seu executável, se necessário):
@@ -29,12 +37,16 @@ Na raiz do projeto, com Godot e Python 3 instalados, importe os recursos e execu
 ```bash
 godot --headless --editor --import
 python -B tests/multiplayer/run_full_lan_race_tests.py --godot godot
+python -B tests/multiplayer/run_lan_items_tests.py --godot godot
+python -B tests/multiplayer/run_lan_menu_tests.py --godot godot
 python -B tests/multiplayer/run_lobby_tests.py --godot godot
 python -B tests/multiplayer/run_lan_race_tests.py --godot godot --suite headless
 python -B tests/multiplayer/run_lan_race_tests.py --godot godot --suite impaired
 ```
 
-A nova suíte usa processos reais do jogo em loopback com ENet. Para validar três voltas em tempo curto e reproduzível, o **driver exclusivo de teste** posiciona os karts nas áreas reais dos checkpoints, aguardando os sinais de colisão; ele não existe no fluxo de jogo nem envia progresso via RPC. Verifica o bloqueio antes da largada, ordem incorreta de checkpoints, autoridade, estado e HUD final iguais, desconexão antes/depois da chegada, opção de IA no lobby e IA apenas no host e três voltas/resultados no single-player.
+A suíte da corrida completa usa processos reais do jogo em loopback com ENet. Para validar três voltas em tempo curto e reproduzível, o **driver exclusivo de teste** posiciona os karts nas áreas reais dos checkpoints, aguardando os sinais de colisão. Verifica o bloqueio antes da largada, ordem incorreta de checkpoints, autoridade, estado e HUD final iguais, desconexão antes/depois da chegada, opção de IA no lobby e IA apenas no host e três voltas/resultados no single-player.
+
+A suíte de itens posiciona os karts nas áreas reais das caixas e verifica coleta concorrente, slot ocupado, respawn, HUD por piloto, rejeição de estados inválidos e limpeza. Também verifica que a IA coleta e mantém o item equipado na LAN e exercita coleta, uso e respawn no single-player.
 
 A saída da validação anterior está em [evidências da corrida completa](../evidencias/lan_full_race_tests.txt). A revalidação após adicionar a opção ao lobby está em [evidências da configuração de IA](../evidencias/lan_lobby_ai_tests.txt).
 
@@ -51,4 +63,4 @@ A saída da validação anterior está em [evidências da corrida completa](../e
 
 ## Fora do escopo
 
-Internet pública, matchmaking, servidores dedicados, migração de host, revanche automática, sincronização de itens e alterações na direção da IA. A etapa não adiciona um limite de tempo para pilotos que permanecem conectados e não terminam; os resultados continuam parciais enquanto houver pilotos ativos.
+Internet pública, matchmaking, servidores dedicados, migração de host, revanche automática, uso e efeitos dos itens na LAN e alterações na direção da IA. Os resultados continuam parciais enquanto houver pilotos ativos.

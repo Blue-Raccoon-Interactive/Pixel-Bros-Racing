@@ -2,14 +2,14 @@
 
 No menu principal, abra **Multiplayer → Criar sala** ou **Multiplayer → Entrar na sala**. Uma sala aceita de dois a seis participantes para iniciar, incluindo o host. A porta UDP padrão é `7000`. Os nomes aceitam de 1 a 16 caracteres, com letras, números, espaços internos, ponto, hífen ou sublinhado.
 
-O host e os clientes precisam usar uma build com a versão 4 do protocolo LAN.
+O host e os clientes precisam usar uma build com a versão 5 do protocolo LAN.
 
 O botão **Copiar** do host inclui o endereço e a porta. Ao colar `IPv4:porta` em **IP do host**, o formulário preenche os dois campos. Um endereço inserido sem porta mantém o valor atual de **Porta UDP**.
 
 ## Arquitetura
 
 - `LobbyManager` é um Autoload que usa o `NetworkManager` da issue #50 para abrir e fechar conexões ENet. O host mantém o estado da sala e publica snapshots completos com IDs de sala e de início, revisões, jogadores, slots, karts, pista, preenchimento com IA, prontidão e fase.
-- A admissão, o início e a lista de participantes usam RPCs confiáveis. A admissão valida a versão do protocolo (`4`), o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica o estado da sala ou autoriza o início.
+- A admissão, o início e a lista de participantes usam RPCs confiáveis. A admissão valida a versão do protocolo (`5`), o identificador do pedido e o nome de um peer conectado que aguarda entrada. Kart e prontidão usam o remetente informado pelo Godot e exigem uma sala aberta e um participante admitido. A confirmação de prontidão também exige a revisão da configuração e o kart atuais. Só o host publica o estado da sala ou autoriza o início.
 - `LobbyCatalog` usa os karts e atributos existentes e cruza o catálogo de pistas com as cenas disponíveis e suas miniaturas. O Autódromo é a pista disponível. Karts podem ser escolhidos por mais de um jogador.
 - `multiplayer_menu.tscn` contém os painéis de criação e entrada. `lobby.tscn` contém seis slots, seleção pessoal de kart e o painel da pista. As telas usam `UIPalette`, fonte, sprites e áudio do jogo, com escala proporcional a partir de 1280×720. A seleção single-player continua em `selection.tscn`.
 - No menu principal, **Iniciar jogo**, **Multiplayer**, **Opções** e **Sair** compartilham o controle de navegação. A primeira ação válida bloqueia as demais até concluir a transição. Se o carregamento falhar, o menu reativa os botões e restaura o foco anterior.

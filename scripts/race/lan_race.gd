@@ -8,6 +8,7 @@ signal leave_requested
 
 const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const RaceInput := preload("res://scripts/network/lan_race_input.gd")
+const Items := preload("res://scripts/network/lan_item_manager.gd")
 const KartReplica := preload("res://scripts/race/lan_kart_replica.gd")
 const HudScene := preload("res://scenes/ui/hud.tscn")
 const ControlsScene := preload("res://scenes/ui/lan_race_controls.tscn")
@@ -50,6 +51,7 @@ var _last_snapshot_at := 0
 
 var _track: RaceTrack
 var _race_manager: RaceManager
+var _item_manager: Items
 var _hud: Hud
 var _local_controls: LanRaceControls
 var _results: RaceResultsPanel
@@ -120,6 +122,13 @@ func _setup_race() -> bool:
 	# Inclui a configuração de checkpoints e HUD no ACK original do lobby.
 	if not _race_manager.initialize_race():
 		return false
+	_item_manager = Items.new()
+	_item_manager.name = "LanItemManager"
+	add_child(_item_manager)
+	if not _item_manager.configure(_race_manager, _karts, _room_id, _start_id):
+		return false
+	_item_manager.local_item_changed.connect(_hud.set_equipped_item)
+	_hud.set_equipped_item(null)
 	if _race_manager.is_mirror:
 		_hud.set_position(0)
 	_hud.set_countdown("AGUARDANDO...")
@@ -200,6 +209,8 @@ func stop() -> void:
 		_snapshot_timer.stop()
 	if is_instance_valid(_grid_timer):
 		_grid_timer.stop()
+	if is_instance_valid(_item_manager):
+		_item_manager.stop()
 	if is_instance_valid(_race_manager):
 		_race_manager.stop_race()
 	if is_instance_valid(_hud):
@@ -240,6 +251,7 @@ func _remove_kart(peer: int) -> void:
 	# da última chegada ainda estiver a caminho do cliente.
 	_race_manager.remove_racer(peer)
 	_karts.erase(peer)
+	_item_manager.remove_racer(kart)
 	_remote_inputs.erase(peer)
 	_replicas.erase(peer)
 	_grid_acks.erase(peer)
@@ -251,6 +263,7 @@ func _begin() -> void:
 	if _begun or _room_id == 0:
 		return
 	_begun = true
+	_item_manager.begin_sync()
 	if _local_peer != HOST_ID:
 		return
 	var now := Time.get_ticks_msec()
@@ -275,6 +288,7 @@ func _maybe_start_countdown() -> void:
 			return
 	_countdown_started = true
 	_grid_timer.stop()
+	_item_manager.publish_state()
 	_send_race_state()
 	_race_manager.begin_race()
 
@@ -406,6 +420,7 @@ func _spawn_ai_karts() -> void:
 
 		var ai_kart: Kart = _karts[ai_id]
 		var ai := AiController.new()
+		ai.can_use_items = false
 		ai.kart = ai_kart
 		ai.waypoints = waypoints
 		ai_kart.add_child(ai)
