@@ -67,7 +67,7 @@ A integração combina as regras de corrida da develop após as PRs #65 e #66 co
 
 Na etapa 5.1, `LanRaceControls` preservou temporariamente os botões de opções e a confirmação de saída da #53. A integração antecipou a HUD e o minimapa da etapa 5.2 e o painel de resultados da etapa 5.4. O painel acompanha as chegadas oficiais e o total de competidores após uma retirada, mostra a espera por pilotos e oferece **Encerrar sala** ao host e **Sair da sala** ao cliente. O reinício pertence ao single-player.
 
-O protocolo LAN v4 mantém a barreira de carregamento, os ACKs, os IDs humanos positivos e os IDs da IA negativos. O perfil A usa comandos a 60 Hz, snapshots a 30 Hz, buffers de 33 ms para o kart local e 100 ms para remotos, limite de 90 comandos por segundo, burst de 12 e expiração de 250 ms. O estado competitivo tem cadência própria de 100 ms quando há alterações. As caixas e o uso de itens continuam desativados na LAN.
+A integração da issue #64 usou o protocolo LAN v4 com a barreira de carregamento, os ACKs, os IDs humanos positivos e os IDs da IA negativos. O perfil A usa comandos a 60 Hz, snapshots a 30 Hz, buffers de 33 ms para o kart local e 100 ms para remotos, limite de 90 comandos por segundo, burst de 12 e expiração de 250 ms. O estado competitivo tem cadência própria de 100 ms quando há alterações. A coleta de caixas foi acrescentada no [protocolo v5 da issue #54](multiplayer/lan_full_race.md#caixas-e-inventário-lan--issue-54-etapa-1).
 
 ### Recursos e áudio
 
@@ -92,7 +92,7 @@ Esc abre **Menu da corrida** na instância local, com foco em **Continuar**. O m
 
 Esc volta um nível por vez. Cancela a captura de tecla ou a confirmação ativa, retorna das opções ao menu e, no nível principal, retoma a direção e restaura o cursor. A confirmação de saída começa em **Cancelar**. Se o host confirmar, o fluxo do `LobbyManager` encerra a sala e devolve todos ao menu multiplayer. A confirmação de um cliente retira somente aquele piloto e preserva o tratamento de classificação da #53.
 
-O menu bloqueia os comandos do kart local em todos os painéis. O host continua processando os controles dos clientes e o cliente continua enviando aceleração, freio e direção neutros na cadência normal. Ao retomar, ações ainda pressionadas exigem liberação e novo acionamento, incluindo teclas remapeadas, setas e eixos de gamepad. A simulação continua processando inércia, colisões, IA, regras de corrida e snapshots. O protocolo v4 e os parâmetros do perfil A descritos na etapa 5.1 continuam valendo. Os itens LAN pertencem à issue #54.
+O menu bloqueia os comandos do kart local em todos os painéis. O host continua processando os controles dos clientes e o cliente continua enviando aceleração, freio e direção neutros na cadência normal. Ao retomar, ações ainda pressionadas exigem liberação e novo acionamento, incluindo teclas remapeadas, setas e eixos de gamepad. A simulação continua processando inércia, colisões, IA, regras de corrida e snapshots com os parâmetros do perfil A descritos na etapa 5.1.
 
 Uma chegada local dá prioridade ao painel oficial de resultados. A corrida interrompe a captura ou confirmação pendente, grava preferências já aplicadas, transfere o foco e exige um novo acionamento para confirmar uma ação no painel. As próximas chegadas continuam atualizando a classificação. A interrupção da sessão local fecha os modais e segue o fluxo de desconexão da #53.
 

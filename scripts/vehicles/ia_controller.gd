@@ -11,6 +11,8 @@ var waypoints: Array[Marker2D] = []
 ## Intervalo mínimo (s) entre usos de item pela IA.
 @export var item_use_interval: float = 7.0
 
+var can_use_items := true
+var item_use_requested: Callable
 var _item_use_timer: float = 0.0
 
 @export_group("Ajustes")
@@ -108,11 +110,14 @@ func _physics_process(delta: float) -> void:
 		_stuck_time = 0.0
 
 	# IA usa o item equipado quando o timer estiver pronto.
-	if kart.has_item():
+	if can_use_items and kart.has_item():
 		_item_use_timer += delta
 		if _item_use_timer >= item_use_interval:
 			_item_use_timer = 0.0
-			kart.use_item()
+			if item_use_requested.is_valid():
+				item_use_requested.call()
+			else:
+				kart.use_item()
 
 	# Curva fechada em alta velocidade: solta o acelerador.
 	var throttle: float = 1.0

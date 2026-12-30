@@ -1,7 +1,7 @@
 class_name OilSlick
 extends Area2D
 
-
+signal impacted(kart: Kart, result: Kart.HazardImpact, origin: Vector2, angle: float)
 
 @export var owner_grace_time: float = 0.35
 @export var spin_duration: float = 1.2
@@ -24,13 +24,14 @@ extends Area2D
 @onready var anim_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 @onready var collision_shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
 @onready var splash_particles: GPUParticles2D = get_node_or_null("SplashParticles")
-
-##Audios
 @onready var audio_soltar: AudioStreamPlayer2D = $AudioSoltarOleo
 @onready var audio_derrapar: AudioStreamPlayer2D = $AudioDerraparOleo
 
 var owner_kart: Kart = null
 var item_data: OilSlickItemData = null
+var owner_race_id := 0
+var can_hit: Callable
+var visual_replica := false
 
 var _age: float = 0.0
 var _consumed: bool = false
@@ -50,12 +51,14 @@ func setup(data: OilSlickItemData, creator: Kart) -> void:
 
 
 func _ready() -> void:
-	monitoring = true
+	monitoring = not visual_replica
 	monitorable = false
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
-	area_entered.connect(_on_area_entered)
-	area_exited.connect(_on_area_exited)
+	set_process(not visual_replica)
+	if not visual_replica:
+		body_entered.connect(_on_body_entered)
+		body_exited.connect(_on_body_exited)
+		area_entered.connect(_on_area_entered)
+		area_exited.connect(_on_area_exited)
 
 	if splash_particles != null:
 		splash_particles.emitting = false
@@ -63,7 +66,7 @@ func _ready() -> void:
 		splash_particles.local_coords = false
 
 	_setup_animations()
-	audio_soltar.play() 
+	audio_soltar.play()
 
 
 func _setup_animations() -> void:
@@ -100,22 +103,23 @@ func _process(delta: float) -> void:
 			_tracked_karts.remove_at(i)
 			continue
 
-		if kart == owner_kart and _age < owner_grace_time:
+		if (kart == owner_kart or (owner_race_id != 0 and kart.race_id == owner_race_id)) \
+				and _age < owner_grace_time:
 			continue
 
 		if kart.global_position.distance_to(global_position) <= threshold:
-			_consume_for_kart(kart)
-			return
+			if _consume_for_kart(kart):
+				return
 
 
 func _get_collision_radius() -> float:
 	if collision_shape == null or collision_shape.shape == null:
 		return 24.0
 	if collision_shape.shape is CircleShape2D:
-		return (collision_shape.shape as CircleShape2D).radius * maxf(scale.x, scale.y)
+		return (collision_shape.shape as CircleShape2D).radius * maxf(global_scale.x, global_scale.y)
 	if collision_shape.shape is CapsuleShape2D:
 		var cap := collision_shape.shape as CapsuleShape2D
-		return cap.radius * maxf(scale.x, scale.y)
+		return cap.radius * maxf(global_scale.x, global_scale.y)
 	return 24.0
 
 
@@ -151,94 +155,61 @@ func _untrack_node(node: Node) -> void:
 		_tracked_karts.erase(kart)
 
 
-func _consume_for_kart(kart: Kart) -> void:
-	if _consumed:
-		return
-
+func _consume_for_kart(kart: Kart) -> bool:
+	if _consumed or visual_replica or (can_hit.is_valid() and not can_hit.call(self, kart)):
+		return false
 	_consumed = true
+	var result := kart.apply_oil_slick(spin_duration, spin_speed, slip_drag_multiplier, slide_speed_multiplier)
+	if result == Kart.HazardImpact.INVALID:
+		_consumed = false
+		return false
 	set_deferred("monitoring", false)
 	_tracked_karts.clear()
 
-	var duration: float = spin_duration
-	var speed: float = spin_speed
-	var drag: float = slip_drag_multiplier
-	var speed_mult: float = slide_speed_multiplier
-
-	if item_data != null:
-		duration = item_data.spin_duration
-		speed = item_data.spin_speed
-		drag = item_data.slip_drag_multiplier
-		if "slide_speed_multiplier" in item_data:
-			speed_mult = float(item_data.get("slide_speed_multiplier"))
-
-	if kart.has_method("apply_oil_slick"):
-		kart.call("apply_oil_slick", duration, speed, drag, speed_mult)
-	elif kart.has_node("Effects"):
-		var effects := kart.get_node("Effects")
-		if effects.has_method("apply_oil_slick"):
-			effects.call("apply_oil_slick", duration, speed, drag, speed_mult)
-
-		_trigger_scene_splash_particles(kart)
-	visible = false
-
-	if audio_derrapar.stream != null:
-		var audio_fx := AudioStreamPlayer2D.new()
-		var audio_parent: Node = get_tree().current_scene
-		if audio_parent == null:
-			audio_parent = get_parent()
-
-		audio_parent.add_child(audio_fx)
-		audio_fx.global_position = global_position
-		audio_fx.stream = audio_derrapar.stream
-		audio_fx.bus = &"SFX"
-		audio_fx.volume_db = audio_derrapar.volume_db
-		audio_fx.max_distance = audio_derrapar.max_distance
-		audio_fx.finished.connect(audio_fx.queue_free)
-		audio_fx.play()
-
+	var origin := splash_particles.global_position if splash_particles != null else global_position
+	var angle := _splash_angle(kart)
+	if can_hit.is_valid():
+		impacted.emit(kart, result, origin, angle)
+	else:
+		var parent_node := get_tree().current_scene
+		play_splash(parent_node if parent_node != null else get_parent(), origin, angle)
 	queue_free()
+	return true
 
 
-func _trigger_scene_splash_particles(kart: Kart) -> void:
+func _splash_angle(kart: Kart) -> float:
+	if not align_to_kart_sides:
+		return splash_particles.global_rotation if splash_particles != null else global_rotation
+	var direction := kart.velocity.normalized() if kart.velocity.length_squared() > 1.0 else Vector2.UP.rotated(kart.global_rotation)
+	return Vector2(-direction.y, direction.x).angle()
+
+
+func play_splash(parent_node: Node, origin: Vector2, angle: float) -> void:
+	if parent_node == null:
+		return
+
+	# Deixa o som terminar mesmo depois que a poça for removida.
+	if audio_derrapar != null and audio_derrapar.stream != null:
+		audio_derrapar.reparent(parent_node, false)
+		audio_derrapar.global_position = origin
+		audio_derrapar.finished.connect(audio_derrapar.queue_free)
+		audio_derrapar.play()
+		audio_derrapar = null
+
 	if splash_particles == null:
 		return
-
-	var parent_node: Node = get_tree().current_scene
-	if parent_node == null:
-		parent_node = get_parent()
-	if parent_node == null:
-		return
-
-	var origin: Vector2 = splash_particles.global_position
-	var world_z: int = splash_particles.z_index
 	var lifetime: float = maxf(splash_particles.lifetime, 0.1)
 
 	# Desanexa da poça antes do queue_free() para o burst terminar na pista.
 	splash_particles.reparent(parent_node, false)
 	splash_particles.global_position = origin
-	splash_particles.z_index = world_z
-
-	if align_to_kart_sides and kart != null:
-		var move_dir: Vector2 = kart.velocity.normalized() if kart.velocity.length_squared() > 1.0 else Vector2.UP.rotated(kart.global_rotation)
-		var right_dir: Vector2 = Vector2(-move_dir.y, move_dir.x)
-		splash_particles.rotation = right_dir.angle()
-
+	splash_particles.global_rotation = angle
 	splash_particles.one_shot = true
 	splash_particles.restart()
 	splash_particles.emitting = true
 
 	var fx := splash_particles
 	splash_particles = null
-	_schedule_cleanup(fx, lifetime + cleanup_extra_time)
-
-
-func _schedule_cleanup(node: Node, delay: float) -> void:
-	var tree := get_tree()
-	if tree == null:
-		return
-	var timer := tree.create_timer(delay, false)
-	timer.timeout.connect(func() -> void:
-		if is_instance_valid(node):
-			node.queue_free()
-	)
-	
+	var cleanup := fx.create_tween()
+	cleanup.tween_interval(lifetime + cleanup_extra_time)
+	cleanup.tween_callback(fx.queue_free)

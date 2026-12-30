@@ -2,6 +2,7 @@ class_name RaccoonBag
 extends Area2D
 
 signal triggered(kart: Kart, data: RaccoonBagItemData, world_position: Vector2)
+signal impacted(kart: Kart, result: Kart.HazardImpact, origin: Vector2, angle: float)
 
 @export var owner_grace_time: float = 0.35
 
@@ -20,6 +21,9 @@ signal triggered(kart: Kart, data: RaccoonBagItemData, world_position: Vector2)
 
 var owner_kart: Kart = null
 var item_data: RaccoonBagItemData = null
+var owner_race_id := 0
+var can_hit: Callable
+var visual_replica := false
 
 var _age: float = 0.0
 var _consumed: bool = false
@@ -40,13 +44,14 @@ func setup(data: RaccoonBagItemData, creator: Kart) -> void:
 
 
 func _ready() -> void:
-	monitoring = true
+	monitoring = not visual_replica
 	monitorable = false
-
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
-	area_entered.connect(_on_area_entered)
-	area_exited.connect(_on_area_exited)
+	set_process(not visual_replica)
+	if not visual_replica:
+		body_entered.connect(_on_body_entered)
+		body_exited.connect(_on_body_exited)
+		area_entered.connect(_on_area_entered)
+		area_exited.connect(_on_area_exited)
 
 	_play_idle_animation()
 
@@ -77,22 +82,23 @@ func _process(delta: float) -> void:
 			_tracked_karts.remove_at(i)
 			continue
 
-		if kart == owner_kart and _age < owner_grace_time:
+		if (kart == owner_kart or (owner_race_id != 0 and kart.race_id == owner_race_id)) \
+				and _age < owner_grace_time:
 			continue
 
 		if kart.global_position.distance_to(global_position) <= threshold:
-			_consume_for_kart(kart)
-			return
+			if _consume_for_kart(kart):
+				return
 
 
 func _get_collision_radius() -> float:
 	if collision_shape == null or collision_shape.shape == null:
 		return 24.0
 	if collision_shape.shape is CircleShape2D:
-		return (collision_shape.shape as CircleShape2D).radius * maxf(scale.x, scale.y)
+		return (collision_shape.shape as CircleShape2D).radius * maxf(global_scale.x, global_scale.y)
 	if collision_shape.shape is CapsuleShape2D:
 		var cap := collision_shape.shape as CapsuleShape2D
-		return cap.radius * maxf(scale.x, scale.y)
+		return cap.radius * maxf(global_scale.x, global_scale.y)
 	return 24.0
 
 
@@ -137,9 +143,9 @@ func _resolve_kart(node: Node) -> Kart:
 	return null
 
 
-func _consume_for_kart(kart: Kart) -> void:
-	if _consumed:
-		return
+func _consume_for_kart(kart: Kart) -> bool:
+	if _consumed or visual_replica or (can_hit.is_valid() and not can_hit.call(self, kart)):
+		return false
 
 	_consumed = true
 	set_deferred("monitoring", false)
@@ -149,89 +155,33 @@ func _consume_for_kart(kart: Kart) -> void:
 
 	var hit_pos: Vector2 = global_position
 
-	if kart != null and is_instance_valid(kart):
-		if kart.has_method("try_absorb_hazard") and kart.call("try_absorb_hazard", self, hit_pos):
-			queue_free()
-			return
-
-	triggered.emit(kart, item_data, hit_pos)
-
-	_notify_hud_or_kart(kart, hit_pos)
-	_play_trigger_audio(hit_pos)
+	var blocked := kart.try_absorb_hazard(self, hit_pos)
+	if not blocked:
+		triggered.emit(kart, item_data, hit_pos)
+	if can_hit.is_valid():
+		impacted.emit(kart, Kart.HazardImpact.BLOCKED if blocked else Kart.HazardImpact.APPLIED, hit_pos, global_rotation)
+	elif not blocked:
+		_notify_hud(kart, hit_pos)
+		var parent_node := get_tree().current_scene
+		play_trigger_audio(parent_node if parent_node != null else get_parent(), hit_pos)
 
 	queue_free()
+	return true
 
 
-func _get_animation_duration(anim_name: StringName) -> float:
-	if anim_sprite == null or anim_sprite.sprite_frames == null:
-		return 0.0
-	var frames := anim_sprite.sprite_frames
-	var count: int = frames.get_frame_count(anim_name)
-	var fps: float = frames.get_animation_speed(anim_name)
-	if count <= 0 or fps <= 0.0:
-		return 0.0
-	var total: float = 0.0
-	for i in range(count):
-		total += frames.get_frame_duration(anim_name, i) / fps
-	return total
+func _notify_hud(kart: Kart, hit_pos: Vector2) -> void:
+	for overlay: RaccoonHudOverlay in get_tree().get_nodes_in_group("raccoon_hud_overlay"):
+		if overlay.try_trigger_for_kart(kart, item_data, hit_pos):
+			return
 
 
-func _notify_hud_or_kart(kart: Kart, _hit_pos: Vector2) -> void:
-	if kart == null or not is_instance_valid(kart):
-		return
-
-	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
-
-	for node in overlays:
-		if node is RaccoonHudOverlay:
-			var overlay := node as RaccoonHudOverlay
-			var ok := overlay.is_local_target(kart)
-			if ok:
-				overlay.trigger_cling(item_data)
-				return
-
-func _trigger_local_overlay_for_kart(kart: Kart, data: RaccoonBagItemData) -> void:
-	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
-
-	for node in overlays:
-		if node is RaccoonHudOverlay:
-			var overlay := node as RaccoonHudOverlay
-			push_warning("Bag kart=%s (%s) | overlay_target=%s (%s)" % [
-				kart.name,
-				str(kart.get_instance_id()),
-				overlay.target_kart.name if overlay.target_kart != null else "NULL",
-				str(overlay.target_kart.get_instance_id()) if overlay.target_kart != null else "0"
-			])
-			if overlay.is_local_target(kart):
-				overlay.trigger_cling(data)
-				return
-
-
-@rpc("any_peer", "call_local", "reliable")
-func _rpc_client_trigger_raccoon(kart_path: NodePath, data_path: String) -> void:
-	var hit_kart := get_node_or_null(kart_path) as Kart
-	if hit_kart == null:
-		return
-
-	var data: RaccoonBagItemData = null
-	if data_path != "" and ResourceLoader.exists(data_path):
-		data = load(data_path) as RaccoonBagItemData
-
-	_trigger_local_overlay_for_kart(hit_kart, data)
-
-
-func _play_trigger_audio(hit_pos: Vector2) -> void:
-	if trigger_audio == null:
-		return
-	var parent_node: Node = get_tree().current_scene
-	if parent_node == null:
-		parent_node = get_parent()
-	if parent_node == null:
+func play_trigger_audio(parent_node: Node, hit_pos: Vector2) -> void:
+	if trigger_audio == null or parent_node == null:
 		return
 
 	var player := AudioStreamPlayer2D.new()
 	player.stream = trigger_audio
-	player.global_position = hit_pos
 	parent_node.add_child(player)
-	player.play()
+	player.global_position = hit_pos
 	player.finished.connect(player.queue_free)
+	player.play()

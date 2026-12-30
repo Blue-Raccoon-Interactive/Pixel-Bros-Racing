@@ -12,7 +12,8 @@ func _init() -> void:
 	duration = 6.0
 
 
-func activate(kart: Kart) -> void:
-	if kart == null or not is_instance_valid(kart):
-		return
+func activate(kart: Kart) -> bool:
+	if not is_instance_valid(kart) or not kart.is_inside_tree():
+		return false
 	kart.activate_shield(self)
+	return true

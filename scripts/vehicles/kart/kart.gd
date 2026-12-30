@@ -4,6 +4,13 @@ extends CharacterBody2D
 signal item_equipped(item: ItemData)
 signal item_used(item: ItemData)
 signal shield_state_changed(active: bool, remaining_ratio: float, charges: int)
+signal item_effect_presented(event: ItemEffectEvent, sound: AudioStream)
+
+enum ItemEffectEvent {
+	INITIAL, NITRO_STARTED, NITRO_ENDED, SHIELD_ACTIVATED, SHIELD_BLOCKED,
+	SHIELD_BROKEN, SHIELD_EXPIRED, SHIELD_CLEARED, CLEANUP,
+}
+enum HazardImpact { INVALID, APPLIED, BLOCKED }
 
 @export_group("Identidade")
 @export var kart_name: String = "Kart"
@@ -46,6 +53,7 @@ signal shield_state_changed(active: bool, remaining_ratio: float, charges: int)
 
 ## ID estável na corrida LAN: peer ID humano, negativo para IA; 0 no single-player.
 var race_id: int = 0
+var deploy_race_hazard: Callable
 
 var surface_multiplier: float = 1.0
 var steer_input: float = 0.0
@@ -74,12 +82,6 @@ func _ready() -> void:
 	effects.bind_sprite(animated_sprite)
 	drift_marks.setup(self)
 	presentation.setup(animated_sprite, engine_audio, brake_audio)
-	
-	
-	
-	if presentation.has_method("bind_effects"):
-		presentation.bind_effects(effects)
-
 	if not inventory.item_equipped.is_connected(item_equipped.emit):
 		inventory.item_equipped.connect(item_equipped.emit)
 	if not inventory.item_used.is_connected(item_used.emit):
@@ -129,12 +131,15 @@ func get_equipped_item() -> ItemData:
 func use_item() -> bool:
 	return inventory.use_item(self)
 
-func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float, speed_multiplier: float = 1.0) -> void:
+func apply_oil_slick(duration: float, spin_speed: float, grip_scale: float,
+		speed_multiplier: float = 1.0) -> HazardImpact:
+	if effects == null or duration <= 0.0:
+		return HazardImpact.INVALID
 	if try_absorb_hazard(null, global_position):
-		return
-	if effects != null:
-		var speed_cap: float = max_speed * surface_multiplier
-		effects.apply_oil_slick(duration, spin_speed, grip_scale, speed_multiplier, velocity, speed_cap)
+		return HazardImpact.BLOCKED
+	var speed_cap := max_speed * surface_multiplier
+	effects.apply_oil_slick(duration, spin_speed, grip_scale, speed_multiplier, velocity, speed_cap)
+	return HazardImpact.APPLIED
 
 func clear_item_effect() -> void:
 	inventory.clear_slot()
@@ -143,15 +148,24 @@ func clear_item_effect() -> void:
 	item_used.emit(null)
 
 
+func clear_race_effects() -> void:
+	effects.clear_effects()
+	deactivate_shield()
+	present_item_effect(ItemEffectEvent.CLEANUP)
+
+
 # --- Escudo ---
 
 func has_active_shield() -> bool:
 	return _shield_active and _shield_charges > 0
 
 
+func get_shield_charges() -> int:
+	return _shield_charges
+
+
 func activate_shield(data: ShieldItemData = null) -> void:
-	_dismiss_raccoon_overlay()
-	_clear_oil_slick()
+	effects.clear_oil_slick()
 	
 	var cfg: ShieldItemData = data if data != null else default_shield_data
 	var duration: float = cfg.duration if cfg != null else 6.0
@@ -165,12 +179,7 @@ func activate_shield(data: ShieldItemData = null) -> void:
 	_shield_block_audio = cfg.block_audio if cfg != null else null
 	_shield_expire_audio = cfg.expire_audio if cfg != null else null
 
-	if shield_visual != null:
-		shield_visual.play_activate()
-		
-	if cfg != null and cfg.activate_audio != null:
-		_play_shield_audio(cfg.activate_audio)
-
+	present_item_effect(ItemEffectEvent.SHIELD_ACTIVATED, cfg.activate_audio if cfg != null else null)
 	shield_state_changed.emit(true, 1.0, _shield_charges)
 
 
@@ -183,28 +192,18 @@ func _dismiss_raccoon_overlay() -> void:
 				overlay.dismiss_for_kart(self)
 				
 
-func _clear_oil_slick() -> void:
-	if effects == null:
-		return
-	if effects.has_method("clear_oil_slick"):
-		effects.call("clear_oil_slick")
-	elif effects.is_oil_slick_active():
-		effects.clear_effects()
-
 ## Retorna true se o escudo bloqueou o impacto (evitando stun/spin/overlay).
 func try_absorb_hazard(_source: Node = null, _hit_pos: Vector2 = Vector2.ZERO) -> bool:
 	if not has_active_shield():
 		return false
 
-	if _shield_block_audio != null:
-		_play_shield_audio(_shield_block_audio)
-
 	if _shield_break_on_hit:
 		_shield_charges -= 1
 		if _shield_charges <= 0:
-			deactivate_shield(false)
+			_end_shield(ItemEffectEvent.SHIELD_BROKEN, _shield_block_audio)
 			return true
 
+	present_item_effect(ItemEffectEvent.SHIELD_BLOCKED, _shield_block_audio)
 	shield_state_changed.emit(true, clampf(_shield_time_left / maxf(_shield_duration, 0.1), 0.0, 1.0), _shield_charges)
 	return true
 
@@ -212,17 +211,20 @@ func try_absorb_hazard(_source: Node = null, _hit_pos: Vector2 = Vector2.ZERO) -
 func deactivate_shield(play_expire_sound: bool = false) -> void:
 	if not _shield_active:
 		return
+	if play_expire_sound:
+		_end_shield(ItemEffectEvent.SHIELD_EXPIRED, _shield_expire_audio)
+	else:
+		_end_shield(ItemEffectEvent.SHIELD_CLEARED, null)
 
+
+func _end_shield(event: ItemEffectEvent, sound: AudioStream) -> void:
 	_shield_active = false
 	_shield_time_left = 0.0
 	_shield_charges = 0
-
-	if shield_visual != null:
-		shield_visual.play_deactivate()
-
-	if play_expire_sound and _shield_expire_audio != null:
-		_play_shield_audio(_shield_expire_audio)
-
+	_shield_duration = 0.0
+	_shield_block_audio = null
+	_shield_expire_audio = null
+	present_item_effect(event, sound)
 	shield_state_changed.emit(false, 0.0, 0)
 
 
@@ -238,11 +240,38 @@ func _step_shield(delta: float) -> void:
 	shield_state_changed.emit(true, clampf(_shield_time_left / _shield_duration, 0.0, 1.0), _shield_charges)
 
 
-func _play_shield_audio(stream: AudioStream) -> void:
-	if stream == null or shield_audio == null:
-		return
-	shield_audio.stream = stream
-	shield_audio.play()
+## Usado pela simulação e pelas réplicas. Não altera física, proteção ou temporizadores.
+func present_item_effect(event: ItemEffectEvent, sound: AudioStream = null) -> void:
+	match event:
+		ItemEffectEvent.NITRO_STARTED:
+			presentation.set_nitro_active(true)
+			turbo_audio.play()
+		ItemEffectEvent.NITRO_ENDED:
+			presentation.set_nitro_active(false)
+		ItemEffectEvent.SHIELD_ACTIVATED:
+			_dismiss_raccoon_overlay()
+			if shield_visual != null:
+				shield_visual.play_activate()
+		ItemEffectEvent.SHIELD_BROKEN, ItemEffectEvent.SHIELD_EXPIRED, ItemEffectEvent.SHIELD_CLEARED:
+			if shield_visual != null:
+				shield_visual.play_deactivate()
+		ItemEffectEvent.CLEANUP:
+			_dismiss_raccoon_overlay()
+			presentation.set_nitro_active(false, true)
+			turbo_audio.stop()
+			if shield_visual != null:
+				shield_visual.hide_immediately()
+			if shield_audio != null:
+				shield_audio.stop()
+	if sound != null:
+		if shield_audio == null:
+			shield_audio = AudioStreamPlayer2D.new()
+			shield_audio.name = "ShieldAudio"
+			shield_audio.bus = &"SFX"
+			add_child(shield_audio)
+		shield_audio.stream = sound
+		shield_audio.play()
+	item_effect_presented.emit(event, sound)
 
 
 # --- Controles e Superfícies ---
@@ -419,13 +448,6 @@ func trigger_raccoon_overlay(data: RaccoonBagItemData, hit_pos: Vector2 = Vector
 	if try_absorb_hazard(null, hit_pos):
 		return
 
-	# Futuro gancho multiplayer:
-	# if multiplayer != null and multiplayer.has_multiplayer_peer():
-	#     var peer_id := get_multiplayer_authority()
-	#     if peer_id != multiplayer.get_unique_id():
-	#         rpc_id(peer_id, "_rpc_trigger_raccoon_overlay", data.resource_path if data != null else "")
-	#         return
-
 	var overlays := get_tree().get_nodes_in_group("raccoon_hud_overlay")
 	for node in overlays:
 		if node is RaccoonHudOverlay:
@@ -434,7 +456,5 @@ func trigger_raccoon_overlay(data: RaccoonBagItemData, hit_pos: Vector2 = Vector
 				overlay.trigger_cling(data)
 				return
 				
-## Função que chama o som do turbo:
 func _on_boost_state_changed(active: bool, _multiplier: float) -> void:
-	if active:
-		turbo_audio.play()
+	present_item_effect(ItemEffectEvent.NITRO_STARTED if active else ItemEffectEvent.NITRO_ENDED)

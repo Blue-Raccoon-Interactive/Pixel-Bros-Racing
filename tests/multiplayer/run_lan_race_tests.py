@@ -275,11 +275,11 @@ def test_pair(godot, graphical=False):
 
 
 @contextmanager
-def impaired_link(target_port):
+def impaired_link(target_port, *, delay=(0.045, 0.075), loss=0.12, enabled=None):
     """Proxy UDP de loopback nas duas direções, com jitter e perdas determinísticos."""
     target = ("127.0.0.1", target_port)
     stop = Event()
-    counts = {"sent": 0, "dropped": 0}
+    counts = {"sent": 0, "dropped": 0, "sent_bytes": 0, "dropped_bytes": 0}
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind(("127.0.0.1", 0))
 
@@ -293,17 +293,27 @@ def impaired_link(target_port):
                     _, destination, packet = heappop(queue)
                     sock.sendto(packet, destination)
                     counts["sent"] += 1
+                    counts["sent_bytes"] += len(packet)
                 wait = max(0, min(0.02, queue[0][0] - now)) if queue else 0.02
                 if not select([sock], [], [], wait)[0]:
                     continue
-                packet, source = sock.recvfrom(65535)
+                try:
+                    packet, source = sock.recvfrom(65535)
+                except ConnectionResetError:
+                    # No Windows, o UDP notifica que um destino fechou a porta.
+                    continue
                 if source != target:
                     client = source
                 destination = client if source == target else target
-                if rng.random() < 0.12:
+                if destination is None:
+                    continue
+                if enabled is not None and not enabled.is_set():
+                    sock.sendto(packet, destination)
+                elif rng.random() < loss:
                     counts["dropped"] += 1
-                elif destination is not None:
-                    heappush(queue, (monotonic() + rng.uniform(0.045, 0.075), destination, packet))
+                    counts["dropped_bytes"] += len(packet)
+                else:
+                    heappush(queue, (monotonic() + rng.uniform(*delay), destination, packet))
 
         worker = Thread(target=relay, daemon=True)
         worker.start()
