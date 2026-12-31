@@ -6,8 +6,8 @@
 [ext_resource type="Script" uid="uid://bvkfk7vakgcm8" path="res://scripts/vehicles/kart/kart_inventory.gd" id="4_tygid"]
 [ext_resource type="Script" uid="uid://wvjrkwxrmxmq" path="res://scripts/vehicles/kart/kart_drift_marks.gd" id="5_tiis4"]
 [ext_resource type="Script" uid="uid://dkf33ftnxkifq" path="res://scripts/vehicles/kart/kart_presentation.gd" id="6_tygid"]
-[ext_resource type="AudioStream" uid="uid://brycsw52blt27" path="res://sound/sfx/itens/turbo_ativar_01.wav" id="7_tiis4"]
 [ext_resource type="Texture2D" uid="uid://chknawy1lowt7" path="res://assets/sprites/items/shield/escudo_06_barreira_fim_spritesheet.png" id="7_tcswp"]
+[ext_resource type="AudioStream" uid="uid://brycsw52blt27" path="res://sound/sfx/itens/turbo/turbo_ativar_01.wav" id="7_tiis4"]
 [ext_resource type="Texture2D" uid="uid://bffqc20kb4w5x" path="res://assets/sprites/items/shield/escudo_05_barreira_loop_spritesheet.png" id="8_tm1lm"]
 [ext_resource type="Texture2D" uid="uid://dawmer1ui2up4" path="res://assets/sprites/items/shield/escudo_04_barreira_ativar_spritesheet.png" id="9_bsht3"]
 [ext_resource type="Script" uid="uid://b7w60f14jmdwx" path="res://scripts/items/shield_visual.gd" id="10_tm1lm"]
@@ -258,8 +258,9 @@ position = Vector2(0, 14)
 
 [node name="TurboAudio" type="AudioStreamPlayer2D" parent="." unique_id=428161389]
 stream = ExtResource("7_tiis4")
-max_distance = 1457.0
+max_distance = 1058.0
 bus = &"SFX"
+
 [node name="ShieldVisual" type="AnimatedSprite2D" parent="." unique_id=1087429511]
 scale = Vector2(1.4, 1.4)
 sprite_frames = SubResource("SpriteFrames_cv07v")

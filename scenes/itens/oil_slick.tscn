@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://cir6njck5y0ht" path="res://scripts/items/oil_slick.gd" id="1_rmpif"]
 [ext_resource type="Texture2D" uid="uid://pbb7j6vu8t88" path="res://assets/sprites/items/oil/oleo_05_poca_loop_spritesheet.png" id="2_vh2lf"]
 [ext_resource type="Texture2D" uid="uid://cgn0pv6c0d7iq" path="res://assets/sprites/items/oil/oleo_04_espalhando_spritesheet.png" id="3_ght5y"]
-[ext_resource type="AudioStream" uid="uid://bcfad2pq0u0yj" path="res://sound/sfx/itens/oleo_soltar_01.wav" id="4_mo005"]
-[ext_resource type="AudioStream" uid="uid://bslyjrks7gakm" path="res://sound/sfx/itens/oleo_derrapar_01.wav" id="5_s04kt"]
+[ext_resource type="AudioStream" uid="uid://bcfad2pq0u0yj" path="res://sound/sfx/itens/oleo/oleo_soltar_01.wav" id="4_mo005"]
+[ext_resource type="AudioStream" uid="uid://bslyjrks7gakm" path="res://sound/sfx/itens/oleo/oleo_derrapar_01.wav" id="5_s04kt"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_q5hwm"]
 atlas = ExtResource("2_vh2lf")
@@ -247,8 +247,10 @@ process_material = SubResource("ParticleProcessMaterial_vh2lf")
 [node name="AudioSoltarOleo" type="AudioStreamPlayer2D" parent="." unique_id=1292566519]
 stream = ExtResource("4_mo005")
 volume_db = 6.286
+max_distance = 1008.0
 bus = &"SFX"
 
 [node name="AudioDerraparOleo" type="AudioStreamPlayer2D" parent="." unique_id=1254346711]
 stream = ExtResource("5_s04kt")
+max_distance = 1008.0
 bus = &"SFX"

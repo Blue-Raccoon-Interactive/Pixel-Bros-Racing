@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://g3u7i2gb1ppf" path="res://scripts/items/raccoon_bag.gd" id="1_a7pm1"]
 [ext_resource type="Texture2D" uid="uid://cm0l81eed6g5k" path="res://assets/sprites/items/raccoon-bag/guanxim_01_amarrado_spritesheet.png" id="2_p4s2m"]
+[ext_resource type="AudioStream" uid="uid://ogqeh5dlvw7t" path="res://sound/sfx/itens/guaxinim/guaxinim_aparece_02.wav" id="2_unkmc"]
+[ext_resource type="AudioStream" uid="uid://dpmatdbbktjbb" path="res://sound/sfx/itens/guaxinim/guaxinim_saco_soltar_01.wav" id="3_kn25r"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_kd43r"]
 atlas = ExtResource("2_p4s2m")
@@ -71,7 +73,11 @@ animations = [{
 radius = 10.049875
 
 [node name="Area2D" type="Area2D" unique_id=1565416176]
+audio_bus_name = &"SFX"
 script = ExtResource("1_a7pm1")
+trigger_audio = ExtResource("2_unkmc")
+trigger_volume_db = 15.0
+trigger_max_distance = 1500.0
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=771741398]
 sprite_frames = SubResource("SpriteFrames_cv07v")
@@ -81,3 +87,8 @@ frame_progress = 0.8598724
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=307839369]
 position = Vector2(0, 5)
 shape = SubResource("CircleShape2D_gonto")
+
+[node name="AudioSoltarSaco" type="AudioStreamPlayer2D" parent="." unique_id=1968329619]
+stream = ExtResource("3_kn25r")
+volume_db = 10.286
+bus = &"SFX"
