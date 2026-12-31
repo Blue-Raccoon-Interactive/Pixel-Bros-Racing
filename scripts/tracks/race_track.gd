@@ -1,6 +1,9 @@
 @tool
 class_name RaceTrack
 extends Node2D
+## Permite que a sinalização da pista acompanhe a largada solo e LAN.
+signal countdown_changed(step: String)
+
 ## Raiz de toda pista. Esperado na estrutura:
 ##   Checkpoints     (Node2D com instancias de checkpoint.tscn, na ordem da corrida)
 ##   StartPositions  (Node2D com Marker2D; o primeiro é a posição do jogador)
