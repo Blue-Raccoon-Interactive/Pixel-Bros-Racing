@@ -16,6 +16,7 @@ var _locked_buttons: Array[Button] = []
 var _previous_focus: Control
 
 func _ready() -> void:
+	_play_background()
 	_navigation_timer.one_shot = true
 	_navigation_timer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_navigation_timer.timeout.connect(_complete_navigation)
@@ -29,6 +30,18 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_reset_navigation(false)
+
+func _play_background() -> void:
+	var video := VideoStreamPlayer.new()
+	video.name = "PistaKarts"
+	video.stream = preload("res://assets/background/Pista-Karts.ogv")
+	video.expand = true
+	video.loop = true
+	video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	video.self_modulate = Color(0.66, 0.66, 0.66)
+	$Background.add_child(video)
+	video.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	video.play()
 
 func _apply_palette() -> void:
 	UIPalette.sprite_button($MainButtons/StartButton, "play")
