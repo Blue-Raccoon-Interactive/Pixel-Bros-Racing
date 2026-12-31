@@ -77,7 +77,7 @@ audio_bus_name = &"SFX"
 script = ExtResource("1_a7pm1")
 trigger_audio = ExtResource("2_unkmc")
 trigger_volume_db = 15.0
-trigger_max_distance = 1500.0
+trigger_max_distance = 2200.0
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=771741398]
 sprite_frames = SubResource("SpriteFrames_cv07v")
@@ -90,5 +90,6 @@ shape = SubResource("CircleShape2D_gonto")
 
 [node name="AudioSoltarSaco" type="AudioStreamPlayer2D" parent="." unique_id=1968329619]
 stream = ExtResource("3_kn25r")
-volume_db = 10.286
+volume_db = 13.143
+max_distance = 1008.0
 bus = &"SFX"
