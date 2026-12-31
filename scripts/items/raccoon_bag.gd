@@ -16,8 +16,13 @@ signal impacted(kart: Kart, result: Kart.HazardImpact, origin: Vector2, angle: f
 @export_group("Audio Opcional")
 @export var trigger_audio: AudioStream
 
+@export_range(-40.0, 20.0, 0.5) var trigger_volume_db: float = -6.0
+@export_range(100.0, 5000.0, 50.0) var trigger_max_distance: float = 1000.0
+
 @onready var anim_sprite: AnimatedSprite2D = get_node_or_null("AnimatedSprite2D")
 @onready var collision_shape: CollisionShape2D = get_node_or_null("CollisionShape2D")
+@onready var audio_soltar_saco: AudioStreamPlayer2D = $AudioSoltarSaco
+
 
 var owner_kart: Kart = null
 var item_data: RaccoonBagItemData = null
@@ -54,6 +59,7 @@ func _ready() -> void:
 		area_exited.connect(_on_area_exited)
 
 	_play_idle_animation()
+	audio_soltar_saco.play()
 
 
 func _play_idle_animation() -> void:
@@ -162,8 +168,8 @@ func _consume_for_kart(kart: Kart) -> bool:
 		impacted.emit(kart, Kart.HazardImpact.BLOCKED if blocked else Kart.HazardImpact.APPLIED, hit_pos, global_rotation)
 	elif not blocked:
 		_notify_hud(kart, hit_pos)
-		var parent_node := get_tree().current_scene
-		play_trigger_audio(parent_node if parent_node != null else get_parent(), hit_pos)
+		if _is_local_player(kart):
+			_play_trigger_audio(hit_pos)
 
 	queue_free()
 	return true
@@ -175,13 +181,28 @@ func _notify_hud(kart: Kart, hit_pos: Vector2) -> void:
 			return
 
 
-func play_trigger_audio(parent_node: Node, hit_pos: Vector2) -> void:
-	if trigger_audio == null or parent_node == null:
+func _play_trigger_audio(hit_pos: Vector2) -> void:
+	if trigger_audio == null:
+		return
+
+	var parent_node := get_tree().current_scene
+	if parent_node == null:
 		return
 
 	var player := AudioStreamPlayer2D.new()
 	player.stream = trigger_audio
+	player.bus = &"SFX"
+	player.volume_db = trigger_volume_db
+	player.max_distance = trigger_max_distance
+
 	parent_node.add_child(player)
 	player.global_position = hit_pos
 	player.finished.connect(player.queue_free)
 	player.play()
+func _is_local_player(kart: Kart) -> bool:
+	for node in get_tree().get_nodes_in_group("raccoon_hud_overlay"):
+		if node is RaccoonHudOverlay:
+			if node.is_local_target(kart):
+				return true
+
+	return false

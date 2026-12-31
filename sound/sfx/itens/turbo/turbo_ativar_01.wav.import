@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://brycsw52blt27"
-path="res://.godot/imported/turbo_ativar_01.wav-845535d07b4608206b592d3e1bb2746e.sample"
+path="res://.godot/imported/turbo_ativar_01.wav-4c1253edd0a5ca3ce1fbe35ab6502529.sample"
 
 [deps]
 
-source_file="res://sound/sfx/itens/turbo_ativar_01.wav"
-dest_files=["res://.godot/imported/turbo_ativar_01.wav-845535d07b4608206b592d3e1bb2746e.sample"]
+source_file="res://sound/sfx/itens/turbo/turbo_ativar_01.wav"
+dest_files=["res://.godot/imported/turbo_ativar_01.wav-4c1253edd0a5ca3ce1fbe35ab6502529.sample"]
 
 [params]
 

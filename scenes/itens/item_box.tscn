@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://mvfa760cqvbu" path="res://assets/sprites/items/caixa_de_itens.png" id="4_sfxuy"]
 [ext_resource type="Resource" uid="uid://dwxxr7yhubsqp" path="res://data/items/raccoon_bag.tres" id="5_3qx17"]
 [ext_resource type="Resource" uid="uid://bcxocrwryxf8l" path="res://data/items/shield.tres" id="6_chpyu"]
-[ext_resource type="AudioStream" uid="uid://bib4lkdamahss" path="res://sound/sfx/itens/item_caixa_coletada_01.wav" id="7_tn1hm"]
+[ext_resource type="AudioStream" uid="uid://bib4lkdamahss" path="res://sound/sfx/itens/caixa/item_caixa_coletada_01.wav" id="7_tn1hm"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_item"]
 radius = 44.0

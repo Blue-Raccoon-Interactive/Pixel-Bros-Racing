@@ -330,7 +330,10 @@ mouse_filter = 2
 [node name="RaccoonSprite" type="AnimatedSprite2D" parent="RaccoonPivot" unique_id=309165536]
 texture_filter = 1
 sprite_frames = SubResource("SpriteFrames_cv07v")
-animation = &"slide_out"
-frame_progress = 0.9127881
+animation = &"cling_active"
+frame = 15
+frame_progress = 0.29563385
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=805261090]
+volume_db = 3.429
+bus = &"SFX"

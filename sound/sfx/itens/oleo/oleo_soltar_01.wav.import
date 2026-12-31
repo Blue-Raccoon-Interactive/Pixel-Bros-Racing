@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bcfad2pq0u0yj"
-path="res://.godot/imported/oleo_soltar_01.wav-e2df5deab3e125f032cb3271aa17a184.sample"
+path="res://.godot/imported/oleo_soltar_01.wav-798f1be6f661ab16934bcd9aeb05782a.sample"
 
 [deps]
 
-source_file="res://sound/sfx/itens/oleo_soltar_01.wav"
-dest_files=["res://.godot/imported/oleo_soltar_01.wav-e2df5deab3e125f032cb3271aa17a184.sample"]
+source_file="res://sound/sfx/itens/oleo/oleo_soltar_01.wav"
+dest_files=["res://.godot/imported/oleo_soltar_01.wav-798f1be6f661ab16934bcd9aeb05782a.sample"]
 
 [params]
 
