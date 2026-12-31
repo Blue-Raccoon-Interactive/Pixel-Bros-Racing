@@ -299,6 +299,7 @@ func _setup_from_track() -> void:
 		return
 
 	total_laps = track.laps
+	countdown_changed.connect(track.countdown_changed.emit)
 	checkpoints = track.get_checkpoints()
 
 	var waypoints := _find_track_waypoints(track)
