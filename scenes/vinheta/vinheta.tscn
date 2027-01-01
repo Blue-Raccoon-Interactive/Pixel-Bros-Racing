@@ -1,0 +1,45 @@
+[gd_scene format=3 uid="uid://qr211owtxpur"]
+
+[ext_resource type="Script" uid="uid://cifyh5kw4i77" path="res://scripts/vinheta/vinheta.gd" id="1_l1ol4"]
+[ext_resource type="PackedScene" uid="uid://b536ric75d64t" path="res://scenes/main/main_menu.tscn" id="2_0wpgt"]
+[ext_resource type="VideoStream" uid="uid://2d8gfyqlhujw" path="res://assets/videos/vinheta_blue_raccoon_02.ogv" id="3_xh4gs"]
+[ext_resource type="AudioStream" uid="uid://bbdnglrmugaw0" path="res://sound/sfx/menu/menu_select.wav" id="4_0wpgt"]
+
+[node name="Vinheta" type="Control" unique_id=1028762093]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1_l1ol4")
+menu_inicial = ExtResource("2_0wpgt")
+
+[node name="fundo" type="ColorRect" parent="." unique_id=93901850]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 1152.0
+offset_bottom = 651.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="VideoStreamPlayer" type="VideoStreamPlayer" parent="." unique_id=1818706464]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -2.0
+offset_top = -6.0
+offset_right = 1152.0
+offset_bottom = 652.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+stream = ExtResource("3_xh4gs")
+expand = true
+bus = &"SFX"
+
+[node name="ClickAudio" type="AudioStreamPlayer" parent="." unique_id=731786713]
+stream = ExtResource("4_0wpgt")
+bus = &"SFX"
