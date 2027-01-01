@@ -1,6 +1,26 @@
 class_name KartEffects
 extends Node
 
+const Trails := preload("res://scripts/vehicles/kart/kart_trails.gd")
+var trails: Trails
+
+
+func start_visuals(kart: Kart, mirror: bool) -> void:
+	if trails != null:
+		return
+	trails = Trails.new(kart)
+	trails.replica = mirror
+	add_child(trails)
+	kart.item_effect_presented.connect(_on_item_visual)
+
+
+func _on_item_visual(event: Kart.ItemEffectEvent, _sound: AudioStream) -> void:
+	match event:
+		Kart.ItemEffectEvent.NITRO_STARTED:
+			trails.turbo = true
+		Kart.ItemEffectEvent.NITRO_ENDED, Kart.ItemEffectEvent.CLEANUP:
+			trails.turbo = false
+
 signal boost_state_changed(active: bool, multiplier: float)
 signal oil_slick_state_changed(active: bool, spin_speed: float)
 

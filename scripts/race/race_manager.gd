@@ -201,6 +201,8 @@ func initialize_race() -> bool:
 	if kart != null:
 		_connect_item_signals(kart)
 	_initialized = true
+	for racer in _all_karts():
+		racer.effects.start_visuals(racer, is_mirror)
 	_set_kart_active(false)
 	_update_local_lap()
 	if not is_mirror:
