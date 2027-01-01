@@ -376,6 +376,8 @@ func _poll_command() -> void:
 			current_scene.get_node("MainButtons/StartButton").pressed.emit()
 		"start_single_player":
 			current_scene.get_node("%StartButton").pressed.emit()
+		"retry_single_player":
+			current_scene.get_node("RaceResultsPanel")._retry.pressed.emit()
 		"quit":
 			quit()
 	_queue_report()
@@ -1198,6 +1200,10 @@ func _report() -> void:
 		var results := current_scene.get_node("RaceResultsPanel") as RaceResultsPanel
 		var kart := manager.kart
 		state["single_race"] = {
+			"confetti": manager._feedback._confetti.size(),
+			"particles": kart.effects.trails._bits.size() if kart.effects.trails != null else 0,
+			"offset": kart.get_node("Camera2D").offset.length(),
+			"pass_audio": manager._feedback._sound.playing,
 			"checkpoint_done": _checkpoint_done,
 			"active": manager.has_started,
 			"checkpoints": manager.checkpoints.size(),

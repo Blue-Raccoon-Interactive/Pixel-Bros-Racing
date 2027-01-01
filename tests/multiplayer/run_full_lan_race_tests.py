@@ -252,6 +252,12 @@ def test_single_player(godot):
         assert result["single_race"]["finished"] and result["single_race"]["retry"]
         assert result["single_race"]["lap"] == 3
         assert result["single_race"]["progress"] == 1 + 3 * count
+        assert result["single_race"]["confetti"] == 2
+        peer.send("retry_single_player")
+        fresh = peer.await_state(lambda s: "single_race" in s and not s["single_race"]["finished"]
+                                 and s["single_race"]["active"], "nova corrida")["single_race"]
+        assert fresh["confetti"] == fresh["particles"] == fresh["offset"] == 0
+        assert not fresh["pass_audio"]
         assert_offline(peer)
     print("OK - single-player: largada, controlador/camera, 3 voltas e resultados com repetir")
 
