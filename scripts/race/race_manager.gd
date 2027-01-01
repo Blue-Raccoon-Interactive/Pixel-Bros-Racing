@@ -489,6 +489,8 @@ func _publish_local_finish(results_changed: bool) -> void:
 	if not is_finished and _finished_karts.has(kart):
 		is_finished = true
 		race_finished.emit()
+		if _finished_karts.front() == kart:
+			_feedback.celebrate()
 		finish_results_opened.emit(get_finished_karts())
 	elif is_finished and results_changed:
 		finish_results_updated.emit(get_finished_karts())
