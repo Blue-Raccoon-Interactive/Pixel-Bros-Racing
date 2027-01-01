@@ -27,6 +27,7 @@ var _max: Dictionary = {"speed": 1.0, "accel": 1.0, "handling": 1.0}
 var _is_transitioning: bool = false
 var _motion: Tween
 var _phase := 0.0
+var _held_axes := {}
 var _slots: Array[Vector2] = []
 @onready var _cards: Array[TextureRect] = [kart_left, kart_center, kart_right]
 @onready var _bars: Array[TextureProgressBar] = [bar_speed, bar_accel, bar_handling]
@@ -47,6 +48,7 @@ func _ready() -> void:
 		_slots.append(card.position + card.pivot_offset)
 	_refresh()
 	_move_track(0)
+	_show_shortcuts(false)
 
 	btn_left.pressed.connect(_move_kart.bind(-1))
 	btn_right.pressed.connect(_move_kart.bind(1))
@@ -73,26 +75,52 @@ func _read_kart_data() -> void:
 		_max[key] = maxf(max_val, 0.0001) # evita divisão por zero
 
 
+func _show_shortcuts(gamepad: bool) -> void:
+	if gamepad:
+		$Label.text = "DIRECIONAL  CARRO      LT / RT  PISTA      A  CONFIRMAR      B  VOLTAR"
+		return
+	var keys = GameState.settings.keyboard
+	$Label.text = "%s / %s  CARRO      %s / %s  PISTA      ENTER  CONFIRMAR      ESC  VOLTAR" % [
+		keys.key_name(keys.current[&"steer_left"]), keys.key_name(keys.current[&"steer_right"]),
+		keys.key_name(keys.current[&"accelerate"]), keys.key_name(keys.current[&"brake"]),
+	]
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_transitioning or _karts.is_empty():
 		return
 
-	if event.is_action_pressed("steer_left"):
+	if event is InputEventJoypadMotion:
+		# O eixo analógico envia várias amostras durante um único gesto.
+		var axis := Vector2i(event.device, event.axis)
+		if absf(event.axis_value) < 0.3:
+			_held_axes.erase(axis)
+			return
+		if absf(event.axis_value) < 0.55 or _held_axes.get(axis) == signf(event.axis_value):
+			return
+		_held_axes[axis] = signf(event.axis_value)
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_show_shortcuts(true)
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_show_shortcuts(false)
+
+	var pad: bool = event is InputEventJoypadButton and event.pressed
+	if event.is_action_pressed("steer_left") or (pad and event.button_index == JOY_BUTTON_DPAD_LEFT):
 		_move_kart(-1)
 		accept_event()
-	elif event.is_action_pressed("steer_right"):
+	elif event.is_action_pressed("steer_right") or (pad and event.button_index == JOY_BUTTON_DPAD_RIGHT):
 		_move_kart(1)
 		accept_event()
-	elif event.is_action_pressed("accelerate"):
+	elif event.is_action_pressed("accelerate") or (pad and event.button_index == JOY_BUTTON_DPAD_UP):
 		_move_track(-1)
 		accept_event()
-	elif event.is_action_pressed("brake"):
+	elif event.is_action_pressed("brake") or (pad and event.button_index == JOY_BUTTON_DPAD_DOWN):
 		_move_track(1)
 		accept_event()
-	elif event.is_action_pressed("ui_accept"):
+	elif event.is_action_pressed("ui_accept") or (pad and event.button_index == JOY_BUTTON_A):
 		_confirm()
 		accept_event()
-	elif event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") or (pad and event.button_index == JOY_BUTTON_B):
 		_cancel_to_menu()
 		accept_event()
 
