@@ -77,6 +77,9 @@ func register_kart(extra: Kart) -> void:
 		return
 	_extra_karts.append(extra)
 	_connect_item_signals(extra)
+	# Na LAN a IA completa a grade depois da inicialização dos pilotos humanos.
+	if _initialized:
+		extra.effects.start_visuals(extra, is_mirror)
 
 
 ## Conecta os sinais de item de um kart ao RaceManager (para repassar ao HUD).
