@@ -34,6 +34,7 @@ enum HazardImpact { INVALID, APPLIED, BLOCKED }
 @export_range(0.0, 0.8, 0.02) var kart_restitution: float = 0.16
 @export var kart_continuous_push: float = 220.0
 
+
 @export_group("Escudo")
 @export var default_shield_data: ShieldItemData
 
@@ -178,6 +179,12 @@ func activate_shield(data: ShieldItemData = null) -> void:
 	_shield_break_on_hit = cfg.break_on_hit if cfg != null else true
 	_shield_block_audio = cfg.block_audio if cfg != null else null
 	_shield_expire_audio = cfg.expire_audio if cfg != null else null
+	
+	if cfg != null and shield_audio != null:
+		shield_audio.bus = cfg.audio_bus
+		shield_audio.volume_db = cfg.audio_volume_db
+		shield_audio.max_distance = cfg.audio_max_distance
+		shield_audio.attenuation = cfg.audio_attenuation
 
 	present_item_effect(ItemEffectEvent.SHIELD_ACTIVATED, cfg.activate_audio if cfg != null else null)
 	shield_state_changed.emit(true, 1.0, _shield_charges)
@@ -268,6 +275,7 @@ func present_item_effect(event: ItemEffectEvent, sound: AudioStream = null) -> v
 			shield_audio = AudioStreamPlayer2D.new()
 			shield_audio.name = "ShieldAudio"
 			shield_audio.bus = &"SFX"
+			
 			add_child(shield_audio)
 		shield_audio.stream = sound
 		shield_audio.play()
