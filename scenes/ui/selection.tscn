@@ -20,7 +20,6 @@
 [ext_resource type="Texture2D" path="res://assets/interface/painel.png" id="6_qqkct"]
 [ext_resource type="Texture2D" path="res://assets/interface/card_selecionado.png" id="13_kg04y"]
 [ext_resource type="Texture2D" path="res://assets/interface/card_pista.png" id="14_hagc0"]
-[ext_resource type="Texture2D" path="res://assets/interface/pista_cidade_noturna.png" id="15_p5i3b"]
 [ext_resource type="Texture2D" path="res://assets/interface/pista_deserto.png" id="16_5wqem"]
 [ext_resource type="Texture2D" path="res://assets/interface/pista_autodromo.png" id="17_hagc0"]
 [ext_resource type="Texture2D" path="res://assets/interface/botao_direita.png" id="9_p5i3b"]
@@ -87,9 +86,9 @@ stretch_mode = 5
 
 [node name="LeftBase" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 28.0
+offset_left = -22.0
 offset_top = 382.0
-offset_right = 148.0
+offset_right = 98.0
 offset_bottom = 506.0
 mouse_filter = 2
 texture = ExtResource("podio_esquerdo")
@@ -98,21 +97,21 @@ stretch_mode = 5
 
 [node name="CenterBase" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 156.0
+offset_left = 110.0
 offset_top = 298.0
-offset_right = 380.0
+offset_right = 426.0
 offset_bottom = 506.0
 mouse_filter = 2
 texture = ExtResource("podio_central")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
 
 [node name="RightBase" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 388.0
+offset_left = 438.0
 offset_top = 410.0
-offset_right = 508.0
-offset_bottom = 506.0
+offset_right = 558.0
+offset_bottom = 534.0
 mouse_filter = 2
 texture = ExtResource("podio_direito")
 expand_mode = 1
@@ -120,9 +119,9 @@ stretch_mode = 5
 
 [node name="LeftShadow" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 56.0
+offset_left = 6.0
 offset_top = 378.0
-offset_right = 120.0
+offset_right = 70.0
 offset_bottom = 386.0
 mouse_filter = 2
 texture = ExtResource("podio_sombra")
@@ -131,9 +130,9 @@ stretch_mode = 5
 
 [node name="CenterShadow" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 220.0
+offset_left = 202.0
 offset_top = 292.0
-offset_right = 316.0
+offset_right = 334.0
 offset_bottom = 304.0
 mouse_filter = 2
 texture = ExtResource("podio_sombra")
@@ -142,9 +141,9 @@ stretch_mode = 5
 
 [node name="RightShadow" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 416.0
+offset_left = 466.0
 offset_top = 406.0
-offset_right = 480.0
+offset_right = 530.0
 offset_bottom = 414.0
 mouse_filter = 2
 texture = ExtResource("podio_sombra")
@@ -153,9 +152,9 @@ stretch_mode = 5
 
 [node name="LeftKart" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 48.0
+offset_left = -2.0
 offset_top = 302.0
-offset_right = 128.0
+offset_right = 78.0
 offset_bottom = 382.0
 mouse_filter = 2
 expand_mode = 1
@@ -163,9 +162,9 @@ stretch_mode = 5
 
 [node name="CenterKart" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 204.0
-offset_top = 170.0
-offset_right = 332.0
+offset_left = 178.0
+offset_top = 118.0
+offset_right = 358.0
 offset_bottom = 298.0
 mouse_filter = 2
 expand_mode = 1
@@ -173,9 +172,9 @@ stretch_mode = 5
 
 [node name="RightKart" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 408.0
+offset_left = 458.0
 offset_top = 330.0
-offset_right = 488.0
+offset_right = 538.0
 offset_bottom = 410.0
 mouse_filter = 2
 expand_mode = 1
@@ -183,11 +182,24 @@ stretch_mode = 5
 
 [node name="KartName" type="Label" parent="Podium"]
 layout_mode = 0
-offset_left = 190.0
-offset_top = 323.0
-offset_right = 346.0
-offset_bottom = 357.0
+offset_left = 159.0
+offset_top = 321.0
+offset_right = 377.0
+offset_bottom = 355.0
 mouse_filter = 2
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Category" type="Label" parent="Podium"]
+layout_mode = 0
+offset_left = 133.0
+offset_top = 355.0
+offset_right = 403.0
+offset_bottom = 379.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.83, 0.28, 1)
 theme_override_fonts/font = ExtResource("10_p5i3b")
 theme_override_font_sizes/font_size = 19
 horizontal_alignment = 1
@@ -195,10 +207,10 @@ vertical_alignment = 1
 
 [node name="VelIcon" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 174.0
-offset_top = 369.0
-offset_right = 194.0
-offset_bottom = 389.0
+offset_left = 131.0
+offset_top = 383.0
+offset_right = 151.0
+offset_bottom = 403.0
 mouse_filter = 2
 texture = ExtResource("podio_velocidade")
 expand_mode = 1
@@ -206,22 +218,22 @@ stretch_mode = 5
 
 [node name="VelLabel" type="Label" parent="Podium"]
 layout_mode = 0
-offset_left = 199.0
-offset_top = 367.0
-offset_right = 235.0
-offset_bottom = 391.0
+offset_left = 157.0
+offset_top = 381.0
+offset_right = 279.0
+offset_bottom = 405.0
 mouse_filter = 2
 theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 15
-text = "VEL"
+theme_override_font_sizes/font_size = 18
+text = "VELOCIDADE"
 vertical_alignment = 1
 
 [node name="BarVel" type="TextureProgressBar" parent="Podium"]
 layout_mode = 0
-offset_left = 242.0
-offset_top = 371.0
-offset_right = 362.0
-offset_bottom = 387.0
+offset_left = 283.0
+offset_top = 385.0
+offset_right = 403.0
+offset_bottom = 401.0
 mouse_filter = 2
 step = 0.0
 nine_patch_stretch = true
@@ -230,10 +242,10 @@ texture_progress = ExtResource("podio_barra_carga")
 
 [node name="AceIcon" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 174.0
-offset_top = 403.0
-offset_right = 194.0
-offset_bottom = 423.0
+offset_left = 131.0
+offset_top = 415.0
+offset_right = 151.0
+offset_bottom = 435.0
 mouse_filter = 2
 texture = ExtResource("podio_aceleracao")
 expand_mode = 1
@@ -241,22 +253,22 @@ stretch_mode = 5
 
 [node name="AceLabel" type="Label" parent="Podium"]
 layout_mode = 0
-offset_left = 199.0
-offset_top = 401.0
-offset_right = 235.0
-offset_bottom = 425.0
+offset_left = 157.0
+offset_top = 413.0
+offset_right = 279.0
+offset_bottom = 437.0
 mouse_filter = 2
 theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 15
-text = "ACE"
+theme_override_font_sizes/font_size = 18
+text = "ACELERAÇÃO"
 vertical_alignment = 1
 
 [node name="BarAce" type="TextureProgressBar" parent="Podium"]
 layout_mode = 0
-offset_left = 242.0
-offset_top = 405.0
-offset_right = 362.0
-offset_bottom = 421.0
+offset_left = 283.0
+offset_top = 417.0
+offset_right = 403.0
+offset_bottom = 433.0
 mouse_filter = 2
 step = 0.0
 nine_patch_stretch = true
@@ -265,10 +277,10 @@ texture_progress = ExtResource("podio_barra_carga")
 
 [node name="CtrIcon" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 174.0
-offset_top = 437.0
-offset_right = 194.0
-offset_bottom = 457.0
+offset_left = 131.0
+offset_top = 447.0
+offset_right = 151.0
+offset_bottom = 467.0
 mouse_filter = 2
 texture = ExtResource("podio_controle")
 expand_mode = 1
@@ -276,22 +288,22 @@ stretch_mode = 5
 
 [node name="CtrLabel" type="Label" parent="Podium"]
 layout_mode = 0
-offset_left = 199.0
-offset_top = 435.0
-offset_right = 235.0
-offset_bottom = 459.0
+offset_left = 157.0
+offset_top = 445.0
+offset_right = 279.0
+offset_bottom = 469.0
 mouse_filter = 2
 theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 15
-text = "CTR"
+theme_override_font_sizes/font_size = 18
+text = "CONTROLE"
 vertical_alignment = 1
 
 [node name="BarCtr" type="TextureProgressBar" parent="Podium"]
 layout_mode = 0
-offset_left = 242.0
-offset_top = 439.0
-offset_right = 362.0
-offset_bottom = 455.0
+offset_left = 283.0
+offset_top = 449.0
+offset_right = 403.0
+offset_bottom = 465.0
 mouse_filter = 2
 step = 0.0
 nine_patch_stretch = true
@@ -319,6 +331,7 @@ offset_left = 700.0
 offset_top = 253.0
 offset_right = 740.0
 offset_bottom = 353.0
+focus_mode = 0
 texture_normal = ExtResource("9_p5i3b")
 texture_hover = ExtResource("direitahover")
 texture_pressed = ExtResource("direitapressed")
@@ -332,6 +345,7 @@ offset_left = 48.0
 offset_top = 253.0
 offset_right = 88.0
 offset_bottom = 353.0
+focus_mode = 0
 texture_normal = ExtResource("10_5wqem")
 texture_hover = ExtResource("esquerdahover")
 texture_pressed = ExtResource("esquerdapressed")
@@ -379,9 +393,9 @@ bus = &"SFX"
 [node name="TrackPainel" type="PanelContainer" parent="." unique_id=1138054023]
 layout_mode = 0
 offset_left = 800.0
-offset_top = 66.0
+offset_top = 68.0
 offset_right = 1088.0
-offset_bottom = 483.0
+offset_bottom = 492.0
 theme_override_styles/panel = SubResource("StyleBoxEmpty_p5i3b")
 
 [node name="MarginContainer" type="MarginContainer" parent="TrackPainel" unique_id=399811424]
@@ -390,7 +404,7 @@ layout_mode = 2
 [node name="VBoxContainer" type="VBoxContainer" parent="TrackPainel/MarginContainer" unique_id=949515052]
 layout_mode = 2
 size_flags_vertical = 8
-theme_override_constants/separation = 25
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="Title" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=811833548]
@@ -400,80 +414,89 @@ texture = ExtResource("13_p5i3b")
 expand_mode = 1
 stretch_mode = 4
 
-[node name="Deserto" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 96)
+[node name="Preview" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(288, 136)
 layout_mode = 2
-texture = ExtResource("14_hagc0")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
-offset_left = 16.0
-offset_top = 14.0
-offset_right = 84.0
-offset_bottom = 82.0
-texture = ExtResource("16_5wqem")
-modulate = Color(0.6, 0.6, 0.7, 1)
-
-[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
-offset_left = 96.0
-offset_top = 12.0
-offset_right = 276.0
-offset_bottom = 84.0
-theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 19
-theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
-text = "DESERTO\nEM BREVE"
-vertical_alignment = 1
-
 [node name="CardSelect" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 96)
+custom_minimum_size = Vector2(100, 76)
 layout_mode = 2
 texture = ExtResource("13_kg04y")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
 
 [node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
 offset_left = 16.0
-offset_top = 14.0
-offset_right = 84.0
-offset_bottom = 82.0
-texture = ExtResource("15_p5i3b")
+offset_top = 10.0
+offset_right = 72.0
+offset_bottom = 66.0
+expand_mode = 1
+
 
 [node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
-offset_left = 96.0
-offset_top = 12.0
-offset_right = 276.0
-offset_bottom = 84.0
+offset_left = 82.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 74.0
 theme_override_fonts/font = ExtResource("10_p5i3b")
 theme_override_font_sizes/font_size = 19
 theme_override_colors/font_color = Color(1, 0.83, 0.28, 1)
-text = "CIDADE NOTURNA\nSELECIONADA"
 vertical_alignment = 1
 
-[node name="Autodromo" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 96)
+[node name="Deserto" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 76)
 layout_mode = 2
 texture = ExtResource("14_hagc0")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
+
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 72.0
+offset_bottom = 66.0
+expand_mode = 1
+texture = ExtResource("16_5wqem")
+modulate = Color(0.48, 0.51, 0.62, 1)
+
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 82.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 74.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.65, 0.72, 0.85, 1)
+text = "DESERTO\nEM BREVE"
+vertical_alignment = 1
+
+[node name="Autodromo" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 76)
+layout_mode = 2
+texture = ExtResource("14_hagc0")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
 offset_left = 16.0
-offset_top = 14.0
-offset_right = 84.0
-offset_bottom = 82.0
+offset_top = 10.0
+offset_right = 72.0
+offset_bottom = 66.0
+expand_mode = 1
 texture = ExtResource("17_hagc0")
-modulate = Color(0.6, 0.6, 0.7, 1)
+modulate = Color(0.48, 0.51, 0.62, 1)
 
 [node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
-offset_left = 96.0
-offset_top = 12.0
-offset_right = 276.0
-offset_bottom = 84.0
+offset_left = 82.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 74.0
 theme_override_fonts/font = ExtResource("10_p5i3b")
 theme_override_font_sizes/font_size = 19
-theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
+theme_override_colors/font_color = Color(0.65, 0.72, 0.85, 1)
 text = "AUTÓDROMO\nEM BREVE"
 vertical_alignment = 1
 

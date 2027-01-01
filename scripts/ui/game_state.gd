@@ -12,7 +12,12 @@ const KART_SCENES: Array[PackedScene] = [
 ]
 
 const TRACKS := [
-	{"name": "Cidade Noturna", "path": "res://scenes/tracks/track_01.tscn"},
+	{
+		"name": "Cidade Noturna",
+		"path": "res://scenes/tracks/track_01.tscn",
+		"thumbnail": preload("res://assets/interface/pista_cidade_noturna.png"),
+		"preview": preload("res://assets/interface/previa_cidade_noturna.png"),
+	},
 ]
 
 const GameSettings := preload("res://scripts/ui/game_settings.gd")
