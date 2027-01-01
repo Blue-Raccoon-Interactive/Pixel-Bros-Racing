@@ -1031,6 +1031,7 @@ func _menu_state(race: LanRace) -> Dictionary:
 		"music": options.music.value,
 		"effects": options.effects.value,
 		"fullscreen": options.fullscreen.button_pressed,
+		"shake": options._settings.camera_shake,
 		"accelerate": options._settings.keyboard.current[&"accelerate"],
 		"item_slot": race._hud.item_slot.is_visible_in_tree(),
 		"results_leave": race._results._back.text,
