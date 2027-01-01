@@ -14,6 +14,7 @@ extends Control
 @onready var btn_right: TextureButton = $Right
 @onready var _track_card := $TrackPainel/MarginContainer/VBoxContainer/CardSelect
 
+const Catalog := preload("res://scripts/network/lobby_catalog.gd")
 const SOUND_SELECT := preload("res://sound/sfx/menu/menu_select.wav")
 const SOUND_BACK := preload("res://sound/sfx/menu/menu_back.wav")
 const SOUND_RACE := preload("res://sound/sfx/menu/menu_startGame.wav")
@@ -51,22 +52,7 @@ func play_ui_sound(sound: AudioStream) -> void:
 
 
 func _read_kart_data() -> void:
-	_karts.clear()
-	for scene in GameState.KART_SCENES:
-		if scene == null:
-			continue
-		var k: Kart = scene.instantiate() as Kart
-		if k == null:
-			continue
-		_karts.append({
-			"name": k.kart_name,
-			"texture": k.kart_sprite_texture,
-			"speed": float(k.max_speed),
-			"accel": float(k.acceleration),
-			"handling": float(k.rotation_speed),
-		})
-		k.queue_free()
-
+	_karts.assign(Catalog.kart_details().values())
 	for key in ["speed", "accel", "handling"]:
 		var max_val: float = 0.0
 		for d in _karts:
@@ -161,9 +147,25 @@ func _refresh() -> void:
 
 	var d: Dictionary = _karts[_kart_index]
 	name_label.text = String(d.name).to_upper()
+	$Podium/Category.text = _category(d)
 	bar_speed.value = (float(d.speed) / float(_max.speed)) * 100.0
 	bar_accel.value = (float(d.accel) / float(_max.accel)) * 100.0
 	bar_handling.value = (float(d.handling) / float(_max.handling)) * 100.0
+
+
+# Compara cada atributo com o melhor valor disponível no mesmo catálogo.
+func _category(kart: Dictionary) -> String:
+	var speed: float = kart.speed / _max.speed
+	var accel: float = kart.accel / _max.accel
+	var control: float = kart.handling / _max.handling
+	var best := maxf(speed, maxf(accel, control))
+	if best - minf(speed, minf(accel, control)) < 0.12:
+		return "EQUILIBRADO"
+	if best == speed:
+		return "VELOCISTA"
+	if best == accel:
+		return "ARRANCADA"
+	return "ESPECIALISTA EM CURVAS"
 
 
 func _on_start_button_pressed() -> void:
