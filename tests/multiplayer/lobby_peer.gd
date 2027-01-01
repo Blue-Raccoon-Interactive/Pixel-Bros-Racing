@@ -645,6 +645,7 @@ func _hold_snapshot() -> void:
 		states[peer] = PackedFloat32Array([
 			kart.global_position.x, kart.global_position.y, kart.global_rotation,
 			kart.velocity.x, kart.velocity.y, kart.steer_input, kart.throttle_input,
+			float(kart.get_surface_name() == &"grass"), kart.effects.trails.impact_id, kart.effects.trails.impact_angle,
 		])
 	_held_snapshot = [race._room_id, race._start_id, race._roster_revision, Time.get_ticks_usec(), states]
 
@@ -655,10 +656,10 @@ func _send_raw_snapshot(command: Dictionary) -> void:
 	if command.kind == "invalid" or command.kind == "unknown_peer":
 		packet[3] = 1 << 50
 		if command.kind == "invalid":
-			packet[4][1] = PackedFloat32Array([NAN, 0, 0, 0, 0, 0, 0])
+			packet[4][1] = PackedFloat32Array([NAN, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 		else:
 			packet[4].erase(1)
-			packet[4][0] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+			packet[4][0] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	elif command.kind == "old_roster":
 		packet[3] = 1 << 50
 	race._receive_snapshot.rpc_id(int(command.peer), packet[0], packet[1], packet[2], packet[3], packet[4])

@@ -20,6 +20,8 @@ var _stopped := true
 var turbo := false
 var replica := false
 var grass := false
+var impact_id := 0
+var impact_angle := 0.0
 var _camera: Camera2D
 var _shake := 0.0
 var _base_offset := Vector2.ZERO
@@ -46,6 +48,8 @@ func _emit(kind: Kind, origin: Vector2, direction: Vector2, duration: float, col
 
 
 func impact(point: Vector2, normal: Vector2) -> void:
+	impact_id = (impact_id + 1) % 65536
+	impact_angle = normal.angle()
 	for i in 10:
 		var velocity := normal.rotated(_rng.randf_range(-1.45, 1.45)) * _rng.randf_range(48, 115)
 		_emit(Kind.SPARK, point, velocity, _rng.randf_range(0.12, 0.26), Color("ffb132"))

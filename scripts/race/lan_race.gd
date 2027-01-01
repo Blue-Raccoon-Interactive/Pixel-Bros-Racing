@@ -545,9 +545,11 @@ func _send_snapshot() -> void:
 	for peer: int in _karts:
 		var kart: Kart = _karts[peer]
 		var position_now := kart.global_position
+		var trails := kart.effects.trails
 		states[peer] = PackedFloat32Array([
 			position_now.x, position_now.y, kart.global_rotation,
 			kart.velocity.x, kart.velocity.y, kart.steer_input, kart.throttle_input,
+			float(kart.get_surface_name() == &"grass"), trails.impact_id, trails.impact_angle,
 		])
 	var now := Time.get_ticks_usec()
 	for peer in _client_peers():

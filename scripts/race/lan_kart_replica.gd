@@ -2,7 +2,8 @@ extends RefCounted
 ## Reproduz estados do host em ordem, atrasados pelo buffer de apresentação.
 
 const MAX_SAMPLES := 32
-const STATE_SIZE := 7
+const STATE_SIZE := 10
+var _last_impact := 0
 
 var _kart: Kart
 var _buffer_usec: int
@@ -44,6 +45,13 @@ func render(now: int, delta: float) -> void:
 	_kart.global_rotation = lerp_angle(a[2], b[2], weight)
 	_kart.velocity = Vector2(a[3], a[4]).lerp(Vector2(b[3], b[4]), weight)
 	_kart.set_controls(a[5], a[6])
+	var trails := _kart.effects.trails
+	trails.grass = a[7] == 1.0
+	# Só o ID muda em uma nova batida. A interpolação não repete o evento.
+	if int(a[8]) != _last_impact:
+		_last_impact = int(a[8])
+		var normal := Vector2.from_angle(a[9])
+		trails.impact(_kart.global_position - normal * 15.0, normal)
 	var forward := Vector2.UP.rotated(_kart.rotation)
 	_kart.presentation.update_all(_kart, delta, forward, Vector2.RIGHT.rotated(_kart.rotation))
 
@@ -54,4 +62,6 @@ static func valid_state(value: Variant) -> bool:
 	for number: float in value:
 		if not is_finite(number) or absf(number) > 1000000.0:
 			return false
-	return absf(value[2]) <= PI + 0.001 and absf(value[5]) <= 1.0 and absf(value[6]) <= 1.0
+	return absf(value[2]) <= PI + 0.001 and absf(value[5]) <= 1.0 and absf(value[6]) <= 1.0 \
+		and value[7] in [0.0, 1.0] and value[8] == floorf(value[8]) \
+		and value[8] >= 0 and value[8] < 65536 and absf(value[9]) <= PI + 0.001
