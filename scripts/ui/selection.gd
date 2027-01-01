@@ -12,6 +12,7 @@ extends Control
 
 @onready var btn_left: TextureButton = $Left
 @onready var btn_right: TextureButton = $Right
+@onready var _track_card := $TrackPainel/MarginContainer/VBoxContainer/CardSelect
 
 const SOUND_SELECT := preload("res://sound/sfx/menu/menu_select.wav")
 const SOUND_BACK := preload("res://sound/sfx/menu/menu_back.wav")
@@ -36,6 +37,7 @@ func _ready() -> void:
 
 	_kart_index = wrapi(GameState.selected_kart, 0, _karts.size())
 	_refresh()
+	_move_track(0)
 
 	btn_left.pressed.connect(_move_kart.bind(-1))
 	btn_right.pressed.connect(_move_kart.bind(1))
@@ -105,11 +107,17 @@ func _move_kart(dir: int) -> void:
 
 
 func _move_track(dir: int) -> void:
-	if GameState.TRACKS.is_empty():
+	if _is_transitioning or GameState.TRACKS.is_empty():
 		return
 	GameState.selected_track = wrapi(
 		GameState.selected_track + dir, 0, GameState.TRACKS.size()
 	)
+	var track: Dictionary = GameState.TRACKS[GameState.selected_track]
+	%Preview.texture = track.preview
+	_track_card.get_node("Mapa").texture = track.thumbnail
+	_track_card.get_node("Info").text = track.name.to_upper() + "\nSELECIONADA"
+	if dir != 0 and GameState.TRACKS.size() > 1:
+		play_ui_sound(SOUND_SELECT)
 
 
 func _set_controls_enabled(enabled: bool) -> void:

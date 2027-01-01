@@ -20,7 +20,6 @@
 [ext_resource type="Texture2D" path="res://assets/interface/painel.png" id="6_qqkct"]
 [ext_resource type="Texture2D" path="res://assets/interface/card_selecionado.png" id="13_kg04y"]
 [ext_resource type="Texture2D" path="res://assets/interface/card_pista.png" id="14_hagc0"]
-[ext_resource type="Texture2D" path="res://assets/interface/pista_cidade_noturna.png" id="15_p5i3b"]
 [ext_resource type="Texture2D" path="res://assets/interface/pista_deserto.png" id="16_5wqem"]
 [ext_resource type="Texture2D" path="res://assets/interface/pista_autodromo.png" id="17_hagc0"]
 [ext_resource type="Texture2D" path="res://assets/interface/botao_direita.png" id="9_p5i3b"]
@@ -379,9 +378,9 @@ bus = &"SFX"
 [node name="TrackPainel" type="PanelContainer" parent="." unique_id=1138054023]
 layout_mode = 0
 offset_left = 800.0
-offset_top = 66.0
+offset_top = 68.0
 offset_right = 1088.0
-offset_bottom = 483.0
+offset_bottom = 492.0
 theme_override_styles/panel = SubResource("StyleBoxEmpty_p5i3b")
 
 [node name="MarginContainer" type="MarginContainer" parent="TrackPainel" unique_id=399811424]
@@ -390,7 +389,7 @@ layout_mode = 2
 [node name="VBoxContainer" type="VBoxContainer" parent="TrackPainel/MarginContainer" unique_id=949515052]
 layout_mode = 2
 size_flags_vertical = 8
-theme_override_constants/separation = 25
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="Title" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer" unique_id=811833548]
@@ -400,80 +399,89 @@ texture = ExtResource("13_p5i3b")
 expand_mode = 1
 stretch_mode = 4
 
-[node name="Deserto" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 96)
+[node name="Preview" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(288, 136)
 layout_mode = 2
-texture = ExtResource("14_hagc0")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
-offset_left = 16.0
-offset_top = 14.0
-offset_right = 84.0
-offset_bottom = 82.0
-texture = ExtResource("16_5wqem")
-modulate = Color(0.6, 0.6, 0.7, 1)
-
-[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
-offset_left = 96.0
-offset_top = 12.0
-offset_right = 276.0
-offset_bottom = 84.0
-theme_override_fonts/font = ExtResource("10_p5i3b")
-theme_override_font_sizes/font_size = 19
-theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
-text = "DESERTO\nEM BREVE"
-vertical_alignment = 1
-
 [node name="CardSelect" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 96)
+custom_minimum_size = Vector2(100, 76)
 layout_mode = 2
 texture = ExtResource("13_kg04y")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
 
 [node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
 offset_left = 16.0
-offset_top = 14.0
-offset_right = 84.0
-offset_bottom = 82.0
-texture = ExtResource("15_p5i3b")
+offset_top = 10.0
+offset_right = 72.0
+offset_bottom = 66.0
+expand_mode = 1
+
 
 [node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/CardSelect"]
-offset_left = 96.0
-offset_top = 12.0
-offset_right = 276.0
-offset_bottom = 84.0
+offset_left = 82.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 74.0
 theme_override_fonts/font = ExtResource("10_p5i3b")
 theme_override_font_sizes/font_size = 19
 theme_override_colors/font_color = Color(1, 0.83, 0.28, 1)
-text = "CIDADE NOTURNA\nSELECIONADA"
 vertical_alignment = 1
 
-[node name="Autodromo" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(100, 96)
+[node name="Deserto" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 76)
 layout_mode = 2
 texture = ExtResource("14_hagc0")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
+
+[node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 16.0
+offset_top = 10.0
+offset_right = 72.0
+offset_bottom = 66.0
+expand_mode = 1
+texture = ExtResource("16_5wqem")
+modulate = Color(0.48, 0.51, 0.62, 1)
+
+[node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Deserto"]
+offset_left = 82.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 74.0
+theme_override_fonts/font = ExtResource("10_p5i3b")
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.65, 0.72, 0.85, 1)
+text = "DESERTO\nEM BREVE"
+vertical_alignment = 1
+
+[node name="Autodromo" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(100, 76)
+layout_mode = 2
+texture = ExtResource("14_hagc0")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="Mapa" type="TextureRect" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
 offset_left = 16.0
-offset_top = 14.0
-offset_right = 84.0
-offset_bottom = 82.0
+offset_top = 10.0
+offset_right = 72.0
+offset_bottom = 66.0
+expand_mode = 1
 texture = ExtResource("17_hagc0")
-modulate = Color(0.6, 0.6, 0.7, 1)
+modulate = Color(0.48, 0.51, 0.62, 1)
 
 [node name="Info" type="Label" parent="TrackPainel/MarginContainer/VBoxContainer/Autodromo"]
-offset_left = 96.0
-offset_top = 12.0
-offset_right = 276.0
-offset_bottom = 84.0
+offset_left = 82.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 74.0
 theme_override_fonts/font = ExtResource("10_p5i3b")
 theme_override_font_sizes/font_size = 19
-theme_override_colors/font_color = Color(0.72, 0.77, 0.88, 1)
+theme_override_colors/font_color = Color(0.65, 0.72, 0.85, 1)
 text = "AUTÓDROMO\nEM BREVE"
 vertical_alignment = 1
 
