@@ -377,6 +377,10 @@ func _apply_countdown(step: String) -> void:
 
 func stop_race() -> void:
 	_stopped = true
+	for racer in _known_karts():
+		if racer.effects.trails != null:
+			racer.effects.trails.reset()
+			racer.effects.trails.set_process(false)
 	_set_kart_active(false)
 	set_process(false)
 	if is_instance_valid(_start_audio):

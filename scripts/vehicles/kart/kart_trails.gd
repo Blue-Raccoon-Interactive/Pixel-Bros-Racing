@@ -20,6 +20,10 @@ var _stopped := true
 var turbo := false
 var replica := false
 var grass := false
+var _camera: Camera2D
+var _shake := 0.0
+var _base_offset := Vector2.ZERO
+const SHAKE_DURATION := 0.16
 
 
 func _init(kart: Kart) -> void:
@@ -41,7 +45,38 @@ func _emit(kind: Kind, origin: Vector2, direction: Vector2, duration: float, col
 	_bits.append(bit)
 
 
+func impact(point: Vector2, normal: Vector2) -> void:
+	for i in 10:
+		var velocity := normal.rotated(_rng.randf_range(-1.45, 1.45)) * _rng.randf_range(48, 115)
+		_emit(Kind.SPARK, point, velocity, _rng.randf_range(0.12, 0.26), Color("ffb132"))
+	var camera := _kart.get_node_or_null("Camera2D") as Camera2D
+	if camera != null and camera.is_current() and GameState.settings.camera_shake:
+		_camera = camera
+		_base_offset = camera.offset
+		_shake = SHAKE_DURATION
+
+
+func _step_shake(delta: float) -> void:
+	if _shake <= 0.0 or not is_instance_valid(_camera):
+		return
+	_shake = maxf(0.0, _shake - delta)
+	if not GameState.settings.camera_shake or not _camera.is_current():
+		_shake = 0.0
+	var t := _shake / SHAKE_DURATION
+	_camera.offset = _base_offset + Vector2(sin(t * 23), cos(t * 17)) * (2.8 * t * t)
+
+
+func reset() -> void:
+	_step_shake(SHAKE_DURATION)
+	_bits.clear()
+	_stopped = true
+	_interval = 0.0
+	turbo = false
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
+	_step_shake(delta)
 	var dirty := not _bits.is_empty()
 	for i in range(_bits.size() - 1, -1, -1):
 		var bit := _bits[i]

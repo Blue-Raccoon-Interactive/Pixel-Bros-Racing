@@ -393,6 +393,7 @@ func _handle_collisions(delta: float) -> void:
 	var collision_count: int = get_slide_collision_count()
 	var colliding: bool = collision_count > 0
 	var is_new_collision: bool = colliding and not _was_colliding
+	effects.update_contact(get_slide_collision(0) if colliding else null, delta)
 
 	var hit_wall: bool = false
 	var played_sound: bool = false
