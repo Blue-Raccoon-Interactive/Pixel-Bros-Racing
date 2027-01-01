@@ -1,12 +1,5 @@
 extends RefCounted
 
-const TRACK_ART := {
-	"track_01": {
-		"name": "Autódromo",
-		"thumbnail": preload("res://assets/interface/pista_autodromo.png"),
-	},
-}
-
 
 static func kart_ids() -> Array[String]:
 	var ids: Array[String] = []
@@ -44,6 +37,6 @@ static func tracks() -> Dictionary:
 	for track: Dictionary in GameState.TRACKS:
 		var path: String = track.path
 		var id := path.get_file().get_basename()
-		if TRACK_ART.has(id) and ResourceLoader.exists(path, "PackedScene"):
-			available[id] = TRACK_ART[id].merged({"path": path})
+		if ResourceLoader.exists(path, "PackedScene"):
+			available[id] = track.duplicate()
 	return available
