@@ -104,7 +104,7 @@ offset_bottom = 506.0
 mouse_filter = 2
 texture = ExtResource("podio_central")
 expand_mode = 1
-stretch_mode = 5
+stretch_mode = 0
 
 [node name="RightBase" type="TextureRect" parent="Podium"]
 layout_mode = 0
@@ -130,9 +130,9 @@ stretch_mode = 5
 
 [node name="CenterShadow" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 220.0
+offset_left = 202.0
 offset_top = 292.0
-offset_right = 316.0
+offset_right = 334.0
 offset_bottom = 304.0
 mouse_filter = 2
 texture = ExtResource("podio_sombra")
@@ -162,9 +162,9 @@ stretch_mode = 5
 
 [node name="CenterKart" type="TextureRect" parent="Podium"]
 layout_mode = 0
-offset_left = 204.0
-offset_top = 170.0
-offset_right = 332.0
+offset_left = 178.0
+offset_top = 118.0
+offset_right = 358.0
 offset_bottom = 298.0
 mouse_filter = 2
 expand_mode = 1
@@ -331,6 +331,7 @@ offset_left = 700.0
 offset_top = 253.0
 offset_right = 740.0
 offset_bottom = 353.0
+focus_mode = 0
 texture_normal = ExtResource("9_p5i3b")
 texture_hover = ExtResource("direitahover")
 texture_pressed = ExtResource("direitapressed")
@@ -344,6 +345,7 @@ offset_left = 48.0
 offset_top = 253.0
 offset_right = 88.0
 offset_bottom = 353.0
+focus_mode = 0
 texture_normal = ExtResource("10_5wqem")
 texture_hover = ExtResource("esquerdahover")
 texture_pressed = ExtResource("esquerdapressed")

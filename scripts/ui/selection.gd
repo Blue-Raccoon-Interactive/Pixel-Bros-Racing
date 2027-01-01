@@ -25,6 +25,11 @@ var _karts: Array[Dictionary] = []
 var _kart_index: int = 0
 var _max: Dictionary = {"speed": 1.0, "accel": 1.0, "handling": 1.0}
 var _is_transitioning: bool = false
+var _motion: Tween
+var _phase := 0.0
+var _slots: Array[Vector2] = []
+@onready var _cards: Array[TextureRect] = [kart_left, kart_center, kart_right]
+@onready var _bars: Array[TextureProgressBar] = [bar_speed, bar_accel, bar_handling]
 
 
 func _ready() -> void:
@@ -37,11 +42,19 @@ func _ready() -> void:
 		return
 
 	_kart_index = wrapi(GameState.selected_kart, 0, _karts.size())
+	for card in _cards:
+		card.pivot_offset = card.size * 0.5
+		_slots.append(card.position + card.pivot_offset)
 	_refresh()
 	_move_track(0)
 
 	btn_left.pressed.connect(_move_kart.bind(-1))
 	btn_right.pressed.connect(_move_kart.bind(1))
+
+
+func _process(delta: float) -> void:
+	_phase = fmod(_phase + delta * 1.45, TAU)
+	kart_center.rotation = sin(_phase) * 0.24
 
 
 func play_ui_sound(sound: AudioStream) -> void:
@@ -89,7 +102,7 @@ func _move_kart(dir: int) -> void:
 		return
 	play_ui_sound(SOUND_SELECT)
 	_kart_index = wrapi(_kart_index + dir, 0, _karts.size())
-	_refresh()
+	_refresh(dir)
 
 
 func _move_track(dir: int) -> void:
@@ -129,6 +142,7 @@ func _confirm() -> void:
 	start_button.modulate = Color(0.7, 0.7, 0.7)
 
 	GameState.selected_kart = _kart_index
+	_refresh()
 	GameState.has_selection = true
 
 	play_ui_sound(SOUND_RACE)
@@ -136,7 +150,7 @@ func _confirm() -> void:
 	get_tree().change_scene_to_file(RACE_SCENE)
 
 
-func _refresh() -> void:
+func _refresh(dir := 0) -> void:
 	var n: int = _karts.size()
 	if n == 0:
 		return
@@ -148,9 +162,46 @@ func _refresh() -> void:
 	var d: Dictionary = _karts[_kart_index]
 	name_label.text = String(d.name).to_upper()
 	$Podium/Category.text = _category(d)
-	bar_speed.value = (float(d.speed) / float(_max.speed)) * 100.0
-	bar_accel.value = (float(d.accel) / float(_max.accel)) * 100.0
-	bar_handling.value = (float(d.handling) / float(_max.handling)) * 100.0
+	if _motion != null:
+		_motion.kill()
+	if dir != 0:
+		_motion = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_slide_cards(dir)
+	var values := [d.speed / _max.speed, d.accel / _max.accel, d.handling / _max.handling]
+	for i in _bars.size():
+		var target: float = values[i] * 100.0
+		if dir == 0:
+			_bars[i].value = target
+		else:
+			_motion.tween_property(_bars[i], "value", target, 0.22)
+
+
+func _slide_cards(dir: int) -> void:
+	# Preserva as posições intermediárias se outro comando interromper a troca.
+	var centers: Array[Vector2] = []
+	var widths: Array[float] = []
+	for card in _cards:
+		centers.append(card.position + card.pivot_offset)
+		widths.append(card.size.x * card.scale.x)
+	for i in _cards.size():
+		var card := _cards[i]
+		var end := _slots[i] - card.pivot_offset
+		card.modulate.a = 1.0
+		if dir == 0:
+			card.position = end
+			card.scale = Vector2.ONE
+			continue
+		var from := i + dir
+		if from >= 0 and from < _cards.size():
+			card.position = centers[from] - card.pivot_offset
+			card.scale = Vector2.ONE * widths[from] / card.size.x
+		else:
+			card.position = end + Vector2(dir * 38, 0)
+			card.scale = Vector2.ONE * 0.75
+			card.modulate.a = 0.0
+			_motion.tween_property(card, "modulate:a", 1.0, 0.16)
+		_motion.tween_property(card, "position", end, 0.24)
+		_motion.tween_property(card, "scale", Vector2.ONE, 0.24)
 
 
 # Compara cada atributo com o melhor valor disponível no mesmo catálogo.
