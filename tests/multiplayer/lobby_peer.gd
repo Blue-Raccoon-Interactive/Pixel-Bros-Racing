@@ -759,6 +759,9 @@ func _race_state(race: LanRace) -> Dictionary:
 			"samples": 0 if replica == null else replica._samples.size(),
 			"contacts": _contacts.get(peer, {}),
 			"impulse": kart.effects.external_velocity.length(),
+			"impact": kart.effects.trails.impact_id,
+			"shake_started": kart.effects.trails._camera != null,
+			"offset": camera.offset.length() if camera != null else 0.0,
 			"race_id": kart.race_id,
 			"ai": kart.find_children("*", "Node", false, false).any(func(child: Node) -> bool: return child is AiController),
 		}

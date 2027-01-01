@@ -54,7 +54,7 @@ func impact(point: Vector2, normal: Vector2) -> void:
 		var velocity := normal.rotated(_rng.randf_range(-1.45, 1.45)) * _rng.randf_range(48, 115)
 		_emit(Kind.SPARK, point, velocity, _rng.randf_range(0.12, 0.26), Color("ffb132"))
 	var camera := _kart.get_node_or_null("Camera2D") as Camera2D
-	if camera != null and camera.is_current() and GameState.settings.camera_shake:
+	if camera != null and camera.is_current() and get_node("/root/GameState").settings.camera_shake:
 		_camera = camera
 		_base_offset = camera.offset
 		_shake = SHAKE_DURATION
@@ -64,7 +64,7 @@ func _step_shake(delta: float) -> void:
 	if _shake <= 0.0 or not is_instance_valid(_camera):
 		return
 	_shake = maxf(0.0, _shake - delta)
-	if not GameState.settings.camera_shake or not _camera.is_current():
+	if not get_node("/root/GameState").settings.camera_shake or not _camera.is_current():
 		_shake = 0.0
 	var t := _shake / SHAKE_DURATION
 	_camera.offset = _base_offset + Vector2(sin(t * 23), cos(t * 17)) * (2.8 * t * t)
