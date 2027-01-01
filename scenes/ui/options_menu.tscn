@@ -150,8 +150,9 @@ layout_mode = 2
 text = "100%"
 horizontal_alignment = 2
 
-[node name="Video" type="CenterContainer" parent="Pages"]
+[node name="Video" type="VBoxContainer" parent="Pages"]
 visible = false
+alignment = 1
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -174,6 +175,19 @@ layout_mode = 2
 action_mode = 0
 text = "DESLIGADA"
 script = ExtResource("7")
+
+[node name="ShakeRow" type="HBoxContainer" parent="Pages/Video"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Pages/Video/ShakeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "TREMOR DA CÂMERA"
+
+[node name="Shake" type="CheckButton" parent="Pages/Video/ShakeRow"]
+custom_minimum_size = Vector2(193, 46)
+layout_mode = 2
+action_mode = 0
 
 [node name="Controls" type="VBoxContainer" parent="Pages"]
 visible = false
