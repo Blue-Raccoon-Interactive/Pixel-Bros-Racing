@@ -22,7 +22,7 @@ entre dispositivos e comportamento real de dispositivos na LAN continuam pendent
 ### Pré-requisitos
 
 - Todos os computadores na **mesma rede local** (mesma sub-rede, sem VPN ativa) e com a **mesma build**.
-  A admissão compara o protocolo LAN (`PROTOCOL_VERSION` em `scripts/network/lobby_manager.gd`, hoje **8**) e
+  A admissão compara o protocolo LAN (`PROTOCOL_VERSION` em `scripts/network/lobby_manager.gd`, hoje **9**) e
   rejeita builds incompatíveis. Anote o commit de cada máquina.
 - O host precisa liberar a **porta UDP** escolhida (padrão **7000**) no firewall. O cliente só faz conexões de saída.
 - Evite redes de convidados e Wi-Fi com isolamento de dispositivos: elas bloqueiam o tráfego entre computadores.
@@ -214,7 +214,7 @@ Origem: documentação existente e testes locais desta sessão. Confirme ou corr
 - **Reconexão durante a corrida** está fora do MVP. Quem sai volta ao menu e entra de novo pelo lobby.
 - **Internet pública, matchmaking, servidor dedicado, migração de host e revanche automática** estão fora desta etapa.
 - **Máximo de seis participantes.** Em sala cheia, o cliente recebe falha genérica ou tempo esgotado.
-- **Builds incompatíveis são rejeitadas** (protocolo LAN 8).
+- **Builds incompatíveis são rejeitadas** (protocolo LAN 9).
 - **Redes com isolamento de dispositivos** (convidados, alguns Wi-Fi públicos) impedem a conexão; a porta UDP precisa estar liberada no host.
 - **Assimetria de colisão entre karts** observada no primeiro contato (ver [lobby.md](lobby.md#limitação-observada-na-física)), tratada em issue independente.
 - **Testes automatizados** usam travessia determinística de checkpoints e entradas simuladas: não equivalem à pilotagem humana nem à rede física.

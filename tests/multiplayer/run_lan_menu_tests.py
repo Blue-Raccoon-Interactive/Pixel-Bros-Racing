@@ -78,6 +78,11 @@ def verify_options(client, host, settings, output):
     client.send("race_menu_audio", music=0.37, effects=0.53)
     button(client, "Options/Tabs/Video")
     assert read_menu(client)["options_tab"] == 1
+    host_shake = read_menu(host)["shake"]
+    for enabled in (False, True):
+        button(client, "Options/Pages/Video/ShakeRow/Shake", "keyboard")
+        assert read_menu(client)["shake"] == enabled
+        assert read_menu(host)["shake"] == host_shake
     if output is not None:
         initial = read_menu(client)["fullscreen"]
         for expected in (not initial, initial):

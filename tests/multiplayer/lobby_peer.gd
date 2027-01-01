@@ -376,6 +376,8 @@ func _poll_command() -> void:
 			current_scene.get_node("MainButtons/StartButton").pressed.emit()
 		"start_single_player":
 			current_scene.get_node("%StartButton").pressed.emit()
+		"retry_single_player":
+			current_scene.get_node("RaceResultsPanel")._retry.pressed.emit()
 		"quit":
 			quit()
 	_queue_report()
@@ -645,6 +647,7 @@ func _hold_snapshot() -> void:
 		states[peer] = PackedFloat32Array([
 			kart.global_position.x, kart.global_position.y, kart.global_rotation,
 			kart.velocity.x, kart.velocity.y, kart.steer_input, kart.throttle_input,
+			float(kart.get_surface_name() == &"grass"), kart.effects.trails.impact_id, kart.effects.trails.impact_angle,
 		])
 	_held_snapshot = [race._room_id, race._start_id, race._roster_revision, Time.get_ticks_usec(), states]
 
@@ -655,10 +658,10 @@ func _send_raw_snapshot(command: Dictionary) -> void:
 	if command.kind == "invalid" or command.kind == "unknown_peer":
 		packet[3] = 1 << 50
 		if command.kind == "invalid":
-			packet[4][1] = PackedFloat32Array([NAN, 0, 0, 0, 0, 0, 0])
+			packet[4][1] = PackedFloat32Array([NAN, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 		else:
 			packet[4].erase(1)
-			packet[4][0] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0])
+			packet[4][0] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	elif command.kind == "old_roster":
 		packet[3] = 1 << 50
 	race._receive_snapshot.rpc_id(int(command.peer), packet[0], packet[1], packet[2], packet[3], packet[4])
@@ -758,6 +761,9 @@ func _race_state(race: LanRace) -> Dictionary:
 			"samples": 0 if replica == null else replica._samples.size(),
 			"contacts": _contacts.get(peer, {}),
 			"impulse": kart.effects.external_velocity.length(),
+			"impact": kart.effects.trails.impact_id,
+			"shake_started": kart.effects.trails._camera != null,
+			"offset": camera.offset.length() if camera != null else 0.0,
 			"race_id": kart.race_id,
 			"ai": kart.find_children("*", "Node", false, false).any(func(child: Node) -> bool: return child is AiController),
 		}
@@ -1025,6 +1031,7 @@ func _menu_state(race: LanRace) -> Dictionary:
 		"music": options.music.value,
 		"effects": options.effects.value,
 		"fullscreen": options.fullscreen.button_pressed,
+		"shake": options._settings.camera_shake,
 		"accelerate": options._settings.keyboard.current[&"accelerate"],
 		"item_slot": race._hud.item_slot.is_visible_in_tree(),
 		"results_leave": race._results._back.text,
@@ -1194,6 +1201,10 @@ func _report() -> void:
 		var results := current_scene.get_node("RaceResultsPanel") as RaceResultsPanel
 		var kart := manager.kart
 		state["single_race"] = {
+			"confetti": manager._feedback._confetti.size(),
+			"particles": kart.effects.trails._bits.size() if kart.effects.trails != null else 0,
+			"offset": kart.get_node("Camera2D").offset.length(),
+			"pass_audio": manager._feedback._sound.playing,
 			"checkpoint_done": _checkpoint_done,
 			"active": manager.has_started,
 			"checkpoints": manager.checkpoints.size(),

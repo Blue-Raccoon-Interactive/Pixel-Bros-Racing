@@ -40,6 +40,10 @@ func update_marks(kart: Kart, forward: Vector2, right: Vector2) -> void:
 		_place_mark(wheel, surface, state.intensity)
 
 
+func rear_wheel_position(right: bool) -> Vector2:
+	return _rear_wheels[1 if right else 0].global_position
+
+
 func _resolve_rear_wheels(kart: Kart) -> Array[Marker2D]:
 	var markers: Array[Marker2D] = []
 	for child in kart.get_children():

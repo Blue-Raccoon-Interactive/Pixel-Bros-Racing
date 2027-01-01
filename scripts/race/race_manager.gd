@@ -5,6 +5,7 @@ const COUNTDOWN_BEEP: AudioStream = preload("res://sound/sfx/race/largada_beep_c
 const GO_BEEP: AudioStream = preload("res://sound/sfx/race/largada_go.wav")
 
 var _start_audio: AudioStreamPlayer
+var _feedback := preload("res://scripts/race/race_feedback.gd").new()
 
 ## Contagem regressiva mudou. Texto vazio = esconder.
 signal countdown_changed(text: String)
@@ -76,6 +77,9 @@ func register_kart(extra: Kart) -> void:
 		return
 	_extra_karts.append(extra)
 	_connect_item_signals(extra)
+	# Na LAN a IA completa a grade depois da inicialização dos pilotos humanos.
+	if _initialized:
+		extra.effects.start_visuals(extra, is_mirror)
 
 
 ## Conecta os sinais de item de um kart ao RaceManager (para repassar ao HUD).
@@ -167,6 +171,10 @@ func remove_racer(id: int) -> void:
 
 
 func _ready() -> void:
+	add_child(_feedback)
+	race_started.connect(_feedback.start)
+	placement_changed.connect(_feedback.placement)
+	race_finished.connect(_feedback.stop)
 	_start_audio = AudioStreamPlayer.new()
 	_start_audio.bus = "SFX"
 	add_child(_start_audio)
@@ -201,6 +209,8 @@ func initialize_race() -> bool:
 	if kart != null:
 		_connect_item_signals(kart)
 	_initialized = true
+	for racer in _all_karts():
+		racer.effects.start_visuals(racer, is_mirror)
 	_set_kart_active(false)
 	_update_local_lap()
 	if not is_mirror:
@@ -374,7 +384,12 @@ func _apply_countdown(step: String) -> void:
 
 
 func stop_race() -> void:
+	_feedback.stop()
 	_stopped = true
+	for racer in _known_karts():
+		if racer.effects.trails != null:
+			racer.effects.trails.reset()
+			racer.effects.trails.set_process(false)
 	_set_kart_active(false)
 	set_process(false)
 	if is_instance_valid(_start_audio):
@@ -477,6 +492,8 @@ func _publish_local_finish(results_changed: bool) -> void:
 	if not is_finished and _finished_karts.has(kart):
 		is_finished = true
 		race_finished.emit()
+		if _finished_karts.front() == kart:
+			_feedback.celebrate()
 		finish_results_opened.emit(get_finished_karts())
 	elif is_finished and results_changed:
 		finish_results_updated.emit(get_finished_karts())

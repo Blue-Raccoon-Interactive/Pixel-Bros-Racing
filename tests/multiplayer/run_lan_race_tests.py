@@ -251,6 +251,26 @@ def measure_latency(host, client, samples, settling=0.26):
               f"mín./máx.={min(measurements):.1f}/{max(measurements):.1f} ms")
 
 
+def test_local_impact(godot):
+    with cluster(godot) as spawn:
+        host, client = spawn("host"), spawn("client")
+        join(host, [client], open_room(host))
+        begin(host, [client])
+        number = client.state["race"]["local"]
+        drive(host, "accelerate")
+        host.send("arrange_karts", poses={"1": [-350, 1250, pi, 0, 280]})
+        for peer in (host, client):
+            observe(peer, lambda r: r["karts"]["1"]["impact"] == 1, "impacto na parede")
+        sleep(0.9)
+        assert kart(host, "1")["shake_started"]
+        assert kart(host, "1")["impact"] == 1 and kart(host, "1")["offset"] == 0
+        assert not kart(client, "1")["shake_started"] and not kart(client, number)["shake_started"]
+        host.send("arrange_karts", poses={number: [-500, 1250, pi, 0, 280]})
+        observe(client, lambda r: r["karts"][number]["shake_started"], "tremor do cliente")
+        assert not kart(host, number)["shake_started"]
+    print("OK - contato contínuo e tremor restrito ao piloto local")
+
+
 def test_pair(godot, graphical=False):
     with cluster(godot, graphical=graphical) as spawn:
         host, client = spawn("host"), spawn("client")
@@ -346,6 +366,7 @@ def main():
     if args.suite in ("headless", "all"):
         print("HEADLESS", flush=True)
         test_six(args.godot)
+        test_local_impact(args.godot)
         test_pair(args.godot)
     if args.suite in ("graphical", "all"):
         print("GRÁFICO", flush=True)

@@ -15,6 +15,7 @@ enum ControlsDialog { NONE, CAPTURE, RESTORE }
 @onready var music: HSlider = $Pages/Audio/Music/Slider
 @onready var effects: HSlider = $Pages/Audio/SFX/Slider
 @onready var fullscreen: CheckButton = $Pages/Video/Row/Fullscreen
+@onready var shake: CheckButton = $Pages/Video/ShakeRow/Shake
 @onready var controls_grid: GridContainer = $Pages/Controls/Bindings
 @onready var restore_button: Button = $Pages/Controls/Restore
 @onready var controls_dialog: ColorRect = $ControlsDialog
@@ -38,7 +39,15 @@ func _ready() -> void:
 	UIPalette.style_label($Title, UIPalette.GOLD)
 	$Divider.color = UIPalette.CARD_BORDER
 	UIPalette.sprite_button(back_button, "voltar")
-	_style_fullscreen()
+	_style_toggle(fullscreen)
+	_style_toggle(shake)
+	shake.set_pressed_no_signal(_settings.camera_shake)
+	shake.text = "LIGADO" if shake.button_pressed else "DESLIGADO"
+	shake.toggled.connect(func(enabled: bool):
+		_settings.set_camera_shake(enabled)
+		shake.text = "LIGADO" if enabled else "DESLIGADO"
+		_play_sound(SOUND_SELECT)
+	)
 	fullscreen.toggled.connect(func(_enabled: bool): _play_sound(SOUND_SELECT))
 	tabs[0].icon = preload("res://assets/interface/icone_audio.png")
 	tabs[1].icon = preload("res://assets/interface/icone_video.png")
@@ -106,7 +115,9 @@ func _show_tab(index: int) -> void:
 			effects.focus_neighbor_top = effects.get_path_to(music)
 		1:
 			first = fullscreen
-			last = fullscreen
+			last = shake
+			fullscreen.focus_neighbor_bottom = fullscreen.get_path_to(shake)
+			shake.focus_neighbor_top = shake.get_path_to(fullscreen)
 		2:
 			first = _binding_buttons.values()[0]
 			last = restore_button
@@ -129,17 +140,17 @@ func _style_button(button: Button, selected: bool) -> void:
 	button.add_theme_stylebox_override("focus", focus)
 
 
-func _style_fullscreen() -> void:
+func _style_toggle(toggle: CheckButton) -> void:
 	var idle := UIPalette.box(Color.TRANSPARENT, Color.TRANSPARENT, 0)
 	var hover := UIPalette.box(Color.TRANSPARENT, Color(UIPalette.TEXT_MUTED, 0.45), 0, 1)
 	var focus := UIPalette.box(Color.TRANSPARENT, UIPalette.TEXT_MUTED, 0, 2)
 	for state in ["normal", "pressed", "disabled"]:
-		fullscreen.add_theme_stylebox_override(state, idle)
-	fullscreen.add_theme_stylebox_override("hover", hover)
-	fullscreen.add_theme_stylebox_override("hover_pressed", hover)
-	fullscreen.add_theme_stylebox_override("focus", focus)
+		toggle.add_theme_stylebox_override(state, idle)
+	toggle.add_theme_stylebox_override("hover", hover)
+	toggle.add_theme_stylebox_override("hover_pressed", hover)
+	toggle.add_theme_stylebox_override("focus", focus)
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		fullscreen.add_theme_color_override(state, UIPalette.TEXT_LIGHT)
+		toggle.add_theme_color_override(state, UIPalette.TEXT_LIGHT)
 
 
 func _add_binding_rows() -> void:
@@ -330,8 +341,8 @@ func _accept_gamepad_focus() -> void:
 	var tab := tabs.find(focused)
 	if tab >= 0:
 		_select_tab(tab)
-	elif focused == fullscreen:
-		fullscreen.button_pressed = not fullscreen.button_pressed
+	elif focused == fullscreen or focused == shake:
+		focused.button_pressed = not focused.button_pressed
 	elif focused == back_button:
 		_on_back_pressed()
 	elif focused == restore_button or focused in _binding_buttons.values():

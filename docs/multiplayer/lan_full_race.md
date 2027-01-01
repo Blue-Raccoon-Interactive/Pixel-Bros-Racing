@@ -4,7 +4,7 @@ Base: develop, merge #63 (commit `4e08c3b`). A corrida usa os karts e a pista ex
 
 ## Como usar
 
-1. Importe o projeto no Godot. Host e clientes devem executar a **mesma build**, com protocolo LAN **8**. A admissão rejeita builds v7.
+1. Importe o projeto no Godot. Host e clientes devem executar a **mesma build**, com protocolo LAN **9**. A admissão rejeita versões anteriores.
 2. No multiplayer, crie uma sala, conecte os clientes, selecione os karts e configure a opção **PREENCHER COM IA** no painel da pista. Só depois marque todos como prontos e inicie a partida.
 3. A contagem 3 → 2 → 1 → VAI! é publicada pelo host após as confirmações da cena e da grade. Os clientes não liberam sua própria física.
 4. Complete as voltas da pista (o Autódromo tem três). A HUD acompanha o progresso e a posição do kart local. A classificação abre quando o jogador local chega e é atualizada conforme os demais terminam.

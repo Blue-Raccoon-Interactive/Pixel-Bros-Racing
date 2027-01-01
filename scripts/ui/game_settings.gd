@@ -11,6 +11,7 @@ const KeyboardBindings := preload("res://scripts/ui/race_keyboard_bindings.gd")
 const KEY_HELD := -1
 
 var keyboard := KeyboardBindings.new()
+var camera_shake := true
 var _blocked_keys: Dictionary[Key, int] = {}
 var _path: String
 var _volumes := {}
@@ -56,6 +57,9 @@ func _ready() -> void:
 			if index >= 0 and config.has_section_key("audio", key):
 				_apply_volume(index, _volumes[key])
 
+	var shake: Variant = config.get_value("video", "camera_shake", true)
+	if shake is bool:
+		camera_shake = shake
 	_has_window = DisplayServer.get_name() != "headless"
 	set_process(_has_window)
 	if _has_window:
@@ -168,6 +172,11 @@ func _apply_volume(index: int, value: float) -> void:
 
 func is_fullscreen() -> bool:
 	return _fullscreen
+
+
+func set_camera_shake(enabled: bool) -> void:
+	camera_shake = enabled
+	_queue_save("video", "camera_shake", enabled)
 
 
 func request_fullscreen(enabled: bool) -> void:
