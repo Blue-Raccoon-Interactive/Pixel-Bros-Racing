@@ -201,21 +201,6 @@ animations = [{
 [node name="Kart2" type="CharacterBody2D" unique_id=645485632 groups=["colisao_kart"]]
 z_index = 1
 script = ExtResource("1_wuv3x")
-kart_name = null
-archetype = null
-max_speed = null
-acceleration = null
-brake_force = null
-reverse_max_speed = null
-rotation_speed = null
-friction = null
-grip = null
-steer_full_speed = null
-wall_speed_factor = null
-boost_steer_scale = null
-kart_bump_impulse = null
-kart_restitution = null
-kart_continuous_push = null
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1540636759]
 texture_filter = 1

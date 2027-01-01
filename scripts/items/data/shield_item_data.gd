@@ -7,6 +7,12 @@ extends TimedItemData
 @export var block_audio: AudioStream
 @export var expire_audio: AudioStream
 
+@export_group("Configuração de áudio")
+@export var audio_bus: StringName = &"SFX"
+@export_range(-40.0, 15.0, 0.5) var audio_volume_db: float = -3.0
+@export_range(50.0, 5000.0, 10.0) var audio_max_distance: float = 600.0
+@export_range(0.1, 5.0, 0.1) var audio_attenuation: float = 1.0
+
 
 func _init() -> void:
 	duration = 6.0

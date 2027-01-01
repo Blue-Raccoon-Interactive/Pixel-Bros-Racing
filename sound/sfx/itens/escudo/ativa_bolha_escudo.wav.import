@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bvuxioq8nflcq"
-path="res://.godot/imported/bolha_escudo.wav-cee50a6e56fd09a40bda02edc582d16d.sample"
+path="res://.godot/imported/ativa_bolha_escudo.wav-9c76845cdbc9b21a14b5e7708652012c.sample"
 
 [deps]
 
-source_file="res://sound/sfx/itens/escudo/bolha_escudo.wav"
-dest_files=["res://.godot/imported/bolha_escudo.wav-cee50a6e56fd09a40bda02edc582d16d.sample"]
+source_file="res://sound/sfx/itens/escudo/ativa_bolha_escudo.wav"
+dest_files=["res://.godot/imported/ativa_bolha_escudo.wav-9c76845cdbc9b21a14b5e7708652012c.sample"]
 
 [params]
 

@@ -1,11 +1,18 @@
 [gd_resource type="Resource" script_class="ShieldItemData" format=3 uid="uid://bcxocrwryxf8l"]
 
 [ext_resource type="Script" uid="uid://vx1058bos6y" path="res://scripts/items/data/shield_item_data.gd" id="1_1srv3"]
+[ext_resource type="AudioStream" uid="uid://bvuxioq8nflcq" path="res://sound/sfx/itens/escudo/ativa_bolha_escudo.wav" id="1_g8qvh"]
 [ext_resource type="Texture2D" uid="uid://cg7smbc3647ys" path="res://assets/sprites/items/shield/escudo_03_slot_spritesheet.png" id="1_ntlcx"]
+[ext_resource type="AudioStream" uid="uid://c6m0rm4vhxmi6" path="res://sound/sfx/itens/escudo/escudo_bloqueia_efeito.wav" id="2_xcjhr"]
+[ext_resource type="AudioStream" uid="uid://btwqf6yqlccp2" path="res://sound/sfx/itens/escudo/escudo_bolha_estoura.wav" id="3_1p3ua"]
 
 [resource]
 script = ExtResource("1_1srv3")
 max_hits = 2
+activate_audio = ExtResource("1_g8qvh")
+block_audio = ExtResource("2_xcjhr")
+expire_audio = ExtResource("3_1p3ua")
+audio_volume_db = 8.0
 duration = 4.0
 id = &"shiled"
 display_name = "Shied"
