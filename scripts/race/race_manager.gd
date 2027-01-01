@@ -5,6 +5,7 @@ const COUNTDOWN_BEEP: AudioStream = preload("res://sound/sfx/race/largada_beep_c
 const GO_BEEP: AudioStream = preload("res://sound/sfx/race/largada_go.wav")
 
 var _start_audio: AudioStreamPlayer
+var _feedback := preload("res://scripts/race/race_feedback.gd").new()
 
 ## Contagem regressiva mudou. Texto vazio = esconder.
 signal countdown_changed(text: String)
@@ -167,6 +168,10 @@ func remove_racer(id: int) -> void:
 
 
 func _ready() -> void:
+	add_child(_feedback)
+	race_started.connect(_feedback.start)
+	placement_changed.connect(_feedback.placement)
+	race_finished.connect(_feedback.stop)
 	_start_audio = AudioStreamPlayer.new()
 	_start_audio.bus = "SFX"
 	add_child(_start_audio)
@@ -376,6 +381,7 @@ func _apply_countdown(step: String) -> void:
 
 
 func stop_race() -> void:
+	_feedback.stop()
 	_stopped = true
 	for racer in _known_karts():
 		if racer.effects.trails != null:
