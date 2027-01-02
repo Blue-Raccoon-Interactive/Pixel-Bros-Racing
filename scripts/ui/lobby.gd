@@ -60,7 +60,8 @@ func _ready() -> void:
 		_return_to_menu.call_deferred("")
 		return
 	setup_screen(BACKGROUND)
-	label(layout, "LOBBY MULTIPLAYER LAN", Rect2(28, 23, 920, 55), 36, UIPalette.GOLD)
+	var title := "LOBBY MULTIPLAYER ONLINE" if NetworkManager.is_online() else "LOBBY MULTIPLAYER LAN"
+	label(layout, title, Rect2(28, 23, 920, 55), 36, UIPalette.GOLD)
 	_count = label(layout, "", Rect2(974, 33, 277, 40), 18, UIPalette.GOLD)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_build_players()
@@ -155,36 +156,39 @@ func _build_track_and_actions() -> void:
 	_track_image = texture_rect(track, null, Rect2(13, 13, 122, 124))
 	_track_name = label(track, "", Rect2(146, 58, 166, 33), 19, UIPalette.GOLD)
 	var host := NetworkManager.is_host()
+	var online := NetworkManager.is_online()
 	if host and _tracks.size() > 1:
 		_track_arrows.append(_arrow(right, ARROW_LEFT, Rect2(27, 216, 47, 36), _move_track.bind(-1), "Pista anterior"))
 		_track_arrows.append(_arrow(right, ARROW_RIGHT, Rect2(281, 216, 47, 36), _move_track.bind(1), "Próxima pista"))
 	var track_caption := "PISTA DISPONÍVEL" if host and _tracks.size() == 1 else "SELEÇÃO DO HOST"
 	var caption := label(right, track_caption, Rect2(77, 219, 202, 28), 14, UIPalette.TEXT_MUTED)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if host:
+	if host or online:
 		_build_endpoints(right)
+	if host:
 		_ai_button = button(right, "", Rect2(18, 349, 320, 38), _toggle_ai, false, 14)
 		_ai_button.name = "FillAiButton"
 		_ai_button.tooltip_text = "Preenche os lugares livres com IA apenas quando a corrida começar."
 	else:
-		_ai_status = label(right, "", Rect2(18, 255, 320, 36), 15, UIPalette.TEXT_MUTED)
+		_ai_status = label(right, "", Rect2(18, 349 if online else 255, 320, 36), 15, UIPalette.TEXT_MUTED)
 		_ai_status.name = "FillAiStatus"
 		_ai_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status = label(right, "", Rect2(18, 387 if host else 309, 320, 37), 14)
+	_status = label(right, "", Rect2(18, 387 if host or online else 309, 320, 37), 14)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_ready_button = button(right, "ESTOU PRONTO", Rect2(18, 425 if host else 360, 320, 44 if host else 49), _toggle_ready, true)
+	_ready_button = button(right, "ESTOU PRONTO", Rect2(18, 425 if host or online else 360, 320, 44 if host else 49), _toggle_ready, true)
 	if host:
 		_start_button = button(right, "INICIAR PARTIDA", Rect2(18, 473, 320, 44), _start, true)
-	button(right, "SAIR DA SALA", Rect2(18, 521 if host else 420, 320, 44 if host else 49), _leave)
+	button(right, "SAIR DA SALA", Rect2(18, 521 if host else (485 if online else 420), 320, 44 if host else 49), _leave)
 
 
 func _build_endpoints(parent: Control) -> void:
-	var endpoints := _classify_endpoints(LobbyManager.get_host_endpoints(), IP.get_local_interfaces())
+	var online := NetworkManager.is_online()
+	var endpoints := [] if online else _classify_endpoints(LobbyManager.get_host_endpoints(), IP.get_local_interfaces())
 	var caption := label(parent, "", Rect2(18, 251, 320, 20), 13, UIPalette.TEXT_MUTED)
 	var field := LineEdit.new()
 	field.name = "HostEndpoint"
-	field.accessibility_name = "IPv4 e porta UDP do host"
+	field.accessibility_name = "Código de convite" if online else "IPv4 e porta UDP do host"
 	field.editable = false
 	field.focus_entered.connect(field.select_all)
 	field.add_theme_font_size_override("font_size", 16)
@@ -204,9 +208,26 @@ func _build_endpoints(parent: Control) -> void:
 	var copy_endpoint := func() -> void:
 		DisplayServer.clipboard_set(field.text)
 		play_sound(SOUND_SELECT)
-		feedback.text = "IP e porta copiados."
+		feedback.text = "Código copiado." if online else "IP e porta copiados."
 	var copy := button(parent, "COPIAR", Rect2(240, 273, 98, 34), copy_endpoint, false, 13)
 	copy.icon = preload("res://assets/interface/icone_copiar.png")
+	if online:
+		copy.name = "CopyInvite"
+		caption.text = "CÓDIGO DE CONVITE"
+		field.add_theme_font_override("font", INVITE_FONT)
+		field.text = NetworkManager.get_invite_code()
+		if not NetworkManager.is_host():
+			var latency := label(parent, "", Rect2(18, 313, 183, 29), 13, UIPalette.TEXT_MUTED)
+			latency.name = "OnlineLatency"
+			var timer := Timer.new()
+			timer.wait_time = 0.5
+			latency.add_child(timer)
+			timer.timeout.connect(func() -> void:
+				var milliseconds := NetworkManager.online_lobby_latency()
+				latency.text = "LATÊNCIA AO HOST  %d ms" % milliseconds if milliseconds >= 0 else ""
+			)
+			timer.start()
+		return
 	if endpoints.size() > 1:
 		var choices := MenuButton.new()
 		choices.name = "HostEndpointChoices"

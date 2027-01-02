@@ -2,6 +2,7 @@ extends Control
 
 const BASE_SIZE := Vector2(1280, 720)
 const FONT := preload("res://assets/fonts/upheavtt.ttf")
+const INVITE_FONT := preload("res://assets/fonts/DejaVuSans.ttf")
 const SOUND_SELECT := preload("res://sound/sfx/menu/menu_select.wav")
 const SOUND_BACK := preload("res://sound/sfx/menu/menu_back.wav")
 const SOUND_START := preload("res://sound/sfx/menu/menu_startGame.wav")
@@ -111,3 +112,14 @@ func style_field(field: LineEdit) -> void:
 	field.add_theme_stylebox_override("normal", style)
 	field.add_theme_stylebox_override("read_only", style)
 	field.add_theme_stylebox_override("focus", focus_outline())
+
+
+func _input(event: InputEvent) -> void:
+	if not event is InputEventJoypadButton or event.button_index != JOY_BUTTON_A:
+		return
+	var focused := get_viewport().gui_get_focus_owner() as BaseButton
+	if focused == null or not is_ancestor_of(focused) or focused.disabled:
+		return
+	get_viewport().set_input_as_handled()
+	if not event.pressed:
+		focused.pressed.emit()

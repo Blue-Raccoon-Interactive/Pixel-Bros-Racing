@@ -11,7 +11,10 @@ from unittest.mock import patch
 
 from run_full_lan_race_tests import checkpoint, create_match, lap_sequence
 from run_lan_race_tests import drive, join, observe, speed
-from run_lobby_tests import MENU, RACING, assert_offline, assert_racing, cluster, open_room, roster, wait_for
+from run_lobby_tests import (
+    MENU, RACING, add_transport_option, assert_offline, assert_racing, cluster, is_online,
+    open_room, roster, wait_for,
+)
 
 
 def menu(race):
@@ -325,7 +328,8 @@ def test_disconnects(godot):
             else:
                 assert read_menu(client)["main"]
             if layer == "capture":
-                client.send("shorten_enet_timeout")
+                if not is_online():
+                    client.send("shorten_enet_timeout")
                 host.process.kill()
                 host.process.wait(timeout=5)
                 host = spawn("novo-host")
@@ -333,7 +337,7 @@ def test_disconnects(godot):
                 host.send("race_leave")
                 assert_offline(host)
                 host.await_state(lambda s: s["scene"] == MENU, "retorno do host")
-            assert_offline(client)
+            assert_offline(client, timeout=45 if is_online() and layer == "capture" else 12)
             client.await_state(lambda s: s["scene"] == MENU, f"recuperação com {layer}")
             assert not client.state["snapshot"] and snapshot["phase"] == RACING
             print(f"OK - desconexão e retorno com {layer}")
@@ -344,7 +348,9 @@ def main():
     parser.add_argument("--godot", required=True)
     parser.add_argument("--captures", type=Path, help="usa janelas gráficas e salva as seis capturas")
     parser.add_argument("--suite", choices=("all", "menu", "results", "disconnects"), default="all")
+    add_transport_option(parser)
     args = parser.parse_args()
+    environ["PBR_TEST_TRANSPORT"] = args.transport
     if args.captures is not None:
         args.captures.mkdir(parents=True, exist_ok=True)
     if args.suite in ("all", "menu"):

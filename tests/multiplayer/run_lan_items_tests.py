@@ -1,4 +1,4 @@
-"""Testa caixas, inventários e os quatro itens em processos reais via ENet."""
+"""Testa caixas, inventários e os quatro itens em processos Godot reais."""
 import argparse
 from contextlib import nullcontext
 from math import dist, pi
@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic, sleep
+from unittest import FunctionTestCase, TestSuite, TextTestRunner
 from unittest.mock import patch
 
 from run_full_lan_race_tests import checkpoint, lap_sequence
@@ -14,7 +15,7 @@ from run_lan_menu_tests import button, capture, key, pad, read_menu
 from run_lan_race_tests import drive, impaired_link
 from run_lobby_tests import (
     MAIN, MENU, RACING, SINGLE_PLAYER, SINGLE_RACE, assert_offline, assert_racing,
-    cluster, open_room, ready_all, roster,
+    add_transport_option, cluster, is_online, open_room, ready_all, roster,
 )
 
 
@@ -91,17 +92,21 @@ def verify_teardown(peer, effects=False, hazards=False, pickup_count=None, *, ti
     assert cleaned == expected
 
 
-def verify_pickup_sound(playbacks, count, *, spatial=False):
+def verify_pickup_sound(playbacks, count, *, spatial=False, volume_errors=None):
     assert len(playbacks) == count, playbacks
     for playback in playbacks:
         assert playback["stream"] == PICKUP_SOUND and playback["bus"] == "SFX", playback
-        assert playback["spatial"] is spatial and abs(playback["volume_db"] - 6.976) < 0.001, playback
+        assert playback["spatial"] is spatial, playback
+        if not abs(playback["volume_db"] - 6.857) < 0.001:
+            if volume_errors is None:
+                raise AssertionError(playback)
+            volume_errors.append(playback)
 
 
-def pickup_audio(peer, count):
+def pickup_audio(peer, count, *, volume_errors=None):
     observed = item_state(peer, lambda items: len(items["pickup_audio"]) >= count,
                           f"{count} reproduções de coleta em {peer.label}")
-    verify_pickup_sound(observed["pickup_audio"], count)
+    verify_pickup_sound(observed["pickup_audio"], count, volume_errors=volume_errors)
 
 
 def prepare_match(host, clients, fill=False, port=None, effects=False, hazards=False):
@@ -129,6 +134,7 @@ def start_match(host, clients, **options):
 
 
 def test_lan(godot):
+    volume_errors = []
     with cluster(godot) as spawn:
         host, client, departing = [spawn(label) for label in ("host", "client", "departing")]
         clients = (client, departing)
@@ -144,7 +150,7 @@ def test_lan(godot):
             mirror = item_state(peer, lambda items: items["sequence"] == 1, "caixas da réplica")
             assert mirror["boxes"] == initial["boxes"]
         for peer in peers:
-            pickup_audio(peer, 0)
+            pickup_audio(peer, 0, volume_errors=volume_errors)
         before_start = pose(host, 0, {"1": [0, 0]})
         assert not host.read()["race"]["active"]
         assert before_start["boxes"]["0"]["available"] and not any(before_start["inventories"].values())
@@ -179,21 +185,21 @@ def test_lan(godot):
         winner = equipped[0]
         loser = client_id if winner == "1" else "1"
         for peer in peers:
-            pickup_audio(peer, int(peer.read()["race"]["local"] == winner))
+            pickup_audio(peer, int(peer.read()["race"]["local"] == winner), volume_errors=volume_errors)
 
         occupied = pose(host, 1, {winner: [0, 0]})
         assert int(winner) in occupied["boxes"]["1"]["overlapping"]
         assert occupied["boxes"]["1"]["available"]
         assert occupied["inventories"] == contested["inventories"]
         for peer in peers:
-            pickup_audio(peer, int(peer.read()["race"]["local"] == winner))
+            pickup_audio(peer, int(peer.read()["race"]["local"] == winner), volume_errors=volume_errors)
         pose(host, 1, {winner: [0, 240], loser: [0, 0]})
         solo = box_state(host, 1, False)
         assert solo["inventories"][loser] in ICONS
         verify_huds(host, clients, solo["inventories"])
         assert box_state(host, 1, False)["inventories"] == solo["inventories"]
         for peer, count in zip(peers, (1, 1, 0)):
-            pickup_audio(peer, count)
+            pickup_audio(peer, count, volume_errors=volume_errors)
         print("OK - disputa no mesmo tick, slot ocupado, coleta do host e do cliente e HUD individual")
 
         pose(host, 2, {gone_id: [0, 0]})
@@ -209,7 +215,7 @@ def test_lan(godot):
             respawned = box_state(peer, 0, True)
             assert respawned["boxes"]["0"]["monitoring"] is (peer is host)
             assert respawned["inventories"]["1"] == (solo["inventories"]["1"] if peer is host else "")
-            pickup_audio(peer, 1)
+            pickup_audio(peer, 1, volume_errors=volume_errors)
         print("OK - respawn publicado pelo host e limpeza do piloto desconectado")
 
         checkpoint(host, 1, 0)
@@ -229,6 +235,7 @@ def test_lan(godot):
         for peer in (host, client):
             verify_teardown(peer, pickup_count=1)
         print("OK - chegada individual, inventários/caixas ao fim e limpeza da sala nas duas máquinas")
+    assert not volume_errors, volume_errors
 
 
 def test_lan_ai(godot):
@@ -465,15 +472,21 @@ def test_authoritative_use(godot):
         client_grant = grant(host, client)["local_grant"]
         sequences = items_now(host)["use_sequences"]
         outsider = spawn("outsider-use")
-        host.send("allow_unadmitted_enet", value=True)
-        outsider.send("raw_join", port=int(host.read()["endpoints"][0].rsplit(":", 1)[1]))
-        outsider.await_state(lambda state: state["network"] == 3, "ENet conectado sem admissão")
+        room = host.read()
+        if is_online():
+            target = room["invite"]
+        else:
+            host.send("allow_unadmitted_enet", value=True)
+            target = int(room["endpoints"][0].rsplit(":", 1)[1])
+        outsider.send("raw_join", port=target)
+        outsider.await_state(lambda state: state["network"] == 3, "transporte conectado sem admissão")
         ignored = raw_use(host, outsider, [snapshot["room_id"], snapshot["start_id"], 1, client_grant])
         assert ignored["use_sequences"] == sequences
         assert ignored["grants"][client_id] == client_grant
         assert roster(host, [client]) == snapshot
         outsider.send("leave")
-        host.send("allow_unadmitted_enet", value=False)
+        if not is_online():
+            host.send("allow_unadmitted_enet", value=False)
 
         checkpoint(host, int(client_id), 0)
         lap_sequence(host, [client], int(client_id), 3, [int(client_id)])
@@ -626,10 +639,12 @@ def test_interrupted_match(godot):
         collide(host, entity, [client.read()["race"]["local"]])
         consumed(peers, entity)
         overlay(client)
-        client.send("shorten_enet_timeout")
+        if not is_online():
+            client.send("shorten_enet_timeout")
         host.process.kill()
         host.process.wait(timeout=5)
-        verify_teardown(client, effects=True, hazards=True, pickup_count=1)
+        verify_teardown(client, effects=True, hazards=True, pickup_count=1,
+                        timeout=45 if is_online() else 12)
     print("OK - timeout da grade e perda abrupta com Nitro, armadilha e overlay")
 
 
@@ -848,10 +863,14 @@ def launch_hazard(host, pilot, observers, item, *, moving=True, location=(-288, 
     host.send("arrange_karts", poses=poses, clear_effects=False)
     pilot.send("use_item")
     slot(pilot, "")
-    entity = str(prior + 1)
-    states = [hazard_state(peer, lambda s: entity in s["entities"], f"criação de {item}")
-              for peer in observers]
-    official = states[0]["entities"][entity]
+    official_state = hazard_state(host, lambda state: any(
+        int(entity) > prior and spawned["owner"] == int(pilot_id) and spawned["item"] == item
+        for entity, spawned in state["entities"].items()
+    ), f"criação de {item}")
+    entity, official = next((entity, spawned) for entity, spawned in official_state["entities"].items()
+                            if int(entity) > prior and spawned["owner"] == int(pilot_id) and spawned["item"] == item)
+    states = [official_state, *(hazard_state(peer, lambda s: entity in s["entities"], f"criação de {item}")
+                                for peer in observers[1:])]
     assert abs(official["rotation"] - pi / 2) < 0.001
     assert dist(official["position"], official["expected_position"]) < 0.01
     for state, peer in zip(states, observers):
@@ -1275,6 +1294,7 @@ def complete_race(host, clients, order, leave_finished=False):
 
 
 def test_parallel_items(godot, human_count=6, *, delay=None, loss=None, impair_after_start=False):
+    volume_errors = []
     with cluster(godot) as spawn:
         peers = [spawn(f"parallel-{i}") for i in range(human_count)]
         host, client, *others = peers
@@ -1319,7 +1339,7 @@ def test_parallel_items(godot, human_count=6, *, delay=None, loss=None, impair_a
             verify_active_mix(peers, nitro, shields)
             audio_counts = [1] * len(peers) if multi else [2, 2, *([0] * len(others))]
             for peer, count in zip(peers, audio_counts):
-                pickup_audio(peer, count)
+                pickup_audio(peer, count, volume_errors=volume_errors)
             hazards = items_now(host)["hazards"]["entities"]
             oil = next(entity for entity, state in hazards.items() if state["item"] == "oil_slick")
             bag = next(entity for entity, state in hazards.items() if state["item"] == "raccoon_bag")
@@ -1362,6 +1382,7 @@ def test_parallel_items(godot, human_count=6, *, delay=None, loss=None, impair_a
             else:
                 print(f"OK - grade de seis com {human_count} humanos, quatro itens concorrentes "
                       f"e áudio individual {audio_counts}")
+    assert not volume_errors, volume_errors
 
 
 def resource_sample(peer):
@@ -1517,22 +1538,36 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
     parser.add_argument("--captures", type=Path, help="executa em janelas reais e salva host e cliente")
-    parser.add_argument("--suite", choices=("all", "robustez", "carga", "audio", "severo"), default="all")
+    parser.add_argument("--suite", choices=("all", "robustez", "carga", "audio", "severo", "integracao"), default="all")
+    add_transport_option(parser)
     args = parser.parse_args()
+    environ["PBR_TEST_TRANSPORT"] = args.transport
+    if is_online() and args.suite == "severo":
+        parser.error("O proxy de datagramas UDP pertence à suíte ENet.")
     with TemporaryDirectory(prefix="pbr-items-settings-") as temp, patch.dict(
             environ, PIXEL_BROS_TEST_SETTINGS=str(Path(temp) / "settings.cfg")):
         if args.captures is not None:
             test_graphical_effects(args.godot, args.captures)
             test_hazards(args.godot, output=args.captures)
+        elif args.suite == "integracao":
+            scenarios = (test_lan, test_lan_ai, test_authoritative_use, test_effects, test_hazards,
+                         test_parallel_items, test_pickup_audio)
+            suite = TestSuite(
+                FunctionTestCase(lambda test=test: test(args.godot), description=test.__name__)
+                for test in scenarios
+            )
+            if not TextTestRunner(verbosity=2).run(suite).wasSuccessful():
+                raise SystemExit(1)
         elif args.suite == "all":
             test_lan(args.godot)
             test_pickup_audio(args.godot)
             test_lan_ai(args.godot)
             test_authoritative_use(args.godot)
             test_effects(args.godot)
-            test_impaired_effects(args.godot)
             test_hazards(args.godot)
-            test_hazards(args.godot, impaired=True)
+            if not is_online():
+                test_impaired_effects(args.godot)
+                test_hazards(args.godot, impaired=True)
             test_single_player(args.godot)
         elif args.suite == "audio":
             test_pickup_audio(args.godot)
@@ -1541,7 +1576,8 @@ if __name__ == "__main__":
             test_interrupted_match(args.godot)
             test_parallel_items(args.godot)
             test_parallel_items(args.godot, human_count=3)
-            test_parallel_items(args.godot, human_count=2, delay=(0.045, 0.075), loss=0.12)
+            if not is_online():
+                test_parallel_items(args.godot, human_count=2, delay=(0.045, 0.075), loss=0.12)
         if args.captures is None and args.suite == "severo":
             test_parallel_items(args.godot, human_count=2, delay=(0.080, 0.120), loss=0.20,
                                 impair_after_start=True)

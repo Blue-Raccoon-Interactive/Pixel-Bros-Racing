@@ -1,0 +1,43 @@
+{
+	admin off
+	skip_install_trust
+	servers {
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 5s
+			read_body 5s
+			idle 30s
+		}
+	}
+}
+
+http://:8081 {
+	bind 127.0.0.1
+	respond /healthz 200
+}
+
+{$PBR_TRACKER_DOMAIN} {
+	handle /healthz {
+		reverse_proxy tracker:17703
+	}
+
+	handle /turn/credentials {
+		reverse_proxy turn-api:8080 {
+			header_up X-PBR-Client-IP {http.request.remote.host}
+		}
+	}
+
+	@tube {
+		path /tube
+		method GET
+		header Upgrade websocket
+	}
+	handle @tube {
+		reverse_proxy tracker:17702
+	}
+
+	handle {
+		respond 404
+	}
+}

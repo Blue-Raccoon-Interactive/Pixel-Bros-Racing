@@ -169,7 +169,7 @@ func _consume_for_kart(kart: Kart) -> bool:
 	elif not blocked:
 		_notify_hud(kart, hit_pos)
 		if _is_local_player(kart):
-			_play_trigger_audio(hit_pos)
+			play_trigger_audio(hit_pos)
 
 	queue_free()
 	return true
@@ -181,7 +181,7 @@ func _notify_hud(kart: Kart, hit_pos: Vector2) -> void:
 			return
 
 
-func _play_trigger_audio(hit_pos: Vector2) -> void:
+func play_trigger_audio(hit_pos: Vector2) -> void:
 	if trigger_audio == null:
 		return
 
@@ -199,6 +199,8 @@ func _play_trigger_audio(hit_pos: Vector2) -> void:
 	player.global_position = hit_pos
 	player.finished.connect(player.queue_free)
 	player.play()
+
+
 func _is_local_player(kart: Kart) -> bool:
 	for node in get_tree().get_nodes_in_group("raccoon_hud_overlay"):
 		if node is RaccoonHudOverlay:

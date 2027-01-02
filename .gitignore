@@ -8,3 +8,6 @@ Thumbs.db
 #editores
 .vscode/
 .idea/
+# Addons online instalados por tools/install_online_dependencies.py
+/addons/tube/
+/addons/webrtc_native/

@@ -3,6 +3,7 @@ extends SceneTree
 
 const MAIN := "res://scenes/main/main_menu.tscn"
 const MENU := "res://scenes/ui/multiplayer_menu.tscn"
+const LOBBY := "res://scenes/ui/lobby.tscn"
 const SINGLE_RACE := "res://scenes/race/race_test.tscn"
 const KART_CATALOG := preload("res://scripts/network/lobby_catalog.gd")
 const LanItems := preload("res://scripts/network/lan_item_manager.gd")
@@ -49,6 +50,7 @@ var _checkpoint_done := 0
 var _grid_ack_delay_ms := 0
 var _watch_menu := false
 var _capture_png := ""
+var _copied_invite := ""
 var _watch_items := false
 var _item_pose_done := 0
 var _item_teardown: Dictionary = {}
@@ -111,19 +113,33 @@ func _poll_command() -> void:
 			_lobby.preparation_timeout_seconds = float(command.get("preparation_timeout", 8))
 			_lobby.authorization_timeout_seconds = float(command.get("authorization_timeout", 5))
 			_lobby.scene_timeout_seconds = float(command.get("scene_timeout", 8))
-			if command.action == "host":
+			if command.get("online", false):
+				if command.action == "host":
+					_lobby.create_online_room(command.name, command.password)
+				else:
+					_lobby.join_online_room(command.name, str(command.port), command.password)
+			elif command.action == "host":
 				_lobby.create_room(command.name, int(command.port))
 			else:
 				_lobby.join_room(command.name, "127.0.0.1", int(command.port))
 		"raw_host":
-			_network.host_game(int(command.port))
+			if command.get("online", false):
+				_network.host_online()
+			else:
+				_network.host_game(int(command.port))
 		"raw_join":
-			_network.join_game("127.0.0.1", int(command.port))
+			if command.get("online", false):
+				_network.join_online(str(command.port))
+			else:
+				_network.join_game("127.0.0.1", int(command.port))
 		"raw_admission":
 			var version: Variant = command.version
 			if version is float:
 				version = int(version)
-			_lobby._request_admission.rpc_id(1, version, int(command.request_id), command.name)
+			if command.get("online", false) and not command.get("lan_rpc", false):
+				_network._online_admission.rpc_id(1, version, int(command.request_id), command.name, command.password)
+			else:
+				_lobby._request_admission.rpc_id(1, version, int(command.request_id), command.name)
 		"ready":
 			_lobby.set_ready(command.value)
 		"kart":
@@ -345,6 +361,29 @@ func _poll_command() -> void:
 			await _cancel_menu_navigation()
 		"multiplayer_button":
 			current_scene.get_node("MainButtons/MultiplayerButton").pressed.emit()
+		"ui_status":
+			pass
+		"ui_button":
+			var target := current_scene.find_child(command.node, true, false) as Button
+			_press_menu_button(target, command.input)
+		"copy_invite":
+			var previous := DisplayServer.clipboard_get()
+			var copy := current_scene.find_child("CopyInvite", true, false) as Button
+			_press_menu_button(copy, "keyboard")
+			_copied_invite = DisplayServer.clipboard_get()
+			DisplayServer.clipboard_set(previous)
+		"online_form":
+			_failure = ""
+			current_scene.find_child("OnlineMode", true, false).pressed.emit()
+			if current_scene._form.is_empty():
+				current_scene.call("_show_form", command.has("code"))
+			var online: Dictionary = current_scene._form
+			online.name_field.text = command.name
+			online.password.text = command.password
+			if command.has("code"):
+				online.address.text = command.code
+			if command.get("submit", true):
+				online.submit.pressed.emit()
 		"open_join_form":
 			current_scene.call("_show_form", true)
 		"fill_join_form":
@@ -1058,6 +1097,15 @@ func _press_menu_sequence(command: Dictionary) -> void:
 
 
 func _press_menu_button(button: Button, input: String) -> void:
+	if input == "controller":
+		button.grab_focus()
+		for pressed in [true, false]:
+			var event := InputEventJoypadButton.new()
+			event.button_index = JOY_BUTTON_A
+			event.pressed = pressed
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+		return
 	if input == "keyboard":
 		button.grab_focus()
 		_tap_key(KEY_ENTER)
@@ -1155,6 +1203,9 @@ func _report() -> void:
 		"network": _network.get_connection_state(),
 		"started_allowed": _lobby.can_start(),
 		"endpoints": Array(_lobby.get_host_endpoints()),
+		"invite": _network.get_invite_code(),
+		"peer_id": get_multiplayer().get_unique_id(),
+		"peer_class": get_multiplayer().multiplayer_peer.get_class(),
 		"scene": scene_path,
 		"options": in_main and current_scene.get_node("Options").visible,
 		"palette": in_main and current_scene.get_node("MainButtons/MultiplayerButton").has_theme_stylebox_override("normal"),
@@ -1173,6 +1224,22 @@ func _report() -> void:
 			"timer_active": not current_scene._navigation_timer.is_stopped(),
 		}
 		state["menu_attempt"] = _menu_attempt
+	if scene_path == MENU:
+		state["transport_online"] = current_scene._online_button.button_pressed
+		state["transport_message"] = current_scene._transport_note.text
+	if scene_path == MENU and not current_scene._form.is_empty() and current_scene._form.password != null:
+		var online: Dictionary = current_scene._form
+		state["online_form"] = {"status": online.status.text, "cancel": current_scene._pending,
+			"secret": online.password.secret, "password_empty": online.password.text.is_empty()}
+	var invite: String = _network.get_invite_code()
+	if not invite.is_empty() and current_scene != null and current_scene.scene_file_path == LOBBY:
+		var field := current_scene.find_child("HostEndpoint", true, false) as LineEdit
+		if field != null:
+			state["copied_invite"] = _copied_invite
+			var latency := current_scene.find_child("OnlineLatency", true, false) as Label
+			state["latency_ui"] = "" if latency == null else latency.text
+			state["invite_ui"] = {"code": field.text, "read_only": not field.editable,
+				"copy": current_scene.find_child("CopyInvite", true, false) != null}
 	if scene_path == MENU and current_scene._join_form.panel.visible:
 		var form: Dictionary = current_scene._join_form
 		state["join_form"] = {"address": form.address.text, "port": form.port.text, "status": form.status.text}

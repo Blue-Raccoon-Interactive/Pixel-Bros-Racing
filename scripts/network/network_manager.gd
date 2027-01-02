@@ -1,5 +1,5 @@
 extends Node
-## Ciclo de vida da conexão LAN. A sessão começa somente por chamada explícita.
+## Ciclo de vida da conexão LAN ou online. A sessão começa somente por chamada explícita.
 
 signal server_created(port: int)
 signal server_closed
@@ -10,6 +10,11 @@ signal player_disconnected(peer_id: int)
 signal session_ended(reason: String)
 signal connection_state_changed(state: int)
 
+signal online_admission_requested(peer: int, version: Variant, request_id: Variant, player_name: Variant, password: Variant)
+
+const TubeTransport := preload("res://scripts/network/online_tube_transport.gd")
+
+enum Transport { LAN, ONLINE }
 enum State { OFFLINE, HOSTING, CONNECTING, CONNECTED }
 
 const DEFAULT_PORT := 7000
@@ -19,7 +24,15 @@ const MAX_CLIENTS := MAX_PLAYERS - 1
 @export_range(0.1, 60.0, 0.1) var connection_timeout_seconds := 10.0
 
 var _state := State.OFFLINE
-var _peer: ENetMultiplayerPeer
+var _peer: MultiplayerPeer
+var _transport := Transport.LAN
+var _tube: TubeTransport
+var _invite_code := ""
+var _latency_request_msec := -1
+var _latency_ms := -1
+var _latency_received_msec := -1
+
+const LATENCY_INTERVAL_MS := 2500
 var _api: MultiplayerAPI
 var _connect_deadline_msec := 0
 
@@ -87,10 +100,123 @@ func join_game(ip: String, port: int = DEFAULT_PORT) -> Error:
 
 	_peer = peer
 	_api.multiplayer_peer = peer
+	_begin_connecting()
+	return OK
+
+
+func host_online() -> Error:
+	return _start_online(true, "")
+
+
+func join_online(code: String) -> Error:
+	return _start_online(false, code.strip_edges())
+
+
+func is_online() -> bool:
+	return _transport == Transport.ONLINE
+
+
+func get_invite_code() -> String:
+	return _invite_code
+
+
+func _start_online(hosting: bool, code: String) -> Error:
+	var error := _validate_request(DEFAULT_PORT)
+	if error != OK:
+		return error
+	if not hosting and not TubeTransport.valid_invite(code):
+		return _report_error(ERR_INVALID_PARAMETER, "Informe um código de convite de cinco caracteres.")
+	var adapter := TubeTransport.new()
+	add_child(adapter)
+	var failure := adapter.configure(_api as SceneMultiplayer)
+	if not failure.is_empty():
+		adapter.queue_free()
+		return _report_error(ERR_UNAVAILABLE, failure)
+
+	_tube = adapter
+	_transport = Transport.ONLINE
+	_invite_code = code
+	_peer = adapter.get_peer()
+	adapter.room_created.connect(_on_online_created.bind(adapter))
+	adapter.transport_failed.connect(_on_online_failed.bind(adapter))
+	adapter.transport_ended.connect(_on_online_ended.bind(adapter))
+	_begin_connecting()
+	if _tube == adapter:
+		adapter.start(hosting, code)
+	return OK
+
+
+func _begin_connecting() -> void:
 	_connect_deadline_msec = Time.get_ticks_msec() + ceili(connection_timeout_seconds * 1000.0)
 	set_process(true)
 	_set_state(State.CONNECTING)
-	return OK
+
+
+func _on_online_created(code: String, adapter: TubeTransport) -> void:
+	if _tube != adapter or _state != State.CONNECTING or not _owns_peer():
+		return
+	if _api.get_unique_id() != MultiplayerPeer.TARGET_PEER_SERVER or not TubeTransport.valid_invite(code):
+		_fail_connection("Identificação do host online inválida.")
+		return
+	_invite_code = code
+	set_process(false)
+	_connect_deadline_msec = 0
+	_set_state(State.HOSTING)
+	if _tube == adapter:
+		server_created.emit(0)
+
+
+func _on_online_failed(reason: String, adapter: TubeTransport) -> void:
+	if _tube == adapter and _state == State.CONNECTING:
+		_fail_connection(reason)
+
+
+func _on_online_ended(adapter: TubeTransport) -> void:
+	if _tube != adapter:
+		return
+	if _state == State.CONNECTING:
+		_fail_connection("Conexão online encerrada durante a sinalização.")
+	elif is_session_active():
+		_close_peer()
+		_set_state(State.OFFLINE)
+		session_ended.emit("Conexão online encerrada.")
+
+
+func send_online_admission(version: int, request_id: int, player_name: String, password: String) -> void:
+	_online_admission.rpc_id(MultiplayerPeer.TARGET_PEER_SERVER, version, request_id, player_name, password)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _online_admission(version: Variant, request_id: Variant, player_name: Variant, password: Variant) -> void:
+	if is_online() and is_host() and _owns_peer():
+		online_admission_requested.emit(_api.get_remote_sender_id(), version, request_id, player_name, password)
+
+
+func online_lobby_latency() -> int:
+	if not is_online() or _state != State.CONNECTED or not _owns_peer():
+		return -1
+	var now := Time.get_ticks_msec()
+	if _latency_request_msec < 0 or now - _latency_request_msec >= LATENCY_INTERVAL_MS:
+		if now - _latency_received_msec >= 2 * LATENCY_INTERVAL_MS:
+			_latency_ms = -1
+		_latency_request_msec = now
+		_online_latency_probe.rpc_id(MultiplayerPeer.TARGET_PEER_SERVER, now)
+	return _latency_ms
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _online_latency_probe(sent_at: int) -> void:
+	if is_online() and is_host() and _owns_peer():
+		var sender := _api.get_remote_sender_id()
+		if LobbyManager.phase == LobbyManager.Phase.OPEN and LobbyManager.has_admitted_peer(sender):
+			_online_latency_reply.rpc_id(sender, sent_at)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func _online_latency_reply(sent_at: int) -> void:
+	if is_online() and _state == State.CONNECTED and sent_at == _latency_request_msec:
+		_latency_received_msec = Time.get_ticks_msec()
+		_latency_ms = _latency_received_msec - sent_at
 
 
 func leave_game() -> void:
@@ -166,9 +292,21 @@ func _close_peer() -> void:
 	var peer := _peer
 	var owns_peer := _owns_peer()
 	_peer = null
-	peer.close()
-	if owns_peer:
-		_api.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if _tube != null:
+		var adapter := _tube
+		_tube = null
+		_invite_code = ""
+		_latency_request_msec = -1
+		_latency_ms = -1
+		_latency_received_msec = -1
+		_transport = Transport.LAN
+		if owns_peer:
+			_api.multiplayer_peer = OfflineMultiplayerPeer.new()
+		adapter.close()
+	else:
+		peer.close()
+		if owns_peer:
+			_api.multiplayer_peer = OfflineMultiplayerPeer.new()
 
 
 func _fail_connection(reason: String) -> void:

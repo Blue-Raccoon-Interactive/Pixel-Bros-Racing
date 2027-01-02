@@ -5,11 +5,12 @@ Teleport commands exist only in the test driver to make checkpoint traversal
 deterministic; this is not a manual playthrough or an AI driving quality test.
 """
 import argparse
+from os import environ
 from time import sleep
 
 from run_lobby_tests import (
     LOADING, RACING, MENU, MAIN, SINGLE_PLAYER, SINGLE_RACE, cluster, open_room, ready_all, roster, converge,
-    assert_racing, assert_offline,
+    assert_racing, assert_offline, add_transport_option,
 )
 
 
@@ -265,7 +266,9 @@ def test_single_player(godot):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
+    add_transport_option(parser)
     args = parser.parse_args()
+    environ["PBR_TEST_TRANSPORT"] = args.transport
     test_full(args.godot)
     test_ai(args.godot)
     test_single_player(args.godot)

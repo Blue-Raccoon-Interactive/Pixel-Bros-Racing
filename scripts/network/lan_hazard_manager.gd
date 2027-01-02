@@ -97,8 +97,8 @@ func _present_impact(id: int, victim: int, result: int, position: Vector2, angle
 	if hazard is OilSlick:
 		hazard.play_splash(_entities, position, angle)
 	elif hazard is RaccoonBag and result == Kart.HazardImpact.APPLIED:
-		hazard.play_trigger_audio(_entities, position)
 		if is_instance_valid(_overlay) and victim == _rules.kart.race_id and not _rules.is_finished:
+			hazard.play_trigger_audio(position)
 			_overlay.try_trigger_for_kart(_rules.kart, hazard.item_data, position)
 	hazard.queue_free()
 

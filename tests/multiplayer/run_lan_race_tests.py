@@ -1,6 +1,7 @@
 """Valida física LAN, apresentação e rede em processos Godot locais."""
 
 import argparse
+from os import environ
 from contextlib import contextmanager
 from heapq import heappop, heappush
 from math import dist, hypot, pi
@@ -12,7 +13,7 @@ from threading import Event, Thread
 from time import monotonic, sleep
 
 from run_lobby_tests import (
-    LOADING, MENU, RACING, assert_offline, assert_racing, cluster, open_room, ready_all, roster,
+    LOADING, MENU, RACING, add_transport_option, is_online, assert_offline, assert_racing, cluster, open_room, ready_all, roster,
 )
 
 
@@ -290,7 +291,7 @@ def test_pair(godot, graphical=False):
             host.process.wait(timeout=5)
             assert_offline(client, "ending", "Conexão com o host encerrada", timeout=65)
             client.await_state(lambda state: state["scene"] == MENU, "retorno após perda abrupta do host")
-            print(f"  Perda abrupta do host com prazo padrão do ENet: {monotonic() - started:.1f} s")
+            print(f"  Perda abrupta do host ({'WebRTC' if is_online() else 'ENet'}): {monotonic() - started:.1f} s")
     print("OK - duas instâncias, física, apresentação e responsividade")
 
 
@@ -362,7 +363,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
     parser.add_argument("--suite", choices=("headless", "graphical", "impaired", "all"), default="all")
+    add_transport_option(parser)
     args = parser.parse_args()
+    environ["PBR_TEST_TRANSPORT"] = args.transport
     if args.suite in ("headless", "all"):
         print("HEADLESS", flush=True)
         test_six(args.godot)
@@ -372,8 +375,11 @@ def main():
         print("GRÁFICO", flush=True)
         test_pair(args.godot, graphical=True)
     if args.suite in ("impaired", "all"):
-        print("REDE SIMULADA", flush=True)
-        test_impaired(args.godot)
+        if not is_online():
+            print("REDE SIMULADA", flush=True)
+            test_impaired(args.godot)
+        elif args.suite == "impaired":
+            parser.error("O proxy de datagramas UDP pertence à suíte ENet.")
 
 
 if __name__ == "__main__":

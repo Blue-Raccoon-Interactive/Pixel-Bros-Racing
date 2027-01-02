@@ -1,0 +1,49 @@
+extends "res://addons/tube/tube_client.gd"
+
+const MAX_TRACKER_RETRIES := 2
+
+var _tracker_attempts_left := MAX_TRACKER_RETRIES
+var _tracker_connected_once := false
+
+
+func _initiate_local_signaling() -> void:
+	# Only the explicitly configured private tracker participates in signaling.
+	pass
+
+
+func _on_tracker_connected(tracker: TubeTracker):
+	_tracker_connected_once = true
+	if state != State.CREATING_SESSION:
+		super(tracker)
+		return
+	tracker.received_data.connect(_on_tracker_data)
+	tracker.send_announce(context.get_info_hash(session_id), context.get_peer_id_hash(peer_id))
+
+
+func has_connected_tracker() -> bool:
+	return _tracker_connected_once
+
+
+func _all_trackers_disconnected():
+	if not _tracker_connected_once and _tracker_attempts_left > 0 \
+			and state in [State.CREATING_SESSION, State.JOINING_SESSION]:
+		_tracker_attempts_left -= 1
+		# Reopen an interrupted WebSocket handshake within the session deadline.
+		print_verbose("Retrying private tracker WebSocket handshake.")
+		_initiate_tracker(context.trackers_urls[0])
+		return
+	super()
+
+
+func _on_tracker_data(data: Dictionary) -> void:
+	if state == State.CREATING_SESSION and data.get("action") == "announce" and data.has("interval"):
+		state = State.SESSION_CREATED
+		session_created.emit()
+
+
+func _handle_tracker_answer(data: Dictionary, tracker: TubeTracker):
+	var sender := context.get_peer_id(TubeTracker.get_peer_id_hash_from_answer_data(data))
+	# Five admitted clients plus one slot to deliver a full-room rejection.
+	if is_server and _peers.size() >= 6 and not _peers.has(sender):
+		return
+	super(data, tracker)

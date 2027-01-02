@@ -14,6 +14,7 @@ const RaceScene := preload("res://scripts/race/lan_race.gd")
 const HOST_ID := MultiplayerPeer.TARGET_PEER_SERVER
 const PROTOCOL_VERSION := 9
 const MAX_NAME_LENGTH := 16
+const MAX_PASSWORD_LENGTH := 64
 const REJECTION_GRACE_MSEC := 500
 const RACE_PATH := "res://scenes/race/lan_race.tscn"
 const MENU_PATH := "res://scenes/ui/multiplayer_menu.tscn"
@@ -29,6 +30,7 @@ var _kart_ids: Array[String]
 var _tracks: Dictionary
 var _name_pattern := RegEx.create_from_string("^[\\p{L}\\p{M}\\p{N} ._-]+$")
 var _name := ""
+var _room_password := ""
 var _room_id := 0
 var _request_id := 0
 var _next_id := 0
@@ -53,6 +55,8 @@ var _notice := ""
 func _ready() -> void:
 	_kart_ids = Catalog.kart_ids()
 	_tracks = Catalog.tracks()
+	NetworkManager.server_created.connect(_on_server_created)
+	NetworkManager.online_admission_requested.connect(_admit)
 	NetworkManager.connection_succeeded.connect(_on_transport_connected)
 	NetworkManager.connection_failed.connect(_on_transport_failed)
 	NetworkManager.player_connected.connect(_on_peer_connected)
@@ -82,7 +86,31 @@ func _process(_delta: float) -> void:
 func create_room(player_name: String, port: int = Network.DEFAULT_PORT) -> void:
 	if not _begin_request(player_name):
 		return
-	if NetworkManager.host_game(port) != OK:
+	NetworkManager.host_game(port)
+
+
+func create_online_room(player_name: String, password: String) -> void:
+	if _valid_password_request(password) and _begin_request(player_name):
+		_room_password = password
+		NetworkManager.host_online()
+
+
+func join_online_room(player_name: String, code: String, password: String) -> void:
+	if _valid_password_request(password) and _begin_request(player_name):
+		_room_password = password
+		_request_id = _new_id()
+		NetworkManager.join_online(code)
+
+
+func _valid_password_request(password: String) -> bool:
+	if password.strip_edges().is_empty() or password.length() > MAX_PASSWORD_LENGTH:
+		request_failed.emit("Informe uma senha de sala de 1 a %d caracteres." % MAX_PASSWORD_LENGTH)
+		return false
+	return true
+
+
+func _on_server_created(port: int) -> void:
+	if phase != Phase.CONNECTING:
 		return
 	phase = Phase.OPEN
 	host_port = port
@@ -122,6 +150,10 @@ func get_snapshot() -> Dictionary:
 	}
 
 
+func has_admitted_peer(peer_id: int) -> bool:
+	return _players.has(peer_id)
+
+
 func get_local_player() -> Dictionary:
 	if _room_id == 0:
 		return {}
@@ -130,7 +162,7 @@ func get_local_player() -> Dictionary:
 
 func get_host_endpoints() -> PackedStringArray:
 	var addresses := PackedStringArray()
-	if not NetworkManager.is_host() or _room_id == 0:
+	if NetworkManager.is_online() or not NetworkManager.is_host() or _room_id == 0:
 		return addresses
 	for address in IP.get_local_addresses():
 		if address.is_valid_ip_address() and ":" not in address and not address.begins_with("127."):
@@ -194,7 +226,8 @@ func start_game() -> void:
 		return
 	_start_id = _new_id()
 	_notice = ""
-	multiplayer.multiplayer_peer.refuse_new_connections = true
+	# Tube needs a data channel to deliver the lobby's explicit refusal.
+	multiplayer.multiplayer_peer.refuse_new_connections = not NetworkManager.is_online()
 	for peer: int in _pending_peers.keys():
 		_reject_peer(peer, 0, "A sala está iniciando a partida.")
 	_set_start_phase(Phase.PREPARING)
@@ -395,6 +428,7 @@ func _clear() -> void:
 	set_process(false)
 	host_port = 0
 	_name = ""
+	_room_password = ""
 	_room_id = 0
 	_request_id = 0
 	_revision = 0
@@ -415,7 +449,12 @@ func _on_transport_connected() -> void:
 	phase = Phase.ADMITTING
 	_admission_deadline = _deadline(admission_timeout_seconds)
 	admission_started.emit()
-	if phase == Phase.ADMITTING:
+	if phase != Phase.ADMITTING:
+		return
+	if NetworkManager.is_online():
+		NetworkManager.send_online_admission(PROTOCOL_VERSION, _request_id, _name, _room_password)
+		_room_password = ""
+	else:
 		_request_admission.rpc_id(HOST_ID, PROTOCOL_VERSION, _request_id, _name)
 
 
@@ -569,7 +608,11 @@ func _apply_snapshot(data: Dictionary) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_admission(version: Variant, request_id: Variant, player_name: Variant) -> void:
-	var peer := multiplayer.get_remote_sender_id()
+	if not NetworkManager.is_online():
+		_admit(multiplayer.get_remote_sender_id(), version, request_id, player_name, null)
+
+
+func _admit(peer: int, version: Variant, request_id: Variant, player_name: Variant, password: Variant) -> void:
 	if not NetworkManager.is_host() or not _pending_peers.has(peer):
 		return
 	var id: int = request_id if _positive_int(request_id) else 0
@@ -581,6 +624,9 @@ func _request_admission(version: Variant, request_id: Variant, player_name: Vari
 		_reject_peer(peer, id, "Versão do lobby incompatível.")
 	elif id == 0 or not _valid_name(player_name):
 		_reject_peer(peer, id, "Solicitação de entrada inválida.")
+	elif NetworkManager.is_online() and (not password is String or password.length() > MAX_PASSWORD_LENGTH \
+			or password != _room_password):
+		_reject_peer(peer, id, "Senha da sala incorreta.")
 	else:
 		_pending_peers.erase(peer)
 		_players[peer] = _new_player(player_name, _next_free_slot())

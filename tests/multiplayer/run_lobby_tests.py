@@ -1,9 +1,11 @@
-"""Executa o lobby LAN em processos Godot headless na interface de loopback."""
+"""Executa o lobby LAN ou online em processos Godot headless na interface de loopback."""
 
 import argparse
 from contextlib import contextmanager
 import ipaddress
 import json
+import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -19,6 +21,16 @@ MENU = "res://scenes/ui/multiplayer_menu.tscn"
 SINGLE_PLAYER = "res://scenes/ui/selection.tscn"
 SINGLE_RACE = "res://scenes/race/race_test.tscn"
 PREFIX = "LOBBY_STATE "
+TEST_PASSWORD = "teste-local-56"
+TRACKER = ROOT / "tools/online_tube/tracker"
+
+
+def is_online():
+    return os.environ.get("PBR_TEST_TRANSPORT") == "online"
+
+
+def add_transport_option(parser):
+    parser.add_argument("--transport", choices=("lan", "online"), default="lan")
 
 
 def wait_for(check, description, timeout=12):
@@ -31,14 +43,14 @@ def wait_for(check, description, timeout=12):
     raise AssertionError(f"Tempo limite aguardando {description}")
 
 
-def free_udp_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+def free_port(kind=socket.SOCK_DGRAM):
+    with socket.socket(socket.AF_INET, kind) as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
 
 
 class Peer:
-    def __init__(self, godot, directory, label, graphical=False):
+    def __init__(self, godot, directory, label, graphical=False, tracker_url=None):
         self.directory = directory
         self.label = label
         self.log = directory / f"{label}.log"
@@ -53,9 +65,15 @@ class Peer:
             "--log-file", str(self.log), "--script", "res://tests/multiplayer/lobby_peer.gd",
             "--", str(directory), label,
         ]
+        env = os.environ.copy()
+        if tracker_url:
+            env["PBR_TUBE_TRACKER"] = tracker_url
+            for name in ("PBR_STUN_URLS", "PBR_TURN_URL", "PBR_TURN_CREDENTIALS_URL",
+                         "PBR_TURN_USER", "PBR_TURN_CREDENTIAL"):
+                env.pop(name, None)
         with self.console.open("wb") as console:
             self.process = subprocess.Popen(
-                args, stdout=console, stderr=subprocess.STDOUT,
+                args, stdout=console, stderr=subprocess.STDOUT, env=env,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
 
@@ -89,6 +107,9 @@ class Peer:
         self.sequence += 1
         path = self.directory / f"{self.label}-{self.sequence}.json"
         staging = path.with_suffix(".tmp")
+        if is_online() and action in ("host", "join", "raw_join", "raw_host", "raw_admission"):
+            args.setdefault("password", TEST_PASSWORD)
+            args["online"] = True
         staging.write_text(json.dumps({"action": action, **args}), encoding="utf-8")
         staging.replace(path)
         if action != "quit":
@@ -117,12 +138,42 @@ class Peer:
 
 
 @contextmanager
+def private_tracker(godot, directory):
+    if not is_online():
+        yield None
+        return
+    port = free_port(socket.SOCK_STREAM)
+    log = directory / "tracker.log"
+    args = [godot, "--headless", "--max-fps", "60", "--path", str(TRACKER),
+            "--log-file", str(log), "--script", "res://tube_tracker.gd", "--", f"--port={port}"]
+    console_path = directory / "tracker.txt"
+    with console_path.open("wb") as console:
+        process = subprocess.Popen(args, stdout=console, stderr=subprocess.STDOUT,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        def ready():
+            if process.poll() is not None:
+                raise AssertionError(f"Tracker saiu com código {process.returncode}")
+            return "SIGNAL_READY" in console_path.read_text(encoding="utf-8", errors="replace")
+
+        wait_for(ready, "tracker privado")
+        yield f"ws://127.0.0.1:{port}"
+    except Exception:
+        print(console_path.read_text(encoding="utf-8", errors="replace"))
+        raise
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=5)
+
+
+@contextmanager
 def cluster(godot, graphical=False):
-    with TemporaryDirectory(prefix="pbr-lobby-") as temp:
+    with TemporaryDirectory(prefix="pbr-lobby-") as temp, private_tracker(godot, Path(temp)) as tracker_url:
         peers = []
 
         def spawn(label):
-            peer = Peer(godot, Path(temp), label, graphical)
+            peer = Peer(godot, Path(temp), label, graphical, tracker_url)
             peers.append(peer)
             peer.await_state(lambda state: state["phase"] == 0, "inicialização")
             return peer
@@ -140,9 +191,16 @@ def cluster(godot, graphical=False):
 
 
 def open_room(host, **settings):
-    port = free_udp_port()
-    host.send("host", port=port, name="Host", **settings)
+    port = settings.pop("port", None) or free_port()
+    name = settings.pop("name", "Host")
+    host.send("host", port=port, name=name, **settings)
     state = host.await_state(lambda item: item["phase"] == OPEN, "abertura da sala")
+    assert state["peer_id"] == 1
+    if is_online():
+        assert state["peer_class"] == "WebRTCMultiplayerPeer"
+        assert not state["endpoints"] and re.fullmatch(r"[a-zA-Z0-9]{5}", state["invite"])
+        return state["invite"]
+    assert state["peer_class"] == "ENetMultiplayerPeer"
     assert f"127.0.0.1:{port}" in state["endpoints"]
     for endpoint in state["endpoints"]:
         address, listed_port = endpoint.split(":")
@@ -176,6 +234,7 @@ def ready_all(host, clients):
 def assert_offline(peer, field=None, message="", timeout=12):
     return peer.await_state(
         lambda state: state["phase"] == 0 and state["network"] == 0
+        and state["peer_class"] == "OfflineMultiplayerPeer" and not state["invite"]
         and not state["snapshot"] and not state["local"] and not state["endpoints"]
         and (field is None or message in state[field]),
         "limpeza da sessão", timeout,
@@ -211,8 +270,8 @@ def test_room(godot):
             assert not any(player["ready"] for player in full["players"].values())
             assert full["room_id"] == first["room_id"]
         outsider = spawn("outsider")
-        outsider.send("join", port=port, name="Excedente", connection_timeout=0.8)
-        assert_offline(outsider, "failure")
+        outsider.send("join", port=port, name="Excedente", connection_timeout=10 if is_online() else 0.8)
+        assert_offline(outsider, "failure", "cheia ou fechada" if is_online() else "")
         assert outsider.state["failure"]
         assert roster(host, clients) == full
         outsider.stop()
@@ -283,10 +342,14 @@ def test_admission(godot):
             assert host.read()["snapshot"] == baseline
         client.send("raw_join", port=port)
         client.await_state(lambda state: state["network"] == 3, "conexão sem pedido de admissão")
+        if is_online():
+            client.send("raw_admission", version=9, request_id=9, name="Sem senha", lan_rpc=True)
         assert_offline(client)
         assert host.read()["snapshot"] == baseline
         host.send("leave")
         host.send("raw_host", port=port)
+        if is_online():
+            port = host.await_state(lambda state: state["invite"], "código do host sem lobby")["invite"]
         client.send("join", port=port, name="Válido", admission_timeout=0.65)
         assert_offline(client, "failure", "Tempo limite para entrar na sala")
         assert any(state["phase"] == 2 for state in client.history)
@@ -326,13 +389,14 @@ def test_host_loss_and_restart(godot):
         port = open_room(host)
         client.send("join", port=port, name="Cliente")
         old = roster(host, [client])
-        client.send("shorten_enet_timeout")
+        if not is_online():
+            client.send("shorten_enet_timeout")
         host.process.kill()
         host.process.wait(timeout=5)
-        assert_offline(client, "ending", timeout=24)
+        assert_offline(client, "ending", timeout=45 if is_online() else 24)
         assert client.state["ending"]
         other_host = spawn("other_host")
-        other_host.send("host", port=port, name="Novo Host")
+        port = open_room(other_host, port=None if is_online() else port, name="Novo Host")
         client.send("join", port=port, name="Cliente Novo")
         new = roster(other_host, [client])
         assert new["room_id"] != old["room_id"]
@@ -340,13 +404,13 @@ def test_host_loss_and_restart(godot):
         other_host.send("start")
         original_match = assert_racing(other_host, [client])
         outsider = spawn("outsider")
-        outsider.send("join", port=port, name="Atrasado", connection_timeout=0.8)
-        assert_offline(outsider)
+        outsider.send("join", port=port, name="Atrasado", connection_timeout=10 if is_online() else 0.8)
+        assert_offline(outsider, "failure", "cheia ou fechada" if is_online() else "")
         assert outsider.state["failure"] and not any(state["phase"] == OPEN for state in outsider.history)
         assert other_host.read()["snapshot"] == original_match
         other_host.send("leave")
         assert_offline(client)
-        other_host.send("host", port=port, name="Anfitrião")
+        port = open_room(other_host, port=None if is_online() else port, name="Anfitrião")
         client.send("join", port=port, name="Cliente")
         reopened = roster(other_host, [client])
         assert reopened["room_id"] != original_match["room_id"] and reopened["start_id"] == 0
@@ -516,10 +580,84 @@ def test_join_form(godot):
         roster(host, [client, typed])
 
 
+def enter_multiplayer(peer):
+    peer.send("main_menu")
+    peer.await_state(lambda s: s["scene"] == MAIN, "menu principal")
+    peer.send("multiplayer_button")
+    peer.await_state(lambda s: s["scene"] == MENU, "menu multiplayer")
+
+
+def test_without_online_addons(godot):
+    with cluster(godot) as spawn:
+        host, client = spawn("host-no-addons"), spawn("client-no-addons")
+        for peer in (host, client):
+            enter_multiplayer(peer)
+            settings = {} if peer is host else {"code": "AbC23"}
+            peer.send("online_form", name=peer.label, password=TEST_PASSWORD, **settings)
+            assert_offline(peer, "failure", "Online indisponível nesta versão. Use a Rede Local para jogar.")
+            assert peer.state["online_form"]["status"] == peer.state["failure"]
+        client.send("join", port=open_room(host), name="Cliente")
+        roster(host, [client])
+
+
+def test_online_form(godot):
+    with cluster(godot) as spawn:
+        host, client = spawn("host-form"), spawn("client-form")
+        for peer in (host, client):
+            enter_multiplayer(peer)
+        host.send("online_form", name="Anfitrião", password=TEST_PASSWORD)
+        invite = host.await_state(
+            lambda s: s.get("invite_ui", {}).get("code"), "código exibido pelo lobby",
+        )
+        code = invite["invite"]
+        assert invite["invite_ui"] == {"code": code, "read_only": True, "copy": True}
+        baseline = invite["snapshot"]
+        host.send("raw_host", port=0)
+        assert host.state["snapshot"] == baseline and host.state["invite"] == code
+
+        client.send("online_form", name="Cliente", code="inválido", password=TEST_PASSWORD)
+        assert_offline(client, "failure", "cinco caracteres")
+        assert client.state["online_form"]["secret"] and client.state["online_form"]["password_empty"]
+        assert client.state["online_form"]["status"] == client.state["failure"]
+
+        missing_code = "aaaaa" if code != "aaaaa" else "bbbbb"
+        client.send("online_form", name="Cliente", code=missing_code, password=TEST_PASSWORD)
+        assert client.state["online_form"]["cancel"] and client.state["network"] == 2
+        client.send("back_to_main")
+        assert_offline(client)
+        assert "online_form" not in client.state
+
+        client.send("online_form", name="Cliente", code=code, password="incorreta")
+        assert_offline(client, "failure", "Senha da sala incorreta.")
+        assert client.state["online_form"]["password_empty"]
+        assert host.read()["snapshot"] == baseline
+
+        client.send("online_form", name="Cliente", code=code, password=TEST_PASSWORD)
+        joined = roster(host, [client])
+        assert set(joined["players"]) == {"1", str(client.state["peer_id"])}
+        assert TEST_PASSWORD not in json.dumps(joined)
+        assert client.state["peer_class"] == "WebRTCMultiplayerPeer"
+        host.send("leave")
+        assert_offline(host)
+        assert_offline(client)
+        client.send("join", name="Cliente", port=missing_code, connection_timeout=0.7)
+        assert_offline(client, "failure", "Tempo limite de conexão")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True, help="Executável nativo do Godot")
+    add_transport_option(parser)
+    parser.add_argument("--without-online-addons", action="store_true",
+                        help="verifica o aviso Online e o reuso LAN numa cópia sem os addons")
     args = parser.parse_args()
+    os.environ["PBR_TEST_TRANSPORT"] = args.transport
+    if args.without_online_addons:
+        if is_online():
+            parser.error("Execute este teste com --transport lan.")
+        test_without_online_addons(args.godot)
+        print("OK - aviso de complementos ausentes, estado offline e reuso LAN", flush=True)
+        return
     scenarios = (
         ("2–6 participantes, lotação, RPCs, prontidão, karts e início com seis", test_room),
         ("validação e timeout de admissão em ambos os lados", test_admission),
@@ -529,6 +667,9 @@ def main():
         ("formulário de entrada, colagem de IPv4 e validação ao conectar", test_join_form),
         ("prioridade do primeiro comando do menu, entradas concorrentes e recuperação", test_menu_navigation),
     )
+    if is_online():
+        scenarios = tuple(entry for entry in scenarios if entry[1] != test_join_form)
+        scenarios += (("código, senha, cancelamento e reuso via interface", test_online_form),)
     for description, test in scenarios:
         test(args.godot)
         print(f"OK - {description}", flush=True)
